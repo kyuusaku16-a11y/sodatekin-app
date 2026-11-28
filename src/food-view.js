@@ -1,3 +1,4 @@
+import { normalizeFoodName, foodSearchWords } from './food-search.js';
 import { calorieComparison } from './calorie-view.js';
 import { FOODS, NUTRIENTS, PORTIONS, mealNutrition, nutrientText, portionLabel } from './foods.js';
 import { DISH_GROUPS, homeOf, outOf } from './food-catalog.js';
@@ -8,11 +9,12 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const aliases = {
   'white-rice': '白飯 ご飯 はくまい ライス', 'brown-rice': '玄米 ご飯 げんまい',
   egg: 'たまご 玉子 生卵', 'boiled-egg': 'ゆでたまご たまご 玉子', natto: 'なっとう',
-  bread: 'しょくぱん', chicken: '鶏肉 とり肉', 'grilled-chicken': '鶏胸肉 とりむね',
+  bread: 'しょくぱん 食パン6枚切り 6枚切り食パン', chicken: '鶏肉 とり肉', 'grilled-chicken': '鶏胸肉 とりむね',
   milk: 'ぎゅうにゅう ミルク', 'soy-milk': 'とうにゅう', 'firm-tofu': 'とうふ', 'silken-tofu': 'とうふ',
-  pasta: 'パスタ', salmon: 'さけ しゃけ サーモン', mackerel: '鯖', spinach: 'ほうれんそう',
+  pasta: 'パスタ', salmon: 'さけ しゃけ サーモン 鮭の塩焼き 塩鮭 塩さけ 塩ざけ', mackerel: '鯖', spinach: 'ほうれんそう',
   'mext-18002': '餃子 ギョウザ ギョーザ', 'mext-17050': '味噌汁 みそしる',
   'mext-12021': 'めだまやき 目玉焼', 'mext-10468': '海老 エビ',
+  rice: '塩むすび 塩おにぎり おむすび', 'mext-16045': 'ブラックコーヒー アイスコーヒー ホットコーヒー 珈琲',
 };
 const originalGroups = {
   'ごはん・麺・パン': 'rice white-rice brown-rice bread oats udon soba pasta cereal',
@@ -63,17 +65,34 @@ export function groupedFoodOptions(foods) {
   pairedFoodOrder(foods).forEach(food => options.get(foodGroup(food)).push(`<option value="${indices.get(food.id)}">${esc(food.name)}</option>`));
   return [...options].filter(([, rows]) => rows.length).map(([group, rows]) => `<optgroup label="${group}">${rows.join('')}</optgroup>`).join('');
 }
-const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+const presetSearchText = new Map(FOODS.map(food => [food.id, normalizeFoodName(food.name + ' ' + (aliases[food.id] || ''))]));
+function matchesWords(food, words) {
+  const text = presetNames.get(food.id) === food.name ? presetSearchText.get(food.id) : normalizeFoodName(food.name);
+  return words.every(word => text.includes(word));
+}
 export function foodMatches(food, query) {
-  if (!query.trim()) return true;
-  const names = [food.name, presetNames.get(food.id) === food.name ? aliases[food.id] || '' : ''];
-  return normalize(query).trim().split(/\s+/).every(word => names.some(name => normalize(name).includes(word)));
+  return matchesWords(food, foodSearchWords(query));
 }
 
-export function nutritionGrid(nutrition, nutrients = NUTRIENTS) {
+function orderSearchMatches(foods, words, query) {
+  const exact = [], named = [], other = [];
+  const whole = normalizeFoodName(query).trim();
+  for (const food of foods) {
+    const name = normalizeFoodName(food.name.split('（')[0]);
+    if (name === whole) exact.push(food);
+    else if (words.every(word => name.includes(word))) named.push(food);
+    else other.push(food);
+  }
+  return [...exact, ...named, ...other];
+}
+
+export function nutritionGrid(nutrition, nutrients = NUTRIENTS, enteredKcal = '') {
   return '<dl class="nutrient-grid">' + nutrients.map(({ key, label }) => {
     const entry = nutrition[key];
-    return `<div><dt>${label}</dt><dd>${nutrientText(entry, key)}</dd></div>`;
+    const text = key === 'kcal' && enteredKcal !== ''
+      ? enteredKcal.toLocaleString('ja-JP', { maximumSignificantDigits: 21 }) + ' kcal（入力した値）'
+      : nutrientText(entry, key);
+    return `<div><dt>${label}</dt><dd>${text}</dd></div>`;
   }).join('') + '</dl>';
 }
 
@@ -156,7 +175,8 @@ export function mountMealReuse(form, groups, slot, onSave, destinationMeals = []
 }
 
 export function foodResults(foods, meals, query, expanded, button, group = '') {
-  const allMatches = foods.filter(f => foodMatches(f, query));
+  const words = foodSearchWords(query);
+  const allMatches = foods.filter(f => matchesWords(f, words));
   let matches = group ? allMatches.filter(f => foodGroup(f) === group) : allMatches;
   let notice = '';
   if (!matches.length && group && query.trim() && allMatches.length) {
@@ -168,7 +188,7 @@ export function foodResults(foods, meals, query, expanded, button, group = '') {
     const message = group ? 'この種類には一致する項目がありません。' : '料理・定番に一致する項目がありません。';
     return `<p class="gentle-empty">${message}</p>` + button('new-food', name ? `「${esc(name)}」を追加` : '料理・食品を追加', { class: 'button button-light custom-food-add', icon: 'plus' });
   }
-  matches = pairedFoodOrder(matches);
+  matches = pairedFoodOrder(words.length ? orderSearchMatches(matches, words, query) : matches);
   if (!query.trim()) {
     const lastUsed = new Map();
     for (const meal of meals) {
@@ -217,6 +237,6 @@ export function foodFormValues(data) {
   return values;
 }
 
-export function portionPreview(foods, selects) {
-  return nutritionGrid(mealNutrition(foods.map((food, i) => ({ ...food, portions: Number(selects[i].value) })).filter(f => f.portions > 0)));
+export function portionPreview(foods, selects, enteredKcal = '') {
+  return nutritionGrid(mealNutrition(foods.map((food, i) => ({ ...food, portions: Number(selects[i].value) })).filter(f => f.portions > 0)), NUTRIENTS, enteredKcal);
 }

@@ -62,6 +62,23 @@ export const foodValues = food => ({
   fat: food.fat ?? null, carbs: food.carbs ?? null,
 });
 
+export function foodWithKcalOverride(food, portions, totalKcal) {
+  if (totalKcal === '') return food;
+  if (!Number.isFinite(totalKcal) || totalKcal < 0 || totalKcal > 5000) {
+    throw new Error('食べた量の合計 kcal は0〜5000の数値で入力してください。');
+  }
+  const kcal = totalKcal / portions;
+  const adjusted = { ...food, kcal };
+  for (const key of ['protein', 'fat', 'carbs']) {
+    adjusted[key] = food.kcal > 0 && food[key] != null ? food[key] * kcal / food.kcal : null;
+  }
+  // 保存データの検証（基準量あたり kcal 10000・各栄養 1000 まで）を超える値は作らない。
+  if (kcal > 10000 || ['protein', 'fat', 'carbs'].some(key => adjusted[key] > 1000)) {
+    throw new Error('食べた量に対して kcal が大きすぎます。食べた量を見直してください。');
+  }
+  return adjusted;
+}
+
 export function portionLabel(amount, portions = 1) {
   if (!amount || portions === 1) return amount;
   const spoons = /^(大さじ|小さじ)(\d+(?:\.\d+)?)(?:（(\d+(?:\.\d+)?)g）)?$/.exec(amount);

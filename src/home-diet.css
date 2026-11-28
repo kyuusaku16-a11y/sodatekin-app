@@ -7,8 +7,19 @@
 .view-home .diet-home .partner-speech:only-child { grid-column: 1 / -1; }
 .diet-turn { margin-inline-start: auto; }
 .view-home .diet-home .hero-history { margin-inline-start: 0; }
+/* Let the two readings set a minimum scene height when the text grows. */
+.view-home .diet-home .partner-scene {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  row-gap: 4px;
+  height: auto;
+  min-height: calc(var(--hero-body-height) + 22px);
+}
+.view-home .diet-home .partner-scene > .character { position: absolute; inset: 0; }
 .hero-chip {
-  position: absolute;
+  position: relative;
+  justify-self: end;
+  overflow-wrap: anywhere;
   z-index: 3;
   right: 10px;
   width: min(30%, 10rem);
@@ -17,16 +28,16 @@
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
-  font-size: 12px;
+  font-size: calc(12 * var(--type-unit));
   line-height: 1.45;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
 .hero-chip strong, .hero-chip small { display: block; }
-.hero-chip strong { font-size: 18px; }
+.hero-chip strong { font-size: calc(18 * var(--type-unit)); overflow-wrap: normal; word-break: keep-all; }
 .hero-chip small { color: var(--text-muted); }
-.weight-trend { top: 10px; }
-.continued-days { bottom: 10px; }
+.weight-trend { grid-row: 1; margin-top: 10px; }
+.continued-days { grid-row: 3; margin-bottom: 10px; }
 .diet-home .story-souvenir { top: 56px; left: 10px; right: auto; }
 
 .record-buttons, .calorie-card dl {
@@ -41,7 +52,7 @@
   color: var(--text);
 }
 .record-button { display: grid; gap: 3px; padding: 10px 4px; }
-.record-button > span, .calorie-card dt { color: var(--text-muted); font-size: 12px; }
+.record-button > span, .calorie-card dt { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
 .record-button.is-recorded > span { color: var(--accent); }
 .first-record .record-button[data-action="weight-entry"] {
   background: var(--accent);
@@ -49,9 +60,9 @@
 }
 .first-record [data-action="weight-entry"] > span { color: var(--accent-ink); }
 .calorie-card, .journey-partner-records { padding: 16px; }
-.calorie-card h2, .journey-partner-records h2 { margin: 0; font-size: 18px; }
+.calorie-card h2, .journey-partner-records h2 { margin: 0; font-size: calc(18 * var(--type-unit)); }
 .calorie-total, .journey-partner-records > div { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.calorie-total strong { font-size: 24px; }
+.calorie-total strong { font-size: calc(24 * var(--type-unit)); }
 .calorie-card dl { border-top: 1px solid var(--line); margin: 8px 0 0; padding-top: 8px; }
 .calorie-card dd { margin: 0; font-weight: 650; }
 .diet-journey-strip {
@@ -72,12 +83,12 @@
 .diet-journey-strip > button > svg:first-child { width: 20px; height: 20px; }
 .diet-journey-strip > button > span { min-width: 0; }
 .diet-journey-strip > button small { display: none; }
-.diet-journey-strip > button strong { font-size: 12px; }
+.diet-journey-strip > button strong { font-size: calc(12 * var(--type-unit)); }
 .view-home .diet-home .home-today { width: 100%; }
 .journey-partner-records, .view-journey > .body-status { margin-bottom: 16px; }
 .workout-sheet .quick-set-grid { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) {
-  .view-home .diet-home .partner-scene { min-height: 205px; }
+  .view-home .diet-home .partner-scene { min-height: max(205px, calc(var(--hero-body-height) + 22px)); }
 }
 
 /* 育った部位の名前（太もも・ふくらはぎ）を途中で折り返さない */
@@ -115,9 +126,14 @@
 .partner-scene[data-spirit="great"] { box-shadow: 0 0 12px var(--accent-soft); }
 
 .recent-exercises { margin: 14px 0; }
-.recent-exercises h2 { margin-bottom: 6px; font-size: 15px; }
+.recent-exercises h2 { margin-bottom: 6px; font-size: calc(15 * var(--type-unit)); }
 .recent-exercises > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .recent-exercises button { max-width: 100%; overflow-wrap: anywhere; }
 .exercise-toggle { scroll-margin-top: 64px; }
-.photo-trial { padding: 2px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 10px; }
-.receipt-xp { color: var(--text); font-size: 13px; font-weight: 650; }
+.photo-trial { padding: 2px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: calc(10 * var(--type-unit)); }
+.receipt-xp { color: var(--text); font-size: calc(13 * var(--type-unit)); font-weight: 650; }
+
+/* 大きい文字設定では、育った部位と相棒の台詞を横に並べきれないので台詞を下の段へ送る。標準の文字では従来どおり横並び。 */
+.view-home .hero-panel .partner-copy { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:6px; }
+.view-home .hero-panel .partner-copy > :first-child { flex:0 1 auto; min-width:min(94px, 100%); max-width:100%; }
+.view-home .hero-panel .partner-copy > .partner-speech, .view-home .hero-panel .partner-copy > :last-child:not(:first-child) { flex:1 1 calc(130 * var(--type-unit)); min-width:0; }

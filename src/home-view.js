@@ -8,11 +8,11 @@ export function heroOverlay(trend, days) {
   if (trend.mode === 'average') {
     const difference = trend.diff === 0 ? '先週と同じ' : trend.diff === null ? ''
       : `先週より ${trend.diff < 0 ? '−' : '+'}${Math.abs(trend.diff).toFixed(1)}`;
-    weight = `体重 7日平均<strong>${esc(trend.average.toFixed(1))}kg</strong>
+    weight = `体重 7日平均<strong>${esc(trend.average.toFixed(1))}<wbr>kg</strong>
       <small>${esc(trend.count)}件${difference ? ` · ${esc(difference)}` : ''}</small>`;
   } else if (trend.mode === 'last') {
     const [, month, day] = trend.last.date.split('-');
-    weight = `最後の記録 ${Number(month)}/${Number(day)}<strong>${esc(trend.last.kg.toFixed(1))}kg</strong>`;
+    weight = `最後の記録 ${Number(month)}/${Number(day)}<strong>${esc(trend.last.kg.toFixed(1))}<wbr>kg</strong>`;
   }
   let continued = '最初の記録で、ここから数えます';
   if (days.thisMonth) continued = `今月の続いた日<strong>${esc(days.thisMonth)}日</strong>`;

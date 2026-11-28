@@ -3,14 +3,14 @@
 .record-celebration * { pointer-events:none !important; }
 .celebration-focus { position:absolute; isolation:isolate; }
 .celebration-rays { position:absolute; width:110%; height:112%; left:-5%; top:-6%; object-fit:fill; z-index:-1; animation:record-rays 800ms ease-out both; }
-.celebration-call { position:absolute; left:50%; bottom:5%; width:max-content; max-width:190px; padding:5px 10px; border-radius:20px; background:var(--surface); border:1px solid var(--line); color:var(--accent); font-size:13px; font-weight:900; box-shadow:0 3px 12px color-mix(in srgb, var(--accent) 19%, transparent); transform:translateX(-50%); animation:record-call 800ms ease-out both; }
+.celebration-call { position:absolute; left:50%; bottom:5%; width:max-content; max-width:190px; padding:5px 10px; border-radius:20px; background:var(--surface); border:1px solid var(--line); color:var(--accent); font-size:calc(13 * var(--type-unit)); font-weight:900; box-shadow:0 3px 12px color-mix(in srgb, var(--accent) 19%, transparent); transform:translateX(-50%); animation:record-call 800ms ease-out both; }
 .celebration-companion { border-radius:50%; background:radial-gradient(ellipse,color-mix(in srgb, var(--surface) 95%, transparent) 0%,color-mix(in srgb, var(--surface) 55%, transparent) 45%,transparent 73%); }
 .celebration-companion .character { width:100%; height:100%; margin:0; }
 .celebration-destinations { position:absolute; left:50%; transform:translateX(-50%); display:flex; justify-content:center; flex-wrap:wrap; gap:6px; width:max-content; max-width:calc(100vw - 24px); }
-.celebration-part { display:flex; min-width:74px; flex:1; flex-direction:column; align-items:center; padding:7px 10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 3px 12px color-mix(in srgb, var(--accent) 13%, transparent); color:var(--accent); font-size:11px; }
-.celebration-part>b { white-space:nowrap; color:var(--accent); font-size:17px; line-height:1.4; }
-.celebration-part small { font-size:10px; }
-.celebration-xp { position:absolute; display:block; padding:5px 7px; border-radius:20px; background:var(--accent); border:1px solid var(--line); color:var(--accent-ink); font-size:14px; line-height:1.2; font-weight:900; white-space:nowrap; box-shadow:0 3px 10px color-mix(in srgb, var(--accent) 21%, transparent); margin-left:-20px; margin-top:-12px; animation:record-xp 650ms cubic-bezier(.2,.6,.3,1) var(--flight-delay) both; }
+.celebration-part { display:flex; min-width:74px; flex:1; flex-direction:column; align-items:center; padding:7px 10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 3px 12px color-mix(in srgb, var(--accent) 13%, transparent); color:var(--accent); font-size:calc(11 * var(--type-unit)); }
+.celebration-part>b { white-space:nowrap; color:var(--accent); font-size:calc(17 * var(--type-unit)); line-height:1.4; }
+.celebration-part small { font-size:calc(10 * var(--type-unit)); }
+.celebration-xp { position:absolute; display:block; padding:5px 7px; border-radius:20px; background:var(--accent); border:1px solid var(--line); color:var(--accent-ink); font-size:calc(14 * var(--type-unit)); line-height:1.2; font-weight:900; white-space:nowrap; box-shadow:0 3px 10px color-mix(in srgb, var(--accent) 21%, transparent); margin-left:-20px; margin-top:-12px; animation:record-xp 650ms cubic-bezier(.2,.6,.3,1) var(--flight-delay) both; }
 .record-celebration-moving .celebration-target { animation:record-absorb 140ms ease-out 650ms both !important; }
 .record-celebration-moving .body-stat.gained, .record-celebration-moving .gained .progress>span { animation:none; }
 .record-celebration-moving .home-record-result, .record-celebration-moving .shape-arrival { visibility:hidden; }

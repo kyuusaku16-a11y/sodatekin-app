@@ -8,8 +8,8 @@ body { background:var(--bg); }
 .status-dot { background:var(--accent); }
 :is(.button-primary,.nav-item,.training-record):focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .studio-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; max-width:1080px; margin:0 auto 16px; }
-.studio-heading h1 { font:500 clamp(23px,2.5vw,38px)/1.2 'Hiragino Mincho ProN','Yu Mincho',serif; letter-spacing:.06em; }
-.studio-heading time { color:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.studio-heading h1 { font:500 clamp(calc(23 * var(--type-unit)),2.5vw,calc(38 * var(--type-unit)))/1.2 'Hiragino Mincho ProN','Yu Mincho',serif; letter-spacing:.06em; }
+.studio-heading time { color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-variant-numeric:tabular-nums; }
 .view-home .hero-panel { padding:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); overflow:hidden; }
 .view-home .hero-panel .partner-heading { padding:5px 16px; margin:0; }
 .view-home .hero-panel .partner-name { color:var(--text); }
@@ -70,8 +70,8 @@ html:has(.studio-response) .partner-scene>.studio-character { animation:none; }
   .navigation .nav-item.active { color:var(--accent); background:var(--accent-soft); }
   .navigation .nav-item.active>.icon:first-child { color:var(--accent); }
   .studio-heading { margin-bottom:8px; }
-  .studio-heading h1 { font-size:21px; }
-  .studio-heading time { font-size:11px; }
+  .studio-heading h1 { font-size:calc(21 * var(--type-unit)); }
+  .studio-heading time { font-size:calc(11 * var(--type-unit)); }
   .view-home .hero-panel { --hero-body-height:clamp(135px,calc(100svh - 540px),345px); }
   .view-home .hero-panel .partner-heading { padding:0 12px; }
   .view-home .hero-panel .partner-copy { padding:6px 12px; }

@@ -12,6 +12,7 @@ import { collectionSection } from './collection-view.js';
 import { storyOf } from './story.js';
 import { storySection } from './story-view.js';
 import { weeklyDigestEntry } from './weekly-digest-view.js';
+import { continuityReview } from './continuity.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shortDate = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
@@ -79,6 +80,24 @@ function calendarSection(state, date, month) {
     <ol class="record-calendar">${cells}</ol><p class="calendar-key">${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}</p></section>`;
 }
 
+// 成功の基準（続いた日）を、責めない言い方で4週間ぶん振り返る。
+export function continuitySection(state, date) {
+  const review = continuityReview(state, date);
+  if (review.empty) return '';
+  const md = day => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
+  const kinds = [['weight', '体重'], ['meal', '食事'], ['workout', '筋トレ']].map(([kind, label]) => `<li><span>${label}</span><b>${review.kinds[kind]}</b><small>日</small></li>`).join('');
+  const weeks = review.weeks.filter(week => week.counted).map(week => `<li aria-label="${md(week.start)}から${md(week.end)} 続いた日${week.continued}日（${week.counted}日中）"><i style="height:${Math.round(week.continued / 7 * 100)}%"></i><span aria-hidden="true">${week.continued}</span><small aria-hidden="true">${md(week.start)}〜</small></li>`).join('');
+  const returned = review.comebacks
+    ? `2日以上空いても、<b>${review.comebacks}回</b>戻ってきました。`
+    : review.longestGap >= 2 ? `いまは${review.longestGap >= 7 ? 'ひと休み中' : 'すこし間が空いています'}。1つ記録すれば、また続いた日になります。` : '2日以上空いた日はありません。';
+  const weekdays = review.strongWeekdays.length && review.strongWeekdays.length <= 3 ? `<p class="continuity-note">続きやすいのは<b>${review.strongWeekdays.join('・')}曜日</b>。</p>` : '';
+  return `<section class="continuity-card" aria-labelledby="continuity-title"><div class="diet-card-heading"><h2 id="continuity-title">${review.startedInWindow ? 'はじめてからの続け方' : 'この4週間の続け方'}</h2><button type="button" class="text-button" data-action="continuity-copy">文章でコピー</button></div>
+    <p class="continuity-total"><strong>${review.continued}</strong><span>/ ${review.counted}日 続いた日</span></p>
+    <ol class="continuity-weeks">${weeks}</ol>
+    <ul class="continuity-kinds">${kinds}</ul>
+    <p class="continuity-note">${returned}</p>${weekdays}</section>`;
+}
+
 export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7) } = {}) {
   const baseline = comparisonAt(compareBefore && before ? 'before' : 'initial', summary, before);
   const grown = journey.grownParts;
@@ -91,6 +110,7 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
   return `<header class="journey-heading"><h1>あゆみ</h1></header>
     ${weightSection(state.weights, date, range)}
     ${calendarSection(state, date, month)}
+    ${continuitySection(state, date)}
     <section class="comparison-card" aria-labelledby="comparison-title">
       <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(state.settings.partnerName)}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
       ${before ? `<div class="home-comparison" role="group" aria-label="いまの姿と比較する時点を選ぶ">${[['initial', 'はじめ'], ['before', 'この記録の前']].map(([id, label]) => `<button type="button" data-action="journey-compare" data-id="${id}" aria-pressed="${baseline.mode === id}">${label}</button>`).join('')}</div>` : ''}

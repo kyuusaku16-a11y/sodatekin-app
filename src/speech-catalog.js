@@ -19,6 +19,7 @@ export const SPEECH_CATALOG = Object.freeze([
   ...Object.keys(SPIRIT_LINES).map(reason => entry(`spirit.${reason}`, 'いつものことば', '相棒とその日の記録を振り返ると…')),
   entry('home.summary','いつものことば','記録を重ね、別の日に相棒に会うと…'),
   entry('home.return','いつものことば','しばらく空いて、相棒に会うと…'),
+  entry('home.workout-waiting','いつものことば','食事や体重は続けて、筋トレだけ空くと…'),
   // 選択ごとの収集枠を増やさず、最初に実際に聞いた旅のことばを1つ残す。
   entry('story.memory','旅のことば','物語で返事をした後、別の日に相棒に会うと…'),
   entry('rest','いつものことば','休養日や休養モードにすると…'),

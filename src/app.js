@@ -10,7 +10,7 @@ import { notebookOnBench, notebookContent } from './training-notebook-view.js';
 import { EXERCISE_GROUPS, countStep, exerciseById, exerciseGroup, exercisesFor, validateCustomExercises } from './exercise-catalog.js';
 import { RULES, PARTS } from './rules.js';
 import { STORAGE_KEY, today, shiftDate, derive, emptyState, validateState, clone, id, makeWorkout, lastWorkout, makeMeal, mealDetail, withinInputWindow } from './model.js';
-import { BREAKFAST, mealNutrition, nutrientText, portionLabel } from './foods.js';
+import { BREAKFAST, foodWithKcalOverride, mealNutrition, nutrientText, portionLabel } from './foods.js';
 import { MEAL_SLOTS, mealSlotLabel, suggestedMealSlot, reusableMeals, previousMeal } from './meal-diary.js';
 import { mountMealPhoto } from './meal-photo-view.js';
 import { findIngredients } from './ingredients.js';
@@ -21,6 +21,7 @@ import { characterSVG, icon, paintCharacters } from './character.js';
 import { partShape, clampShape, SHAPE_ANCHORS, SHAPE_NAMES } from './character-mesh.js';
 import { recordFeedback, recentFeedback, companionVoice } from './companion.js';
 import { journeyOf, weekOf, newestHistoryFirst } from './journey.js';
+import { continuityReview, continuityText } from './continuity.js';
 import { journeyPage, journeyPeek, exerciseHistoryContent, dayHistoryScrollOffset } from './journey-view.js';
 import { createRestTimer } from './timer-view.js';
 import { offlineState, watchOffline, enableOffline, installApp, updateOffline, checkOfflineUpdate } from './offline.js';
@@ -202,11 +203,11 @@ function dateFields(date, original = null, label = '実施日') {
   return `<label class="field">${label}<input type="date" name="date" value="${date}" min="${min}" max="${max}"${original ? ` data-original-date="${original}"` : ''} required></label>`;
 }
 function header() {
-  return `<aside class="sidebar"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon('dumbbell')}</span><span>そだて筋</span></a>
+  return `<aside class="sidebar"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon('dumbbell')}</span><span>BODYARC</span></a>
     <p class="sidebar-tagline">ひとがんばりで、<br>ちょっと頼もしく。</p>
     <nav class="navigation" aria-label="メインナビゲーション">${[['home', '今日', 'sprout'], ['food', '食事', 'meal'], ['workout', '筋トレ', 'dumbbell'], ['journey', 'あゆみ', 'history']].map(([id, label, i]) => `<button type="button" data-action="tab" data-id="${id}" class="nav-item ${tab === id ? 'active' : ''}" ${tab === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${icon('chevron', 'nav-arrow')}</button>`).join('')}</nav>
     <div class="sidebar-bottom"><div class="local-note"><span class="status-dot"></span>このブラウザに保存中</div>${button('settings', '設定とバックアップ', { class: 'sidebar-settings', icon: 'settings' })}<span class="version">相棒との、小さな積み重ね。<br>個人用プロトタイプ · v${APP_VERSION}</span></div></aside>
-    <header class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon('dumbbell')}</span>そだて筋</a><div class="mobile-tools">${button('history', icon('history'), { class: 'icon-button', label: '記録を見る' })}${button('settings', icon('settings'), { class: 'icon-button', label: '設定とバックアップ' })}</div></header>`;
+    <header class="mobile-header"><a href="#" class="brand" data-action="home"><span class="brand-mark">${icon('dumbbell')}</span>BODYARC</a><div class="mobile-tools">${button('history', icon('history'), { class: 'icon-button', label: '記録を見る' })}${button('settings', icon('settings'), { class: 'icon-button', label: '設定とバックアップ' })}</div></header>`;
 }
 function pageHeading(title, subtitle) {
   const date = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
@@ -600,7 +601,7 @@ function render() {
   if ($('.view-journey')) openJourneySections = [...document.querySelectorAll('[data-journey-section][open]')].map(el => el.dataset.journeySection);
   const focusedShelf = active?.matches('[data-journey-section] > summary') && active.parentNode.dataset.journeySection;
   const restoreFocus = active?.closest('#app') && active.dataset.action ? { action: active.dataset.action, id: active.dataset.id } : null;
-  $('#app').innerHTML = `${header()}<main id="main" class="view-${tab}" tabindex="-1">${storageError ? `<div class="error-banner" role="alert">${esc(storageError)}</div>` : ''}${tab === 'home' ? home() : tab === 'workout' ? workoutPage() : tab === 'journey' ? journeyPage(state, summary, currentJourney().journey, currentJourney().week, comparisonBack, memoryLimit, currentDigest(), recentExerciseDays(), { partGrid: partGrid(), before: recordComparison, compareBefore, date: currentJourney().date, range: chartRange, month: calendarMonth || today().slice(0, 7) }) : foodPage()}<footer class="page-footer"><span class="footer-brand">そだて筋</span><span>記録はこのブラウザに保存されます。</span></footer></main>`;
+  $('#app').innerHTML = `${header()}<main id="main" class="view-${tab}" tabindex="-1">${storageError ? `<div class="error-banner" role="alert">${esc(storageError)}</div>` : ''}${tab === 'home' ? home() : tab === 'workout' ? workoutPage() : tab === 'journey' ? journeyPage(state, summary, currentJourney().journey, currentJourney().week, comparisonBack, memoryLimit, currentDigest(), recentExerciseDays(), { partGrid: partGrid(), before: recordComparison, compareBefore, date: currentJourney().date, range: chartRange, month: calendarMonth || today().slice(0, 7) }) : foodPage()}<footer class="page-footer"><span class="footer-brand">BODYARC</span><span>記録はこのブラウザに保存されます。</span></footer></main>`;
   if (tab === 'journey') {
     for (const shelf of document.querySelectorAll('[data-journey-section]')) {
       shelf.open = openJourneySections.includes(shelf.dataset.journeySection);
@@ -626,6 +627,17 @@ function render() {
   }
   if (active?.matches('.quick-set-form [type=submit]')) document.querySelector(`.quick-set-form[data-exercise="${active.form.dataset.exercise}"] [type=submit]`)?.focus({ preventScroll:true });
   if (restoreFocus) [...document.querySelectorAll('[data-action]')].find(el => el.dataset.action === restoreFocus.action && el.dataset.id === restoreFocus.id)?.focus({ preventScroll: true });
+}
+async function copyContinuity() {
+  const text = continuityText(continuityReview(state, today()));
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('振り返りをコピーしました。体重の値は含みません。');
+  } catch {
+    // クリップボードが使えないブラウザでは、選んでコピーできる形で見せる。
+    openModal('続け方の振り返り', '長押しで選んでコピーできます。体重の値は含みません。', `<textarea class="continuity-text" readonly rows="12">${esc(text)}</textarea>`);
+    $('#modal .continuity-text')?.select();
+  }
 }
 let toastOrigin = null;
 function toast(message, undo = false, undoLabel = '取り消す') {
@@ -681,8 +693,8 @@ async function showInstallHelp() {
 }
 function maybeBackupReminder() {
   if (storageError || document.visibilityState !== 'visible' || $('#modal').open || $('#toast').classList.contains('visible') || !shouldRemindBackup(state)) return;
-  if (!saveSafety({ backupReminderShown: true })) return;
-  toast('積み重ねた記録を、JSONにも残しませんか。14日以上バックアップを書き出していません。');
+  if (!saveSafety({ backupReminderShown: true, backupReminderAt: new Date().toISOString() })) return;
+  toast('積み重ねた記録を、ファイルにも残しませんか。しばらくバックアップを書き出していません。');
   clearTimeout(toastTimer);
   $('#toast').insertAdjacentHTML('beforeend', button('export', '書き出す', { class: 'toast-undo' }));
 }
@@ -704,7 +716,7 @@ function exportBackup() {
   if (storageError) { backupMessage('元データの保存ボタンから、読み込めなかったデータを書き出してください。'); return; }
   try {
     if (localStorage.getItem(STORAGE_KEY) !== sourceRaw) { backupMessage('別の画面で更新されています。最新の記録を読み込んでから書き出してください。'); return; }
-    const patch = { lastBackupAt: new Date().toISOString(), backupReminderShown: false };
+    const patch = { lastBackupAt: new Date().toISOString(), backupReminderShown: false, backupReminderAt: null };
     const exported = clone(state); Object.assign(exported.settings.dataSafety, patch);
     download(serializeBackup(exported), `sodatekin-${today()}.json`);
     const saved = saveSafety(patch);
@@ -1075,6 +1087,11 @@ function updateFoodFormPreview() {
   const note = existing ? '<p class="field-help">同名・同じ基準量の定番があるので、登録済みの栄養値で記録します。</p>' : '';
   $('#food-form-preview').innerHTML = note + portionPreview([existing || food], [select]);
 }
+function readKcalOverride(form) {
+  const field = form.elements.kcalOverride;
+  if (!field || (field.value === '' && !field.validity.badInput)) return '';
+  return field.valueAsNumber;
+}
 function portionForm(key, mode) {
   const set = mode === 'set' ? state.mealSets.find(s => s.id === key) : null;
   const foods = set ? set.foodIds.map(id => state.foods.find(f => f.id === id)) : [state.foods.find(f => f.id === key)];
@@ -1083,14 +1100,25 @@ function portionForm(key, mode) {
     ${mealSlotField(selectedMealSlot)}
     ${foods.map((food, i) => portionField(food, i, set?.portions?.[i] ?? 1, !!set)).join('')}
     <h3 class="portion-total-label">今回の記録分</h3><div id="portion-preview" aria-live="polite"></div>
+    ${mode === 'food' ? `<details class="food-details"><summary>カロリーを直接入力（任意）</summary>
+      <label class="field">食べた量の合計 kcal<input name="kcalOverride" type="number" inputmode="decimal" min="0" max="5000" step="any" aria-describedby="kcal-override-help"></label>
+      <p class="field-help" id="kcal-override-help">お店の表示や包装に書かれた値があれば入力します。空欄なら一覧の値で記録します。</p></details>` : ''}
     <details class="food-details"><summary>記録日</summary>${dateFields(today())}</details>${formActions('この量で記録')}</form>
     ${set ? '' : button('food-edit', '定番の内容を編集', { id: key, class: 'text-button' })}`);
   const form = $('#portion-form');
   const refresh = () => {
     const selects = [...form.querySelectorAll('[name=portions]')];
-    $('#portion-preview').innerHTML = portionPreview(foods, selects);
+    const preview = $('#portion-preview');
+    const total = readKcalOverride(form);
+    try {
+      const items = total === '' ? foods : [foodWithKcalOverride(foods[0], Number(selects[0].value), total)];
+      preview.innerHTML = portionPreview(items, selects, total);
+    } catch (error) {
+      preview.textContent = error.message;
+    }
     form.querySelector('[type="submit"]').disabled = selects.every(select => select.value === '0');
   };
+  form.elements.kcalOverride?.addEventListener('input', refresh);
   form.addEventListener('change', refresh);
   refresh();
 }
@@ -1352,7 +1380,7 @@ function settingsModal() {
     <div class="settings-section profile-settings"><h3>あなたのプロフィール</h3><p>${profileSummary}</p><p>各項目はいつでも変更・消去できます。</p><div class="settings-buttons">${button('profile', 'プロフィールを編集', { class: 'button button-light', icon: 'edit' })}${button('calorie-setup', 'カロリーの目安を設定', { class: 'button button-light' })}</div></div>
     <div class="settings-section" id="offline-settings">${offlineMarkup()}</div><div class="settings-section"><h3>休養モード</h3><p>長めにお休みするときに。休養の期間を残し、相棒もひと休みの表示になります。今日だけの休養日は、今日の画面から記録できます。</p><div class="setting-row"><span>${summary.paused ? 'オン · ゆっくり休もう' : 'オフ'}</span><button class="switch ${summary.paused ? 'on' : ''}" role="switch" aria-checked="${summary.paused}" aria-label="休養モード" data-action="pause"><span></span></button></div><small class="field-help">オンでもオフでも、休養でXP・レベル・体形は失いません。休養中も記録できます。</small></div>
     <div class="settings-section"><h3>表示と音</h3><div class="setting-row"><span>動きを減らす</span><button class="switch ${state.settings.reducedMotion ? 'on' : ''}" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="動きを減らす" data-action="motion"><span></span></button></div><div class="setting-row"><span>記録したときの音</span><button class="switch ${state.settings.sound ? 'on' : ''}" role="switch" aria-checked="${state.settings.sound}" aria-label="記録したときの音" data-action="sound"><span></span></button></div><p class="field-help">端末側の「視差効果を減らす」設定にも対応します。</p></div>
-    <div class="settings-section about"><h3>そだて筋について</h3><p>個人用プロトタイプ v${APP_VERSION} · データ形式 v${state.schemaVersion} · ゲームルール v${RULES.version}<br>日本時間で日付を管理します。ゲーム内の数値は、現実の筋肉量や運動効果の推定ではありません。名称・デザイン・成長速度は調整中です。</p></div>`);
+    <div class="settings-section about"><h3>BODYARC（ボディアーク）について</h3><p>個人用プロトタイプ v${APP_VERSION} · データ形式 v${state.schemaVersion} · ゲームルール v${RULES.version}<br>日本時間で日付を管理します。ゲーム内の数値は、現実の筋肉量や運動効果の推定ではありません。名称・デザイン・成長速度は調整中です。</p></div>`);
 }
 function previewModal() {
   previewStages = Object.fromEntries(PARTS.map(p => [p.id, { shape: Math.round(partShape(summary.parts[p.id])) }])); previewBack = back;
@@ -1477,6 +1505,7 @@ document.addEventListener('click', event => {
     case 'chart-range':
       chartRange = itemId === 'all' ? 'all' : Number(itemId);
       render(); break;
+    case 'continuity-copy': copyContinuity(); break;
     case 'calendar-month': {
       const first = (calendarMonth || today().slice(0, 7)) + '-01';
       calendarMonth = shiftDate(first, itemId === 'prev' ? -1 : 31).slice(0, 7);
@@ -1821,7 +1850,12 @@ document.addEventListener('submit', event => {
       if (!withinInputWindow(date)) return formError(form, '記録日は今日から7日前までを選んでください。');
       const set = form.dataset.mode === 'set' ? state.mealSets.find(s => s.id === form.dataset.id) : null;
       const ids = set?.foodIds || [form.dataset.id], portions = data.getAll('portions').map(Number);
-      const records = ids.flatMap((id, i) => portions[i] === 0 ? [] : [makeMeal(state.foods.find(f => f.id === id), date, portions[i], data.get('mealSlot'))]);
+      const total = readKcalOverride(form);
+      const records = ids.flatMap((id, i) => {
+        if (!portions[i]) return [];
+        const food = state.foods.find(f => f.id === id);
+        return [makeMeal(foodWithKcalOverride(food, portions[i], total), date, portions[i], data.get('mealSlot'))];
+      });
       if (!records.length) return formError(form, '食べた食品を1つ以上選んでください。');
       saveMeals(next, records, set?.name || records[0].name, true);
     } else if (form.id === 'food-form') {

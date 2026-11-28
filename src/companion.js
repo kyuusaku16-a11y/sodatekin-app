@@ -1,7 +1,7 @@
 import { exerciseById } from './exercise-catalog.js';
 import { BOOKMARK_DAYS } from './training-notebook.js';
 import { PARTS } from './rules.js';
-import { derive, dayNumber, today, uniqueRecords, mealDetail } from './model.js';
+import { derive, dayNumber, today, uniqueRecords, mealDetail, shiftDate } from './model.js';
 import { partShape } from './character-mesh.js';
 import { personalBests } from './personal-bests.js';
 import { patternInsight } from './insights.js';
@@ -220,6 +220,9 @@ export function companionVoice(state, summary, feedback, date = today(), arrival
   if (last && dayNumber(date) - dayNumber(last.date) >= RETURN_INTERVAL_DAYS) {
     const exercise = exerciseById(state, last.exerciseId);
     if (exercise) {
+      // 食事・体重は続いていて筋トレだけ空いた人に「おかえり」とは言わない（ダイエットが主役）。
+      const recent = continuedDates(state, date, shiftDate(date, -2)).length > 0;
+      if (recent) return { id:'home.workout-waiting', line:`記録、ちゃんと続いてるな。${exercise.name}のページも開いて待ってるぞ。気が向いたらでいい。`, expression:'normal', returnExerciseId:exercise.id };
       const line = `おかえり。${exercise.name}のページ、開いて待ってたぞ。`;
       return { id:'home.return', line, expression:'normal', returnExerciseId:exercise.id };
     }
