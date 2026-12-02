@@ -41,3 +41,6 @@
  .wardrobe-preview .text-button { margin:0; align-self:start; }
  .wardrobe-controls { gap:18px; }
 }
+
+.wardrobe-keepsakes h3 { margin:0 0 8px; }
+.wardrobe-keepsakes ul { padding:0; margin:12px 0; list-style:none; }

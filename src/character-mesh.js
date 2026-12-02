@@ -4,7 +4,6 @@ import { buildBodyMesh } from './body-mesh.js';
 
 export { SHAPE_ANCHORS };
 export const SHAPE_NAMES = ['はじめ', '少し成長', '成長中', 'たくましく', '最大'];
-export const ATLAS_URL = './src/assets/character/growth-atlas-v1.png';
 export const MESH_WIDTH = 400, MESH_HEIGHT = 552;
 const centers = [154, 430, 704, 977, 1252];
 const mix = (a, b, t) => a + (b - a) * t;

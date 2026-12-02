@@ -7,37 +7,20 @@
 .view-home .diet-home .partner-speech:only-child { grid-column: 1 / -1; }
 .diet-turn { margin-inline-start: auto; }
 .view-home .diet-home .hero-history { margin-inline-start: 0; }
-/* Let the two readings set a minimum scene height when the text grows. */
-.view-home .diet-home .partner-scene {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  row-gap: 4px;
-  height: auto;
-  min-height: calc(var(--hero-body-height) + 22px);
-}
-.view-home .diet-home .partner-scene > .character { position: absolute; inset: 0; }
-.hero-chip {
-  position: relative;
-  justify-self: end;
-  overflow-wrap: anywhere;
-  z-index: 3;
-  right: 10px;
-  width: min(30%, 10rem);
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: calc(12 * var(--type-unit));
-  line-height: 1.45;
-  pointer-events: none;
+/* Keep the portrait at a stable height; the readings sit next to the entry buttons. */
+.view-home .diet-home .partner-scene { min-height: calc(var(--hero-body-height) + 22px); }
+.home-readings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  padding: 2px 4px;
+  color: var(--text-muted);
+  font-size: calc(13 * var(--type-unit));
   font-variant-numeric: tabular-nums;
 }
-.hero-chip strong, .hero-chip small { display: block; }
-.hero-chip strong { font-size: calc(18 * var(--type-unit)); overflow-wrap: normal; word-break: keep-all; }
-.hero-chip small { color: var(--text-muted); }
-.weight-trend { grid-row: 1; margin-top: 10px; }
-.continued-days { grid-row: 3; margin-bottom: 10px; }
+.home-readings > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.home-readings strong { color: var(--text); font-size: calc(16 * var(--type-unit)); }
 .diet-home .story-souvenir { top: 56px; left: 10px; right: auto; }
 
 .record-buttons, .calorie-card dl {
@@ -52,6 +35,7 @@
   color: var(--text);
 }
 .record-button { display: grid; gap: 3px; padding: 10px 4px; }
+.record-button > span { line-height:1.35; }
 .record-button > span, .calorie-card dt { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
 .record-button.is-recorded > span { color: var(--accent); }
 .first-record .record-button[data-action="weight-entry"] {
@@ -137,3 +121,61 @@
 .view-home .hero-panel .partner-copy { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:6px; }
 .view-home .hero-panel .partner-copy > :first-child { flex:0 1 auto; min-width:min(94px, 100%); max-width:100%; }
 .view-home .hero-panel .partner-copy > .partner-speech, .view-home .hero-panel .partner-copy > :last-child:not(:first-child) { flex:1 1 calc(130 * var(--type-unit)); min-width:0; }
+
+/* The controls share the ink, amethyst and brass of the companion's lounge. */
+.mobile-header .brand-mark, .sidebar .brand-mark {
+  color:var(--brass); background:var(--bg); border:1px solid var(--lounge-rule);
+}
+.brand-mark img { display:block; width:100%; height:100%; border-radius:inherit; }
+.studio-heading {
+  align-items:center; gap:14px;
+}
+.studio-heading::after {
+  content:""; flex:1; height:1px; order:1;
+  background:linear-gradient(90deg,var(--lounge-rule),transparent);
+}
+.studio-heading time { order:2; color:var(--text-muted); }
+.studio-heading h1 { letter-spacing:.08em; }
+.record-button {
+  justify-items:start; align-content:center; min-height:70px; padding:10px 14px;
+  border-radius:13px; border-color:var(--lounge-rule);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 91%,var(--accent)),var(--surface) 80%);
+}
+.record-button > strong {
+  display:flex; align-items:center; gap:8px;
+  font-size:calc(16 * var(--type-unit)); font-weight:650; line-height:1.35;
+}
+.record-button > strong .icon { width:19px; height:19px; flex:none; color:var(--brass); }
+.first-record .record-button[data-action="weight-entry"] > strong .icon { color:var(--accent-ink); }
+@media (hover:hover) {
+  .record-button:hover { border-color:var(--accent); }
+}
+.view-home .hero-panel { border-color:var(--lounge-rule); border-radius:16px; }
+.view-home .hero-panel .partner-heading,
+.view-home .hero-panel .partner-copy { background:linear-gradient(110deg,color-mix(in srgb,var(--surface) 90%,var(--brass)),var(--surface) 72%); }
+.view-home .hero-panel .partner-heading { border-bottom:1px solid var(--lounge-rule); }
+.view-home .hero-panel .partner-name { font-family:'Hiragino Mincho ProN','Yu Mincho',serif; font-weight:600; }
+.view-home .hero-panel .partner-copy { border-top:1px solid var(--lounge-rule); }
+.view-home .hero-panel .partner-speech { background:transparent; }
+.view-home .hero-panel .partner-speech::before { display:none; }
+.view-home .hero-panel .pose-growth-toggle { color:var(--brass); }
+@media (max-width:380px) {
+  .record-button { padding-inline:9px; }
+  .record-button > strong { gap:5px; }
+}
+@media (min-width:1000px) {
+  .view-home .diet-home {
+    display:grid; grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);
+    align-items:start; gap:14px 24px;
+  }
+  .view-home .diet-home > .record-buttons { grid-column:1/-1; }
+  .view-home .diet-home > .partner-panel { grid-column:1; grid-row:auto / span 5; }
+  .view-home .diet-home > .home-readings { grid-column:1/-1; }
+  .view-home .diet-home > :is(.home-record-result,.calorie-card,.diet-journey-strip,.home-today,.install-advice) { grid-column:2; }
+  .view-home .diet-home > .home-record-result:empty { display:none; }
+}
+.record-button { container-type:inline-size; }
+.record-button > strong { white-space:nowrap; }
+@container (max-width:5em) {
+  .record-button > strong .icon { display:none; }
+}

@@ -9,7 +9,8 @@ import { growthStage, partLevel } from './growth.js';
 import { emptyDataSafety, validateDataSafety } from './data-safety.js';
 import { emptyCollection, validateCollection } from './collection.js';
 import { STORY_CHAPTERS, validStoryReplies } from './story-data.js';
-import { validBodyType } from './body-types.js';
+import { bodyTypeOf, validBodyType } from './body-types.js';
+import { studioPoseOf } from './studio-poses.js';
 import { wardrobeOf, validateWardrobe } from './wardrobe.js';
 
 export const SCHEMA_VERSION = 5;
@@ -31,7 +32,7 @@ export function backgroundModeOf(settings = {}) {
   return settings.scene === 'dawn' || settings.scene === 'sunset' ? 'souvenir' : 'journey';
 }
 export function emptyState() {
-  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { favorites: ['pushup', 'squat', 'plank'], reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', titleBadge: false, bodyType: 'studio', wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
+  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { favorites: ['pushup', 'squat', 'plank'], reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
 }
 export function uniqueRecords(records) { return [...new Map(records.map(record => [record.id, record])).values()]; }
 export function lastWorkout(state, exerciseId) {
@@ -139,7 +140,7 @@ export function validateState(input, currentDate = today()) {
   assert([1, 2, 3, 4, SCHEMA_VERSION].includes(input.schemaVersion), 'このデータ形式のバージョンには対応していません。');
   assert([1, 2, 3, RULES.version].includes(input.rulesVersion), 'このゲームルールのバージョンには対応していません。');
   for (const key of ['workouts', 'meals', 'restDays', 'restPeriods', 'foods', 'mealSets']) assert(Array.isArray(input[key]) && input[key].length <= 50000, `${key} の形式または件数が正しくありません。`);
-  const customExercises = validateCustomExercises(input.schemaVersion < 3 && input.customExercises === undefined ? [] : input.customExercises);
+  const customExercises = validateCustomExercises(input.schemaVersion < 3 && input.customExercises === undefined ? [] : input.customExercises, { checkStandardName: () => false });
   assert(!customExercises.length || input.schemaVersion >= 3, '自作種目には保存形式v3以上が必要です。');
   const exerciseIds = new Set(exercisesFor({ customExercises }).map(ex => ex.id));
   const allIds = new Set();
@@ -240,6 +241,6 @@ export function validateState(input, currentDate = today()) {
     meals: input.meals.map(r => ({ id: r.id, foodId: r.foodId, ...foodValues(r), portions: r.portions ?? 1, date: r.date, ...(r.mealSlot && { mealSlot: r.mealSlot }), createdAt: r.createdAt })),
     foods, mealSets,
     restDays: [...input.restDays], restPeriods: input.restPeriods.map(({ start, end }) => ({ start, end })),
-    settings: { favorites: [...settings.favorites], reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode: backgroundModeOf(settings), titleBadge: settings.titleBadge ?? false, bodyType: settings.bodyType ?? 'classic', wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
+    settings: { favorites: [...settings.favorites], reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode: backgroundModeOf(settings), titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
   };
 }

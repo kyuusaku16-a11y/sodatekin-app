@@ -1,5 +1,5 @@
 import { INGREDIENT_TABLE } from './ingredient-table.js';
-import { FOODS, NUTRIENTS } from './foods.js';
+import { FOODS, NUTRIENTS, servingGrams, weighedServing } from './foods.js';
 
 const aliases = {
   茄子: 'なす', 胡瓜: 'きゅうり', 白菜: 'はくさい', 大根: 'だいこん', 人参: 'にんじん',
@@ -36,18 +36,14 @@ export function findIngredients(query, foods = []) {
   const personal = [];
   for (const food of foods) {
     if (presetIds.has(food.id) || food.id.startsWith('ingredient-') || !matches(normalize(food.name))) continue;
-    const amount = food.amount.normalize('NFKC').trim();
-    const match = /^(\d+(?:\.\d+)?)\s*g$/i.exec(amount) || /^[^()]+\((\d+(?:\.\d+)?)\s*g\)$/i.exec(amount);
-    const grams = Number(match?.[1]);
-    if (Number.isFinite(grams) && grams > 0) personal.push(['user-' + food.id, food.name, ...NUTRIENTS.map(({ key }) => food[key] == null ? null : food[key] * 100 / grams)]);
+    const grams = servingGrams(food.amount);
+    if (grams) personal.push(['user-' + food.id, food.name, ...NUTRIENTS.map(({ key }) => food[key] == null ? null : food[key] * 100 / grams)]);
   }
   return [...personal, ...index.filter(({ key }) => matches(key)).map(({ row }) => row)];
 }
 
 export function weighedIngredient(row, grams) {
-  if (!row || !Number.isFinite(grams) || grams < 0.1 || grams > 1000 || !Number.isInteger(grams * 10)) return null;
-  const [code, name, ...per100g] = row;
-  const [kcal, protein, fat, carbs] = per100g.map(value => value === null ? null : Number((value * grams / 100).toFixed(6)));
-  if (kcal > 10000 || [protein, fat, carbs].some(value => value > 1000)) return null;
-  return { id: 'ingredient-' + code + '-' + grams, name, amount: grams + 'g', kcal, protein, fat, carbs, icon: 'meal' };
+  if (!row || !Number.isFinite(grams)) return null;
+  const [code, name, kcal, protein, fat, carbs] = row;
+  return weighedServing({ id: 'ingredient-' + code + '-' + grams, name, amount: '100g', kcal, protein, fat, carbs, icon: 'meal' }, grams);
 }

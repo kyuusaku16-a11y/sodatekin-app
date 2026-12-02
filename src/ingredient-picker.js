@@ -4,7 +4,7 @@ import { nutritionGrid } from './food-view.js';
 import { id } from './model.js';
 
 // The same picker can add a weighed ingredient to a meal, a photo draft or a set.
-export function mountIngredientPicker(host, { query = '', label, foods, onPick, onCreate }) {
+export function mountIngredientPicker(host, { query = '', grams: initialGrams = null, label, foods, onPick, onCreate }) {
   host.classList.add('ingredient-picker');
   host.innerHTML = `<label class="field">食材を検索<input type="search" data-query placeholder="例：鶏もも肉、なす、玉ねぎ"></label>
     <p data-count class="field-help" role="status"></p>
@@ -18,6 +18,7 @@ export function mountIngredientPicker(host, { query = '', label, foods, onPick, 
   const more = host.querySelector('[data-more]');
   const create = host.querySelector('[data-new-ingredient]');
   search.value = query;
+  if (initialGrams !== null) grams.value = String(initialGrams);
   add.textContent = label;
   let limit = 30, matches = [];
   function selected() {

@@ -1,4 +1,4 @@
-import { exerciseById, exercisesFor } from './exercise-catalog.js';
+import { exerciseById, exerciseDisplayName, exercisesFor } from './exercise-catalog.js';
 import { isPaused, shiftDate, today } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
 import { weightChartSVG } from './weight-chart.js';
@@ -31,14 +31,14 @@ function exerciseHistoryEntry(days, state) {
   const prior = days.find(day => day.exerciseId === ex.id && day.date < last.date);
   const lastAmount = `${number(last.volume)}${ex.unit}`;
   const amounts = prior ? `前回 ${number(prior.volume)}${ex.unit} → 直近 ${lastAmount}` : `${shortDate(last.date)} · 合計 ${lastAmount}`;
-  return `<button type="button" class="exercise-history-entry" data-action="exercise-history" data-id="${ex.id}"><span><small>種目別の記録 · 1日合計</small><strong>${esc(ex.name)}</strong><span>${amounts}</span></span>${icon('chevron')}</button>`;
+  return `<button type="button" class="exercise-history-entry" data-action="exercise-history" data-id="${ex.id}"><span><small>種目別の記録 · 1日合計</small><strong>${esc(exerciseDisplayName(ex))}</strong><span>${amounts}</span></span>${icon('chevron')}</button>`;
 }
 export function exerciseHistoryContent(days, id, state) {
   const options = exercisesFor(state).filter(ex => days.some(row => row.exerciseId === ex.id));
   const ex = options.find(option => option.id === id) || options[0];
   if (!ex) return '<p>筋トレを記録すると、種目ごとの実施量がここに残ります。</p>';
   const matches = days.filter(day => day.exerciseId === ex.id);
-  return `<label class="field">種目を選ぶ<select id="history-exercise">${options.map(option => `<option value="${option.id}" ${option.id === ex.id ? 'selected' : ''}>${esc(option.name)}</option>`).join('')}</select></label><div class="exercise-day-totals"><p>${esc(ex.name)}を記録した${matches.length}日${matches.length > 5 ? 'のうち、直近5日' : ''}</p><ul>${matches.slice(0,5).map(row => `<li><time datetime="${row.date}">${fullDate(row.date)}</time><span><strong>${number(row.volume)}${ex.unit}</strong> · ${number(row.sets)}セット${row.weight !== null ? ` · 最大${number(row.weight)}kg` : ''}</span></li>`).join('')}</ul><p>同じ日のセットを合計しています。食事やゲーム内のXPは含みません。</p></div>`;
+  return `<label class="field">種目を選ぶ<select id="history-exercise">${options.map(option => `<option value="${option.id}" ${option.id === ex.id ? 'selected' : ''}>${esc(exerciseDisplayName(option))}</option>`).join('')}</select></label><div class="exercise-day-totals"><p>${esc(exerciseDisplayName(ex))}を記録した${matches.length}日${matches.length > 5 ? 'のうち、直近5日' : ''}</p><ul>${matches.slice(0,5).map(row => `<li><time datetime="${row.date}">${fullDate(row.date)}</time><span><strong>${number(row.volume)}${ex.unit}</strong> · ${number(row.sets)}セット${row.weight !== null ? ` · 最大${number(row.weight)}kg` : ''}</span></li>`).join('')}</ul><p>同じ日のセットを合計しています。食事やゲーム内のXPは含みません。</p></div>`;
 }
 export function journeyPeek(journey) {
   const last = journey.memories[0];
@@ -46,8 +46,11 @@ export function journeyPeek(journey) {
 }
 
 function weightSection(weights, date, range) {
-  const controls = [30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}">${value === 'all' ? '全期間' : value + '日'}</button>`).join('');
-  return `<section class="journey-diet-card"><div class="diet-card-heading"><h2>体重グラフ</h2><div class="chart-period" role="group" aria-label="表示期間">${controls}</div></div>${weightChartSVG(weights, date, range)}</section>`;
+  const hasMeasurement = weights.some(row => row.date <= date);
+  const controls = hasMeasurement
+    ? `<div class="chart-period" role="group" aria-label="表示期間">${[30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}">${value === 'all' ? '全期間' : value + '日'}</button>`).join('')}</div>`
+    : '<button type="button" class="button button-primary" data-action="weight-entry">最初の体重を記録</button>';
+  return `<section class="journey-diet-card"><div class="diet-card-heading"><h2>体重グラフ</h2>${controls}</div>${weightChartSVG(weights, date, range)}</section>`;
 }
 
 function calendarSection(state, date, month) {
@@ -86,16 +89,17 @@ export function continuitySection(state, date) {
   if (review.empty) return '';
   const md = day => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}`;
   const kinds = [['weight', '体重'], ['meal', '食事'], ['workout', '筋トレ']].map(([kind, label]) => `<li><span>${label}</span><b>${review.kinds[kind]}</b><small>日</small></li>`).join('');
-  const weeks = review.weeks.filter(week => week.counted).map(week => `<li aria-label="${md(week.start)}から${md(week.end)} 続いた日${week.continued}日（${week.counted}日中）"><i style="height:${Math.round(week.continued / 7 * 100)}%"></i><span aria-hidden="true">${week.continued}</span><small aria-hidden="true">${md(week.start)}〜</small></li>`).join('');
+  const weeks = review.weeks.filter(week => week.counted).map(week => `<li aria-label="${md(week.start)}から${md(week.end)} 続いた日${week.continued}日（${week.counted}日中）"><i style="height:${Math.round(week.continued / 7 * 100)}%"></i><span aria-hidden="true">${week.continued}日</span><small aria-hidden="true">${md(week.start)}〜</small></li>`).join('');
   const returned = review.comebacks
     ? `2日以上空いても、<b>${review.comebacks}回</b>戻ってきました。`
-    : review.longestGap >= 2 ? `いまは${review.longestGap >= 7 ? 'ひと休み中' : 'すこし間が空いています'}。1つ記録すれば、また続いた日になります。` : '2日以上空いた日はありません。';
+    : review.longestGap >= 2 ? `いまは${review.longestGap >= 7 ? 'ひと休み中' : 'すこし間が空いています'}。1つ記録すれば、また続いた日になります。` : '';
   const weekdays = review.strongWeekdays.length && review.strongWeekdays.length <= 3 ? `<p class="continuity-note">続きやすいのは<b>${review.strongWeekdays.join('・')}曜日</b>。</p>` : '';
   return `<section class="continuity-card" aria-labelledby="continuity-title"><div class="diet-card-heading"><h2 id="continuity-title">${review.startedInWindow ? 'はじめてからの続け方' : 'この4週間の続け方'}</h2><button type="button" class="text-button" data-action="continuity-copy">文章でコピー</button></div>
-    <p class="continuity-total"><strong>${review.continued}</strong><span>/ ${review.counted}日 続いた日</span></p>
-    <ol class="continuity-weeks">${weeks}</ol>
+    <p class="continuity-total"><span>続いた日</span><strong>${review.continued}日</strong><span>／ ${review.counted}日間</span></p>
     <ul class="continuity-kinds">${kinds}</ul>
-    <p class="continuity-note">${returned}</p>${weekdays}</section>`;
+    <details class="continuity-details" data-journey-section="continuity"><summary>週ごとの内訳</summary>
+    <ol class="continuity-weeks">${weeks}</ol>
+    ${returned ? `<p class="continuity-note">${returned}</p>` : ''}${weekdays}</details></section>`;
 }
 
 export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7) } = {}) {
@@ -108,9 +112,9 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     : '最初の筋トレで、鍛えた部位にXPが届きます。';
   const max = Math.max(1, ...week.parts.map(p => p.sets));
   return `<header class="journey-heading"><h1>あゆみ</h1></header>
+    ${continuitySection(state, date)}
     ${weightSection(state.weights, date, range)}
     ${calendarSection(state, date, month)}
-    ${continuitySection(state, date)}
     <section class="comparison-card" aria-labelledby="comparison-title">
       <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(state.settings.partnerName)}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
       ${before ? `<div class="home-comparison" role="group" aria-label="いまの姿と比較する時点を選ぶ">${[['initial', 'はじめ'], ['before', 'この記録の前']].map(([id, label]) => `<button type="button" data-action="journey-compare" data-id="${id}" aria-pressed="${baseline.mode === id}">${label}</button>`).join('')}</div>` : ''}

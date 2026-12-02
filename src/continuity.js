@@ -54,7 +54,7 @@ export function continuityReview(state, date, span = 28) {
     const start = shiftDate(windowStart, index * 7);
     const end = shiftDate(start, 6) < date ? shiftDate(start, 6) : date;
     const inWeek = days.filter(day => day.date >= start && day.date <= end);
-    return { start, end, counted: inWeek.length, continued: inWeek.filter(day => day.kinds.length).length };
+    return { start: inWeek[0]?.date ?? start, end, counted: inWeek.length, continued: inWeek.filter(day => day.kinds.length).length };
   });
 
   // 曜日ごとの続いた日。差がない（全曜日が同じ）ときや記録が少ないときは出さない。

@@ -2,11 +2,13 @@ export { characterMarkup as characterSVG, paintCharacters } from './character-re
 
 export function icon(name, className = '') {
   const paths = {
+    scale: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 9a6 6 0 0 1 10 0l-3 4h-4Z M12 10l2-3"/>',
     camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
     timer: '<circle cx="12" cy="14" r="8"/><path d="M12 6V2m-3 0h6m3 5 2-2M12 10v5l3 2"/>',
     weightPlate: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M7 12a5 5 0 0 1 3-4.6M17 12a5 5 0 0 1-3 4.6"/>',
     cableMachine: '<path d="M3 21h18M5 21V4h13v3m-13 0h13v5m-3 2 3-2 3 2M8 11h4v8H8zM8 15h4"/><circle cx="18" cy="5" r="2"/>',
+    band: '<path d="M4 15 14 5a4 4 0 0 1 6 6L10 21a4 4 0 0 1-6-6Z"/><path d="m7 15 8-8a1.5 1.5 0 0 1 2 2l-8 8a1.5 1.5 0 0 1-2-2Z"/>',
     dumbbell: '<path d="M5 8v8m3-10v12m8-12v12m3-10v8M8 12h8"/>',
     sprout: '<path d="M12 21v-9M12 14C4 15 3 8 3 6c6-1 10 2 9 8ZM12 11C11 4 17 2 21 3c1 6-3 10-9 8Z"/>',
     meal: '<path d="M3 12h18c0 6-3 9-9 9s-9-3-9-9ZM5 8l2-5m5 5V2m5 6 2-5M2 12h20"/>',

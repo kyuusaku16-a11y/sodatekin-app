@@ -1,38 +1,58 @@
 let registration = null, installPrompt = null;
 let status = 'idle', onChange = () => {};
 const available = 'serviceWorker' in navigator && window.isSecureContext;
-export const offlineState = () => ({ available, status, installable: !!installPrompt, update: !!registration?.waiting });
+export const offlineState = () => ({ available, status, installable: !!installPrompt, update: !!(registration?.active && registration.waiting) });
 export async function watchOffline(callback) {
   onChange = callback;
   if (!available) return;
   try {
-    registration = await navigator.serviceWorker.getRegistration('./');
-    if (registration?.active) { status = 'ready'; observe(registration); registration.update().catch(() => {}); }
+    const reg = await navigator.serviceWorker.getRegistration('./');
+    if (reg) {
+      void trackInstallation(reg);
+      if (reg.active) reg.update().catch(() => {});
+      return;
+    }
   } catch { /* Optional browser feature. */ }
   onChange();
 }
-function observe(reg) {
-  reg.addEventListener('updatefound', () => {
-    reg.installing?.addEventListener('statechange', () => onChange());
+function waitForInstall(worker) {
+  return new Promise(resolve => {
+    function check() {
+      if (worker.state === 'installing' || worker.state === 'parsed') return;
+      worker.removeEventListener('statechange', check);
+      resolve(worker.state !== 'redundant');
+    }
+    worker.addEventListener('statechange', check);
+    check();
   });
+}
+async function trackInstallation(reg) {
+  if (registration !== reg) {
+    registration = reg;
+    reg.addEventListener('updatefound', () => {
+      if (registration === reg) void trackInstallation(reg);
+    });
+  }
+  const worker = reg.installing;
+  if (reg.active || reg.waiting) {
+    status = 'ready';
+    worker?.addEventListener('statechange', () => onChange());
+  } else if (worker) {
+    status = 'loading'; onChange();
+    const installed = await waitForInstall(worker);
+    if (registration !== reg) return;
+    if (reg.installing && reg.installing !== worker) return trackInstallation(reg);
+    status = installed || reg.active || reg.waiting ? 'ready' : 'error';
+  } else status = 'error';
+  onChange();
 }
 export async function enableOffline() {
   if (!available || status === 'loading') return;
   status = 'loading'; onChange();
   try {
-    registration = await navigator.serviceWorker.register('./sw.js', { scope:'./', updateViaCache:'none' });
-    observe(registration);
-    const worker = registration.installing || registration.waiting;
-    if (worker && worker.state !== 'installed' && worker.state !== 'activated') await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('timeout')), 30000);
-      worker.addEventListener('statechange', () => {
-        if (worker.state === 'installed' || worker.state === 'activated') { clearTimeout(timeout); resolve(); }
-        if (worker.state === 'redundant') { clearTimeout(timeout); reject(new Error('install failed')); }
-      });
-    });
-    status = 'ready';
-  } catch { status = 'error'; }
-  onChange();
+    const reg = await navigator.serviceWorker.register('./sw.js', { scope:'./', updateViaCache:'none' });
+    await trackInstallation(reg);
+  } catch { status = 'error'; onChange(); }
 }
 export function updateOffline() {
   if (!registration?.waiting) return;

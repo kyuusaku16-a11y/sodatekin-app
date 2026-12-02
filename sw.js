@@ -1,18 +1,47 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v0120';
+const CACHE = 'sodatekin-app-v0130-20261202-21';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
   './src/xp-label.js', './src/weight-chart.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/home-diet.css', './src/weights.js', './src/diet-summary.js',
   './src/training-notebook.js', './src/training-notebook-view.js', './src/training-notebook.css',
-  './src/studio.css', './src/studio-character.js', './src/assets/character/studio-atlas.webp', './src/assets/scenes/studio.webp',
-  './src/wardrobe.js', './src/wardrobe-view.js', './src/wardrobe.css', './src/character-outfit.js',
+  './src/studio.css', './src/studio-character.js', './src/studio-registration.js', './src/assets/character/studio-f-ink-hd.webp', './src/assets/character/studio-f-portrait.webp', './src/assets/scenes/studio.webp',
+  './src/assets/character/growth/male-1.webp', './src/assets/character/growth/male-2.webp', './src/assets/character/growth/male-3.webp', './src/assets/character/growth/male-4.webp', './src/assets/character/growth/male-5.webp',
+  './src/assets/character/growth/female-2.webp', './src/assets/character/growth/female-3.webp', './src/assets/character/growth/female-4.webp', './src/assets/character/growth/female-5.webp', './src/assets/character/growth/male-portrait.webp',
+  './output/imagegen/lounge-companions/index.html',
+  './output/imagegen/lounge-companions/catalog.js',
+  './output/imagegen/lounge-companions/growth-front.webp',
+  './output/imagegen/lounge-companions/growth-rear.webp',
+  './output/imagegen/lounge-companions/home-preview.webp',
+  './output/imagegen/lounge-companions/pose-growth.webp',
+  './output/imagegen/lounge-companions/illustrations/female-seated.webp',
+  './output/imagegen/lounge-companions/illustrations/female-welcome.webp',
+  './output/imagegen/lounge-companions/illustrations/female-stretch.webp',
+  './output/imagegen/lounge-companions/illustrations/female-water.webp',
+  './output/imagegen/lounge-companions/illustrations/female-laces.webp',
+  './output/imagegen/lounge-companions/illustrations/female-turn.webp',
+  './output/imagegen/lounge-companions/illustrations/male-bench.webp',
+  './output/imagegen/lounge-companions/illustrations/male-stretch.webp',
+  './output/imagegen/lounge-companions/illustrations/female-previews.webp',
+  './output/imagegen/lounge-companions/illustrations/male-previews.webp',
+  './src/pose-growth.js', './src/pose-anatomy-male.js', './src/pose-anatomy-female.js',
+  './src/studio-poses.js', './src/assets/character/poses/pose-thumbnails.webp', './src/assets/character/poses/welcome.webp', './src/assets/character/poses/stretch.webp', './src/assets/character/poses/rest.webp', './src/assets/character/poses/jacket.webp',
+  './src/assets/character/poses/welcome-back.webp', './src/assets/character/poses/stretch-back.webp', './src/assets/character/poses/rest-back.webp', './src/assets/character/poses/jacket-back.webp',
+  './src/assets/character/poses/hair.webp', './src/assets/character/poses/hair-back.webp', './src/assets/character/poses/water.webp', './src/assets/character/poses/water-back.webp', './src/assets/character/poses/boot.webp', './src/assets/character/poses/boot-back.webp',
+  './src/assets/character/poses/turn.webp', './src/assets/character/poses/turn-back.webp',
+  './src/assets/character/poses/male/pose-thumbnails.webp',
+  './src/assets/character/poses/male/welcome.webp', './src/assets/character/poses/male/welcome-back.webp',
+  './src/assets/character/poses/male/stretch.webp', './src/assets/character/poses/male/stretch-back.webp',
+  './src/assets/character/poses/male/rest.webp', './src/assets/character/poses/male/rest-back.webp',
+  './src/assets/character/poses/male/water.webp', './src/assets/character/poses/male/water-back.webp',
+  './src/assets/character/poses/male/boot.webp', './src/assets/character/poses/male/boot-back.webp',
+  './src/assets/character/growth/male-stage-thumbnails.webp', './src/assets/character/growth/female-stage-thumbnails.webp',
+  './src/wardrobe.js', './src/wardrobe-view.js', './src/wardrobe.css',
   './src/journey-scene.js', './src/journey-scene-view.js', './src/journey-scene.css', './src/journey-arrival.js', './src/journey-arrival.css',
-  './src/assets/scenes/journey-1.svg', './src/assets/scenes/journey-2.svg', './src/assets/scenes/journey-3.svg', './src/assets/scenes/journey-4.svg', './src/assets/scenes/journey-5.svg', './src/assets/scenes/journey-6.svg', './src/assets/scenes/journey-7.svg', './src/assets/scenes/journey-8.svg',
-  './src/workout-growth-view.js', './src/exercise-catalog.js', './src/exercise-search.js', './src/hero.css', './src/character-life.js',
+  './src/assets/scenes/journey-1.webp', './src/assets/scenes/journey-2.webp', './src/assets/scenes/journey-3.webp', './src/assets/scenes/journey-4.webp', './src/assets/scenes/journey-5.webp', './src/assets/scenes/journey-6.webp', './src/assets/scenes/journey-7.webp', './src/assets/scenes/journey-8.webp',
+  './src/workout-growth-view.js', './src/exercise-catalog.js', './src/additional-exercises.js', './src/exercise-search.js', './src/hero.css',
   './src/ingredients.js', './src/ingredient-table.js', './src/ingredient-picker.js', './src/meal-diary.js',
-  './src/record-celebration.js', './src/record-celebration-view.js', './src/record-celebration.css', './src/assets/effects/record-rays.svg',
-  './src/character-reaction-view.js',
+  './src/record-celebration.js', './src/record-celebration-view.js', './src/record-celebration.css',
   './src/backup.js', './src/date-inputs.js', './src/workout-set-drafts.js',
   './src/companion-conversation.js', './src/companion-conversation-view.js',
   './src/part-progress.js', './src/part-progress-view.js', './src/part-progress.css',
@@ -22,13 +51,12 @@ const ASSETS = [
   './src/app.js', './src/model.js', './src/profile.js', './src/rules.js', './src/growth.js', './src/companion.js', './src/continuity.js', './src/personal-bests.js', './src/data-safety.js', './src/insights.js', './src/speech-catalog.js', './src/story-memory.js', './src/collection.js', './src/collection-view.js', './src/forecast.js',
   './src/story-data.js', './src/story.js', './src/story-view.js', './src/story.css',
   './src/body-types.js', './src/body-mesh.js', './src/body-calibration.js', './src/body-type-view.js',
-  './src/assets/character/body-types-v1/slim-atlas-v1.webp', './src/assets/character/body-types-v1/natural-atlas-v1.webp', './src/assets/character/body-types-v1/round-atlas-v1.webp',
   './src/character.js', './src/character-mesh.js', './src/character-renderer.js',
   './src/weekly-digest.js', './src/weekly-digest-view.js', './src/weekly-digest.css',
   './src/workout-sets.js', './src/workout-sets-view.js', './src/workout-sets.css',
   './src/journey.js', './src/journey-view.js', './src/timer.js', './src/timer-view.js', './src/offline.js',
   './src/styles.css', './src/home.css', './src/character.css', './src/journey.css', './src/logbook.css',
-  './src/assets/character/growth-atlas-v1.png', './src/assets/app-icon.svg',
+  './src/assets/app-icon.svg',
   './src/assets/app-icon-192.png', './src/assets/app-icon-512.png',
 ];
 // The optional model and runtime enter the offline cache only when photo analysis uses them.
@@ -37,7 +65,9 @@ const photoAssets = new Set([
   './src/assets/meal-photo/ort-wasm-simd-threaded.wasm', './src/assets/meal-photo/foodseg103.onnx',
 ].map(asset => new URL(asset, self.registration.scope).href));
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+  // Stable asset URLs may still point to the previous artwork in the HTTP cache.
+  const requests = ASSETS.map(url => new Request(url, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(requests)));
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

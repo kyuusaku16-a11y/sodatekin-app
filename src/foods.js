@@ -62,6 +62,35 @@ export const foodValues = food => ({
   fat: food.fat ?? null, carbs: food.carbs ?? null,
 });
 
+// Only the weight of the entire reference serving can scale its nutrition.
+export function servingGrams(amount) {
+  if (typeof amount !== 'string') return null;
+  const label = amount.normalize('NFKC').trim();
+  const match = /^(\d+(?:\.\d+)?)\s*g$/i.exec(label) || /^[^()]+\(\s*(\d+(?:\.\d+)?)\s*g\s*\)$/i.exec(label);
+  const grams = Number(match?.[1]);
+  return Number.isFinite(grams) && grams > 0 ? grams : null;
+}
+
+export function parseServingWeight(input) {
+  const text = String(input ?? '').trim().normalize('NFKC');
+  if (!/^(?:\d+(?:\.\d)?|\.\d)$/.test(text)) return null;
+  const grams = Number(text);
+  return grams >= 0.1 && grams <= 1000 ? grams : null;
+}
+
+export function weighedServing(food, input) {
+  const base = servingGrams(food?.amount), grams = parseServingWeight(input);
+  if (!base || grams === null) return null;
+  const serving = { ...food, amount: grams + 'g' };
+  for (const { key } of NUTRIENTS) {
+    const value = food[key];
+    const scaled = value == null ? null : grams === base ? value : Number((value * grams / base).toFixed(6));
+    if (scaled !== null && (!Number.isFinite(scaled) || scaled < 0 || scaled > (key === 'kcal' ? 10000 : 1000))) return null;
+    serving[key] = scaled;
+  }
+  return serving;
+}
+
 export function foodWithKcalOverride(food, portions, totalKcal) {
   if (totalKcal === '') return food;
   if (!Number.isFinite(totalKcal) || totalKcal < 0 || totalKcal > 5000) {
@@ -82,7 +111,7 @@ export function foodWithKcalOverride(food, portions, totalKcal) {
 export function portionLabel(amount, portions = 1) {
   if (!amount || portions === 1) return amount;
   const spoons = /^(大さじ|小さじ)(\d+(?:\.\d+)?)(?:（(\d+(?:\.\d+)?)g）)?$/.exec(amount);
-  const match = spoons || /^(\d+(?:\.\d+)?)(膳|個|枚|皿|切れ|杯|パック|玉|袋|食|本|尾|貫|人前|小鉢|鉢|粒|g)(?:（(\d+(?:\.\d+)?)g）)?$/.exec(amount);
+  const match = spoons || /^(\d+(?:\.\d+)?)(膳|個|枚|皿|切れ|杯|パック|玉|袋|缶|食分|食|本|尾|貫|人前|小鉢|鉢|粒|g)(?:（(\d+(?:\.\d+)?)g）)?$/.exec(amount);
   if (!match) return `${amount} × ${portions}`;
   const scale = value => Number((Number(value) * portions).toPrecision(15));
   const label = spoons ? match[1] + scale(match[2]) : scale(match[1]) + match[2];

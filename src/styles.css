@@ -12,19 +12,24 @@ html {
 
 :root {
   color-scheme: dark;
-  --bg: #141210;
-  --surface: #1e1b18;
-  --line: #302b26;
-  --text: #f2ede6;
-  --text-muted: #968c80;
-  --accent: #e8913a;
-  --accent-ink: #141210;
-  --accent-soft: #302318;
+  --bg: #171923;
+  --surface: #232432;
+  --line: #514d61;
+  --text: #f4eff1;
+  --text-muted: #c0b6c6;
+  --accent: #d6bee7;
+  --accent-ink: #19171f;
+  --accent-soft: #393246;
+  --brass: #d9bb93;
+  --lounge-rule: #625663;
   --danger: #ff9587;
   --radius: 18px;
   /* Match the garment colors shown on the companion. */
   --swatch-sand: #eddbb5;
   --swatch-navy: #3d5069;
+  --scene-dawn: #ffdfba;
+  --scene-sunset: #dd8b6f;
+  --scene-midnight: #2b2c58;
   font-family:'Noto Sans JP',-apple-system,BlinkMacSystemFont,'Hiragino Kaku Gothic ProN',Meiryo,sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--text);

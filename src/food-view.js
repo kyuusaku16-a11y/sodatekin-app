@@ -1,6 +1,7 @@
-import { normalizeFoodName, foodSearchWords } from './food-search.js';
+import { normalizeFoodName, foodSearchWords, foodSearchQuantity } from './food-search.js';
 import { calorieComparison } from './calorie-view.js';
-import { FOODS, NUTRIENTS, PORTIONS, mealNutrition, nutrientText, portionLabel } from './foods.js';
+import { FOODS, NUTRIENTS, PORTIONS, mealNutrition, nutrientText, portionLabel, servingGrams, weighedServing } from './foods.js';
+import { INGREDIENT_TABLE } from './ingredient-table.js';
 import { DISH_GROUPS, homeOf, outOf } from './food-catalog.js';
 import { icon } from './character.js';
 import { MEAL_SLOTS, mealSlotLabel, alreadyLoggedPortions } from './meal-diary.js';
@@ -28,11 +29,13 @@ for (const [group, ids] of Object.entries(originalGroups)) {
   for (const id of ids.split(' ')) groupsById.set(id, group);
 }
 const dishIds = new Set();
+const recipes = new Map();
 for (const [group, dishes] of Object.entries(DISH_GROUPS)) {
   for (const dish of dishes) {
     const id = dish[0], keywords = dish[7];
     groupsById.set(id, group);
     dishIds.add(id);
+    if (dish[8]) recipes.set(id, dish);
     if (keywords) aliases[id] = keywords;
   }
 }
@@ -40,6 +43,28 @@ const presetNames = new Map(FOODS.map(f => [f.id, f.name]));
 const firstSuggestions = ['white-rice', 'mext-18054', 'dish-beef-curry-rice', 'dish-gyudon', 'dish-tofu-miso-soup', 'protein']
   .flatMap(id => outOf(id) ? [outOf(id), id] : [id]);
 export const customGroup = '自分の食品';
+const ingredientNames = new Map(INGREDIENT_TABLE.map(([code, name]) => [code, name]));
+
+export function foodRecipeView(food) {
+  const recipe = recipes.get(food.id);
+  if (!recipe || [food.name, food.amount, food.kcal, food.protein, food.fat, food.carbs].some((value, i) => value !== recipe[i + 1])) return '';
+  const rows = recipe[8].map(([code, grams]) => `<div><dt>${esc(ingredientNames.get(code))}</dt><dd data-base-grams="${grams}">${grams}g</dd></div>`).join('');
+  return `<details class="food-details recipe-detail"><summary>この料理に含まれる食材</summary>
+    <p data-recipe-amount>基準量 ${esc(food.amount)} の配合例です。</p><dl>${rows}</dl>
+    <p>材料と栄養の目安は文部科学省「日本食品標準成分表（八訂）増補2023年」をもとにしています。</p></details>`;
+}
+
+export function updateRecipePortion(details, baseAmount, label, fraction) {
+  if (!details) return;
+  const valid = Number.isFinite(fraction) && fraction > 0;
+  const description = label === baseAmount ? `基準量 ${baseAmount} の配合例です。` : `今回の ${label} に換算した目安です（基準量 ${baseAmount}）。`;
+  details.querySelector('[data-recipe-amount]').textContent = valid ? description : '食べた量を入力すると、食材の重さが表示されます。';
+  for (const cell of details.querySelectorAll('[data-base-grams]')) {
+    const grams = Number(cell.dataset.baseGrams) * fraction;
+    cell.textContent = !valid ? '—' : grams < 0.1 ? '0.1g未満' : Number(grams.toFixed(1)) + 'g';
+  }
+}
+
 export function foodGroup(food) {
   return presetNames.get(food.id) === food.name ? groupsById.get(food.id) || customGroup : customGroup;
 }
@@ -109,7 +134,7 @@ export function mealSlotField(selected, allowUnassigned = false) {
     `<option value="${key}"${key === (selected || '') ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 }
 
-export function mealEntryCard({ meals, selected, finder, previous, previousDateLabel, canReuse, button }) {
+export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, entryTools, previous, previousDateLabel, canReuse, button }) {
   const slots = Object.entries(MEAL_SLOTS).map(([key, label]) => {
     const count = meals.filter(meal => meal.mealSlot === key).length;
     return `<button type="button" data-action="meal-slot" data-id="${key}" aria-pressed="${selected === key}"><strong>${label}</strong><small>${count ? count + '品' : '記録なし'}</small></button>`;
@@ -128,11 +153,13 @@ export function mealEntryCard({ meals, selected, finder, previous, previousDateL
       <div class="food-buttons">${button('repeat-meal', `同じ${count}品を記録`, { id: previous.date, class: 'button button-primary' })}
       ${button('meal-reuse', '量・食品を変更', { class: 'button button-light' })}</div></section>`;
   }
+  const history = canReuse ? button(previous ? 'pick-meal-history' : 'meal-reuse', previous ? '別の履歴から選ぶ' : '履歴から使う', { class: 'text-button meal-history-link' }) : '';
+  const reuse = repeat || history ? `<div id="meal-entry-reuse">${repeat}${history}</div>` : '';
   return `<section class="meal-entry"><div class="meal-slots" role="group" aria-label="記録する食事">${slots.join('')}</div>
-    <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2>
-    ${button('meal-photo', '写真から記録 <small class="photo-trial">試験中</small>', { class: 'button button-light', icon: 'camera' })}</div>${finder}
+    <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2></div>${search}
+    ${catalogOpen ? catalog + reuse : reuse + catalog}
     ${items.length ? button('meal-log', esc(names) + ' ›', { id: selected, class: 'text-button meal-log-link', label: mealSlotLabel(selected) + 'の内訳を見る ' + names }) + nutritionGrid(mealNutrition(items)) : ''}
-    ${repeat}${canReuse ? button(previous ? 'pick-meal-history' : 'meal-reuse', previous ? '別の履歴から選ぶ' : '履歴から使う', { class: 'text-button meal-history-link' }) : ''}</div></section>`;
+    ${entryTools}</div></section>`;
 }
 
 export function mountMealReuse(form, groups, slot, onSave, destinationMeals = []) {
@@ -174,8 +201,14 @@ export function mountMealReuse(form, groups, slot, onSave, destinationMeals = []
   updateTotals();
 }
 
-export function foodResults(foods, meals, query, expanded, button, group = '') {
-  const words = foodSearchWords(query);
+export const FOOD_PAGE_SIZE = 15;
+export function foodResults(...args) {
+  return foodSearchResults(...args).html;
+}
+export function foodSearchResults(foods, meals, query, extraRows, button, group = '') {
+  const { name: term, grams, invalid } = foodSearchQuantity(query);
+  if (invalid) return { label:'重さを確認', html:'<p class="gentle-empty" role="status">食べた重さは0.1〜1000g、小数1桁までで入力してください。</p>' };
+  const words = foodSearchWords(term);
   const allMatches = foods.filter(f => matchesWords(f, words));
   let matches = group ? allMatches.filter(f => foodGroup(f) === group) : allMatches;
   let notice = '';
@@ -183,12 +216,13 @@ export function foodResults(foods, meals, query, expanded, button, group = '') {
     matches = allMatches;
     notice = `<p class="finder-count" role="status">「${esc(group)}」に該当なし。ほかの種類に${matches.length}件あります。</p>`;
   }
+  const label = query.trim() || group ? `候補 ${matches.length}品` : `食品一覧（${foods.length}品）`;
   if (!matches.length) {
     const name = query.trim().slice(0, 60);
     const message = group ? 'この種類には一致する項目がありません。' : '料理・定番に一致する項目がありません。';
-    return `<p class="gentle-empty">${message}</p>` + button('new-food', name ? `「${esc(name)}」を追加` : '料理・食品を追加', { class: 'button button-light custom-food-add', icon: 'plus' });
+    return { label, html:`<p class="gentle-empty">${message}</p>` + button('new-food', name ? `「${esc(name)}」を追加` : '料理・食品を追加', { class: 'button button-light custom-food-add', icon: 'plus' }) };
   }
-  matches = pairedFoodOrder(words.length ? orderSearchMatches(matches, words, query) : matches);
+  matches = pairedFoodOrder(words.length ? orderSearchMatches(matches, words, term) : matches);
   if (!query.trim()) {
     const lastUsed = new Map();
     for (const meal of meals) {
@@ -202,13 +236,25 @@ export function foodResults(foods, meals, query, expanded, button, group = '') {
     };
     matches.sort((a, b) => (lastUsed.get(b.id) ?? Number.MIN_SAFE_INTEGER) - (lastUsed.get(a.id) ?? Number.MIN_SAFE_INTEGER) || rank(a) - rank(b));
   }
-  const visible = expanded ? matches : matches.slice(0, query.trim() || group ? 15 : firstSuggestions.length);
-  const rows = visible.map(f => `<div class="food-result">
+  const initial = query.trim() || group ? FOOD_PAGE_SIZE : firstSuggestions.length;
+  const visible = extraRows === true ? matches : matches.slice(0, initial + Number(extraRows || 0));
+  const rows = visible.map(f => {
+    if (grams !== null) {
+      const serving = weighedServing(f, grams);
+      const info = serving ? `${grams}g · ${nutrientText({ value:serving.kcal }, 'kcal')}` : 'この食品は重さで換算できません';
+      const label = serving ? `${grams}gで確認` : '基準量で確認';
+      return `<div class="food-result"><div class="food-result-name"><strong>${esc(f.name)}</strong><small>${info}</small><small>基準 ${esc(f.amount || '未入力')}</small></div><div class="food-buttons">${button(serving ? 'weighed-food' : 'portion-food', label, { id:f.id, class:'button button-light', label:f.name + 'を' + label })}</div></div>`;
+    }
+    return `<div class="food-result">
     <div class="food-result-name"><strong>${esc(f.name)}</strong><small>${presetNames.get(f.id) === f.name && outOf(f.id) ? '<span class="food-home-tag">家庭の量</span> ' : ''}${esc(f.amount)} · ${nutrientText({ value: f.kcal ?? null }, 'kcal')}</small></div>
     <div class="food-buttons">${button('portion-food', '量を変更', { id: f.id, class: 'text-button', label: f.name + 'の量を変えて記録' })}${button('quick-food', icon('plus') + '記録', { id: f.id, class: 'button button-light', label: f.name + 'を記録' })}</div>
-  </div>`).join('');
-  const more = matches.length > visible.length ? button('expand-foods', `全${matches.length}件を見る`, { class: 'text-button' }) : expanded ? button('expand-foods', '表示を少なくする', { class: 'text-button' }) : '';
-  return notice + rows + more;
+  </div>`;
+  }).join('');
+  const remaining = matches.length - visible.length;
+  const more = remaining ? button('expand-foods', `次の${Math.min(FOOD_PAGE_SIZE, remaining)}品を表示`, { class:'text-button' }) : '';
+  const less = extraRows > 0 ? button('collapse-foods', '最初の候補に戻る', { class:'text-button' }) : '';
+  const pager = more || less ? `<div class="food-pager"><small>${visible.length} / ${matches.length}品</small>${more}${less}</div>` : '';
+  return { label, html:notice + rows + pager };
 }
 
 function portionOptions(amount, selected, allowSkip = false) {
@@ -218,6 +264,43 @@ function portionOptions(amount, selected, allowSkip = false) {
 
 export function portionField(food, index = 0, selected = 1, allowSkip = false) {
   return `<label class="portion-field"><span>${esc(food.name)}</span><select name="portions" data-index="${index}">${portionOptions(food.amount, selected, allowSkip)}</select></label>`;
+}
+
+export function singlePortionField(food, selected = 1, initialGrams = null) {
+  if (!servingGrams(food.amount)) return portionField({ ...food, name: '食べた量' }, 0, selected);
+  const measuring = initialGrams != null;
+  return `<div class="measured-portion"><div class="measured-heading">
+    <label for="${measuring ? 'measured-grams' : 'usual-portion'}">${measuring ? '食べた重さ（g）' : '食べた量'}</label>
+    <button type="button" data-toggle-grams class="text-button">${measuring ? '目安量へ' : 'gで入力'}</button></div>
+    <select id="usual-portion" name="portions"${measuring ? ' hidden disabled' : ''}>${portionOptions(food.amount, selected)}</select>
+    <input id="measured-grams" name="grams" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="measured-basis" value="${esc(initialGrams ?? '')}"${measuring ? '' : ' hidden disabled'}>
+    <small id="measured-basis"${measuring ? '' : ' hidden'}>基準 ${esc(food.amount)}</small></div>`;
+}
+
+export function mountMeasuredPortion(form, refresh, getAmount) {
+  const grams = form.elements.grams;
+  if (!grams) return;
+  const select = form.elements.portions, button = form.querySelector('[data-toggle-grams]');
+  const label = form.querySelector('.measured-heading label'), basis = form.querySelector('#measured-basis');
+  select.addEventListener('change', () => { grams.value = ''; });
+  button.addEventListener('click', () => {
+    const measuring = grams.disabled;
+    const base = servingGrams(getAmount());
+    if (measuring && !grams.value && base) {
+      const weight = Math.round(base * Number(select.value) * 10) / 10;
+      if (weight >= 0.1 && weight <= 1000) grams.value = String(weight);
+    }
+    select.hidden = select.disabled = measuring;
+    grams.hidden = grams.disabled = !measuring;
+    basis.hidden = !measuring;
+    basis.textContent = '基準 ' + getAmount();
+    label.htmlFor = measuring ? grams.id : select.id;
+    label.textContent = measuring ? '食べた重さ（g）' : '食べた量';
+    button.textContent = measuring ? '目安量へ' : 'gで入力';
+    refresh();
+    (measuring ? grams : select).focus();
+    if (measuring) grams.select();
+  });
 }
 
 export function foodSetRows(foods, set) {

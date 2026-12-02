@@ -210,6 +210,9 @@
 .weight-chart { display: block; width: 100%; max-height: 260px; margin-top: 10px; color: var(--accent); }
 .chart-label, .chart-key, .calendar-key, .calendar-weekdays { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
 .chart-axis { color: var(--line); }
+.weight-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; color: var(--text-muted); font-size: calc(13 * var(--type-unit)); font-variant-numeric: tabular-nums; }
+.weight-reading strong, .weight-reading b { color: var(--text); }
+.weight-reading strong { font-size: calc(20 * var(--type-unit)); }
 .weight-points { color: var(--text); }
 .chart-empty { margin: 18px 0; }
 .record-calendar, .calendar-weekdays { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; text-align: center; }
@@ -232,13 +235,16 @@
 .partner-archive summary, #comparison-title { scroll-margin-top: 60px; }
 
 /* 続け方の振り返り */
-.continuity-card { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, transparent); }
+.continuity-card { margin-bottom: 16px; padding: 12px 16px 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.continuity-details { margin-top: 8px; border-top: 1px solid var(--line); }
+.continuity-details summary { padding-block: 10px; min-height: 44px; color: var(--text-muted); cursor: pointer; }
+.continuity-details[open] { padding-bottom: 8px; }
 .continuity-total { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
 .continuity-total strong { font-size: calc(36 * var(--type-unit)); line-height: 1; color: var(--accent); }
 .continuity-total span { color: var(--text-muted); }
 .continuity-weeks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; height: 96px; margin: 12px 0 4px; padding: 0; list-style: none; }
 .continuity-weeks li { position: relative; display: grid; grid-template-rows: 1fr auto auto; align-items: end; height: 100%; min-width: 0; text-align: center; font-variant-numeric: tabular-nums; }
-.continuity-weeks i { display: block; align-self: end; min-height: 3px; border-radius: 6px 6px 2px 2px; background: var(--accent); }
+.continuity-weeks i { display: block; align-self: end; border-radius: 6px 6px 2px 2px; background: var(--accent); }
 .continuity-weeks span { font-weight: 700; }
 .continuity-weeks small { overflow: hidden; color: var(--text-muted); font-size: min(calc(12 * var(--type-unit)), 16px); white-space: nowrap; text-overflow: ellipsis; }
 .continuity-kinds { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }

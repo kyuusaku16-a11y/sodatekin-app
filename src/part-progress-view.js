@@ -11,7 +11,7 @@ export function partProgressView(state, partId, options = {}) {
   const { part, crop, recent } = progress;
   const current = progress.current.parts[partId];
   const style = `--part-crop-ratio:${crop.width}/${crop.height};--part-image-width:${percent(400 / crop.width)};--part-image-height:${percent(552 / crop.height)};--part-image-left:${percent(-crop.x / crop.width)};--part-image-top:${percent(-crop.y / crop.height)}`;
-  const character = parts => characterSVG(parts, { bodyType: state.settings.bodyType, back: crop.back, expression: 'normal', active: [] });
+  const character = parts => characterSVG(parts, { bodyType: state.settings.bodyType, back: crop.back });
   return `<details class="part-progress-comparison" data-part-progress="${partId}"><summary>この部位を大きく見比べる</summary>
     <p class="part-progress-direction">${crop.area}を${crop.back ? '後ろ姿' : '正面'}から。同じ姿勢・倍率で拡大しています。</p>
     <p class="part-progress-fallback" role="status">簡易表示：このブラウザでは部位ごとの変化を表示できません。記録に基づくXPは表示しています。</p>

@@ -236,5 +236,5 @@ export function companionVoice(state, summary, feedback, date = today(), arrival
     return { id: 'home.summary', line: `一緒に鍛えた日が${summary.workoutDays}日。おれの${strongest.name}はLv.${summary.parts[strongest.id].level}だ。ここまで育てたんだな。`, expression: 'normal' };
   }
   if (state.weights.length || state.meals.length || state.restDays.length) return spiritVoice(spirit, date);
-  return { id: 'home.hello', line: 'よっ、今日から相棒だな。まずは今日の体重を記録してみようぜ。', expression: 'normal' };
+  return { id: 'home.hello', line: '今日からよろしく。体重、食事、筋トレのどれか一つ、一緒に記録しよう。', expression: 'normal' };
 }

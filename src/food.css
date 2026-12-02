@@ -15,6 +15,8 @@
 .meal-entry-heading { margin-bottom: 8px; }
 .meal-entry-heading button, .food-entry-tools button, .meal-history-link, .meal-repeat button { min-height: 44px; }
 .food-entry-tools .text-button { font-size: calc(13 * var(--type-unit)); }
+.meal-entry-methods { margin-top:6px; border-top:1px solid var(--line); }
+.meal-entry-methods > summary { min-height:44px; padding:8px 0; align-content:center; cursor:pointer; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
 #ingredient-link:empty { display: none; }
 .routine-meal > summary, .meal-repeat summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 600; }
 .food-catalog-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -72,6 +74,20 @@
 .food-details summary { cursor: pointer; padding: 10px 0; font-size: calc(14 * var(--type-unit)); }
 .food-details > .field { margin: 6px 0 12px; }
 .portion-total-label { margin-top: 12px; }
+.recipe-detail dl { margin: 6px 0; }
+.recipe-detail dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.recipe-detail dt { min-width: 0; overflow-wrap: anywhere; }
+.recipe-detail dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.recipe-detail p { color: var(--text-muted); font-size: calc(13 * var(--type-unit)); }
+.food-pager, .measured-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; }
+.food-pager .text-button, .measured-heading .text-button { min-height: 44px; }
+.food-pager small, .measured-portion small { color: var(--text-muted); }
+.measured-heading { justify-content: space-between; }
+.measured-heading label { font-weight: 600; }
+.measured-portion :is(select,input) { display: block; min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; color: var(--text); background: var(--surface); font-size: max(16px, calc(16 * var(--type-unit))); }
+.measured-portion small { display: block; margin-top: 4px; }
+.measured-portion [hidden] { display: none; }
+#portion-form .form-actions { flex-wrap: wrap; }
 .set-choices { max-height: 40vh; overflow: auto; border-bottom: 1px solid var(--line); }
 .set-choice label { flex: 1; margin: 0; min-height: 44px; }
 .set-choice select { font-size: calc(16 * var(--type-unit)); }

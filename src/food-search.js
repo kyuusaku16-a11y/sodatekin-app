@@ -1,3 +1,5 @@
+import { parseServingWeight } from './foods.js';
+
 // Compare spellings without changing the dish name displayed or saved.
 export function normalizeFoodName(text) {
   return text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96))
@@ -17,4 +19,12 @@ export function foodSearchWords(query) {
     const parts = dishAtEnd.exec(word) || dishAtStart.exec(word);
     return parts ? parts.slice(1) : [word];
   });
+}
+
+export function foodSearchQuantity(query) {
+  const text = query.normalize('NFKC').trim();
+  const withWeight = /^(.*?)([+-]?[\d.]+)\s*(?:g|グラム|ぐらむ)$/i.exec(text);
+  if (!withWeight || !withWeight[1].trim()) return { name: text, grams: null };
+  const name = withWeight[1].trim(), grams = parseServingWeight(withWeight[2]);
+  return { name, grams, invalid: grams === null };
 }

@@ -1,3 +1,4 @@
+import { bodyTypeOf } from './body-types.js';
 import { exercisesFor } from './exercise-catalog.js';
 import { PARTS } from './rules.js';
 import { derive, shiftDate, today as currentDate, uniqueRecords, validDate } from './model.js';
@@ -26,7 +27,7 @@ export function partProgress(state, partId, { today = currentDate() } = {}) {
   const exerciseIds = new Set(exercisesFor(state).filter(exercise => [...exercise.primary, ...exercise.secondary].includes(partId)).map(exercise => exercise.id));
   const records = uniqueRecords(state.workouts).filter(record => record.date >= start && record.date <= today && exerciseIds.has(record.exerciseId));
   return {
-    part, crop: state.settings.bodyType === 'studio' ? { ...PART_PROGRESS_CROPS[partId], ...studioCrop(partId) } : PART_PROGRESS_CROPS[partId], start, through: today,
+    part, crop: { ...PART_PROGRESS_CROPS[partId], ...studioCrop(partId, bodyTypeOf(state.settings.bodyType).id) }, start, through: today,
     before: { parts: initialParts() }, current,
     recent: {
       days: new Set(records.map(record => record.date)).size,

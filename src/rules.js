@@ -1,3 +1,5 @@
+import { ADDITIONAL_EXERCISES } from './additional-exercises.js';
+
 // ゲーム内の仮設定。実際の運動効果・栄養必要量の推定値ではありません。
 // 総合レベルは8部位を横断する短期報酬として100XP固定を維持する。
 // 1部位66XP/日（基本上限60＋食事10%）なら607実施日で最大体形。
@@ -13,16 +15,16 @@ export const PARTS = [
 ];
 // The original IDs can be used when exporting to the 12-exercise version.
 export const ORIGINAL_EXERCISES = [
-  { id: 'pushup', name: '腕立て伏せ', unit: '回', primary: ['chest'], secondary: ['shoulders', 'arms'], count: 10, sets: 3, icon: 'pushup', equipment: '自重', aliases: 'うでたてふせ プッシュアップ' },
+  { id: 'pushup', name: '腕立て伏せ', unit: '回', primary: ['chest'], secondary: ['shoulders', 'arms'], count: 10, sets: 3, icon: 'pushup', equipment: '自重', aliases: 'うでたてふせ プッシュアップ push-up' },
   { id: 'squat', name: 'スクワット', unit: '回', primary: ['thighs', 'glutes'], secondary: ['abs'], count: 10, sets: 3, icon: 'squat', equipment: '自重', aliases: '自重スクワット' },
-  { id: 'pullup', name: '懸垂', unit: '回', primary: ['back'], secondary: ['arms', 'shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: '自重 懸垂バー', aliases: 'けんすい チンニング プルアップ' },
+  { id: 'pullup', name: '懸垂', unit: '回', primary: ['back'], secondary: ['arms', 'shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: '自重 懸垂バー', aliases: 'けんすい チンニング プルアップ pull-up' },
   { id: 'plank', name: 'プランク', unit: '秒', primary: ['abs'], secondary: ['shoulders'], count: 30, sets: 1, icon: 'plank', equipment: '自重', aliases: 'フロントプランク' },
   { id: 'hiplift', name: 'ヒップリフト', unit: '回', primary: ['glutes'], secondary: ['thighs'], count: 10, sets: 3, icon: 'squat', equipment: '自重', aliases: 'グルートブリッジ' },
-  { id: 'calfraise', name: 'かかと上げ', unit: '回', primary: ['calves'], secondary: [], count: 15, sets: 3, icon: 'squat', equipment: '自重', aliases: 'かかとあげ カーフレイズ スタンディングカーフレイズ' },
-  { id: 'lateral', usesWeight: true, name: '肩の横上げ', unit: '回', primary: ['shoulders'], secondary: [], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', aliases: 'かたのよこあげ サイドレイズ ラテラルレイズ' },
-  { id: 'curl', usesWeight: true, name: 'アームカール', unit: '回', primary: ['arms'], secondary: [], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', aliases: 'ダンベルカール' },
-  { id: 'bench', usesWeight: true, name: 'ベンチプレス', unit: '回', primary: ['chest'], secondary: ['shoulders', 'arms'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'バーベル', aliases: 'バーベルベンチプレス' },
-  { id: 'row', usesWeight: true, name: 'ダンベルロー', unit: '回', primary: ['back'], secondary: ['arms'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', aliases: 'ワンハンドロー ダンベルロウ' },
+  { id: 'calfraise', name: 'かかと上げ', unit: '回', primary: ['calves'], secondary: [], count: 15, sets: 3, icon: 'squat', equipment: '自重', aliases: 'かかとあげ カーフレイズ スタンディングカーフレイズ standing-calf-raise' },
+  { id: 'lateral', usesWeight: true, name: '肩の横上げ', unit: '回', primary: ['shoulders'], secondary: [], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', aliases: 'かたのよこあげ サイドレイズ ラテラルレイズ lateral-raise' },
+  { id: 'curl', usesWeight: true, name: 'アームカール', unit: '回', primary: ['arms'], secondary: [], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', aliases: 'ダンベルカール dumbbell-curl DBカール' },
+  { id: 'bench', usesWeight: true, name: 'ベンチプレス', unit: '回', primary: ['chest'], secondary: ['shoulders', 'arms'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'バーベル', aliases: 'バーベルベンチプレス bench-press' },
+  { id: 'row', usesWeight: true, name: 'ダンベルロー', unit: '回', primary: ['back'], secondary: ['arms'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', aliases: 'ワンハンドロー ダンベルロウ dumbbell-row' },
   { id: 'lunge', name: 'ランジ', unit: '回', primary: ['thighs', 'glutes'], secondary: ['calves'], count: 10, sets: 3, icon: 'squat', equipment: '自重', aliases: 'フロントランジ' },
   { id: 'crunch', name: '腹筋運動', unit: '回', primary: ['abs'], secondary: [], count: 10, sets: 3, icon: 'plank', equipment: '自重', aliases: 'ふっきんうんどう クランチ' },
 ];
@@ -31,7 +33,7 @@ export const EXERCISES = [
   { id: 'weighted-pullup', name: '加重懸垂', category: 'weighted', unit: '回', primary: ['back'], secondary: ['arms', 'shoulders'], count: 8, sets: 3, icon: 'dumbbell', equipment: '加重 懸垂バー', usesWeight: true, aliases: 'かじゅうけんすい 加重チンニング' },
   { id: 'weighted-dips', name: '加重ディップス', category: 'weighted', unit: '回', primary: ['chest', 'arms'], secondary: ['shoulders'], count: 8, sets: 3, icon: 'dumbbell', equipment: '加重 平行棒', usesWeight: true, aliases: 'かじゅうでぃっぷす' },
   { id: 'chest-press', name: 'チェストプレス', unit: '回', primary: ['chest'], secondary: ['arms', 'shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'マシン', usesWeight: true, aliases: 'マシンチェストプレス' },
-  { id: 'dumbbell-press', name: 'ダンベルベンチプレス', unit: '回', primary: ['chest'], secondary: ['arms', 'shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', usesWeight: true, aliases: 'ダンベルプレス' },
+  { id: 'dumbbell-press', name: 'ダンベルベンチプレス', unit: '回', primary: ['chest'], secondary: ['arms', 'shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', usesWeight: true, aliases: 'ダンベルプレス dumbbell-bench-press DBプレス' },
   { id: 'incline-dumbbell-press', name: 'インクラインダンベルプレス', unit: '回', primary: ['chest'], secondary: ['arms', 'shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', usesWeight: true, aliases: 'インクラインプレス インクラインダンベルベンチプレス' },
   { id: 'dumbbell-fly', name: 'ダンベルフライ', unit: '回', primary: ['chest'], secondary: ['shoulders'], count: 10, sets: 3, icon: 'dumbbell', equipment: 'ダンベル', usesWeight: true },
   { id: 'pec-fly', name: 'ペックフライ', unit: '回', primary: ['chest'], secondary: [], count: 10, sets: 3, icon: 'dumbbell', equipment: 'マシン', usesWeight: true, aliases: 'ペックデック ペクトラルフライ チェストフライ' },
@@ -66,6 +68,7 @@ export const EXERCISES = [
   { id: 'leg-raise', name: 'レッグレイズ', unit: '回', primary: ['abs'], secondary: [], count: 10, sets: 3, icon: 'plank', equipment: '自重', aliases: 'ライイングレッグレイズ 足上げ腹筋 あしあげふっきん' },
   { id: 'bicycle-crunch', name: 'バイシクルクランチ', unit: '回', primary: ['abs'], secondary: [], count: 10, sets: 3, icon: 'plank', equipment: '自重', aliases: 'バイシクルクランチーズ' },
   { id: 'dead-bug', name: 'デッドバグ', unit: '回', primary: ['abs'], secondary: [], count: 10, sets: 3, icon: 'plank', equipment: '自重', aliases: 'デッドバグエクササイズ デッドバッグ' },
+  ...ADDITIONAL_EXERCISES,
 ];
 export { FOODS } from './foods.js';
 // 保存形式v1の、編集されていない初期食品を識別するための値。
