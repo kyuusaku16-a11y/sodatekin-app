@@ -28,6 +28,7 @@ import { createRestTimer } from './timer-view.js';
 import { offlineState, watchOffline, enableOffline, installApp, updateOffline, checkOfflineUpdate } from './offline.js';
 import { APP_VERSION } from './version.js';
 import { SCENES, TITLE_BADGE } from './cosmetics.js';
+import { albumProgress, albumURL } from './album.js';
 import { milestonesOf, newlyEarnedRewards } from './milestones.js';
 import { milestoneContent, backgroundModeOptions } from './milestone-view.js';
 import { settingsOnlyChange, undoRecordWithSettings } from './record-context.js';
@@ -298,6 +299,9 @@ function receiptXP(result) {
   return xpSummaryLabel(changes).replace(/^今日/, labelDate(result.date));
 }
 
+function albumReceipt(art) {
+  return art ? `<a class="album-receipt" href="${albumURL(art)}" target="_blank" rel="noopener">届いた原画「${art.title}」を見る ↗</a>` : '';
+}
 function feedbackPanel() {
   const result = visibleFeedback();
   if (!result && (summary.paused || state.restDays.includes(today()))) return `<div class="record-receipt receipt-empty"><span>${icon('moon')}</span><p><strong>今日は、一緒にひと休み。</strong><span>獲得したレベルは、そのままです。</span></p></div>`;
@@ -311,7 +315,7 @@ function feedbackPanel() {
   const title = `<div class="receipt-title">${icon('check')}<strong>${esc(result.label)}</strong></div>`;
   if (result.current) {
     const gain = receiptXP(result);
-    return `<div class="record-receipt record-confirmation current-receipt ${result.totalXP > 0 ? 'receipt-growth' : ''}"><div class="receipt-heading"><div role="status">${title}<p class="receipt-detail">${detail}</p>${gain ? `<p class="receipt-xp">${esc(gain)}</p>` : ''}</div>${actions}</div>${result.notebookExerciseId ? button('notebook', `${esc(exById(result.notebookExerciseId).name)}${result.notebookBookmark ? 'の3日目にしおりを挟みました' : 'の最初の一行を読み返す'} ›`, { id:result.notebookExerciseId, class:'text-button notebook-receipt' }) : ''}<details class="receipt-breakdown" ${receiptExpanded ? 'open' : ''}><summary>記録の内訳</summary>${breakdown}</details></div>`;
+    return `<div class="record-receipt record-confirmation current-receipt ${result.totalXP > 0 ? 'receipt-growth' : ''}"><div class="receipt-heading"><div role="status">${title}<p class="receipt-detail">${detail}</p>${gain ? `<p class="receipt-xp">${esc(gain)}</p>` : ''}</div>${actions}</div>${albumReceipt(result.albumArt)}${result.notebookExerciseId ? button('notebook', `${esc(exById(result.notebookExerciseId).name)}${result.notebookBookmark ? 'の3日目にしおりを挟みました' : 'の最初の一行を読み返す'} ›`, { id:result.notebookExerciseId, class:'text-button notebook-receipt' }) : ''}<details class="receipt-breakdown" ${receiptExpanded ? 'open' : ''}><summary>記録の内訳</summary>${breakdown}</details></div>`;
   }
   // 記録直後と同じ1行（例：今日 +20XP（胸10・肩5・腕5））で見せる。減ったXPを含むときは従来の内訳のまま。
   const gainsOnly = result.changes.length > 0 && result.changes.every(p => p.xp > 0);
@@ -341,7 +345,7 @@ function workoutListReceipt(ex, record) {
   const undoLabel = justEdited ? '訂正を取り消す' : '取り消す';
   const undo = (justSaved || justEdited) && recordUndoState ? button('undo-record', undoLabel, { class:'inline-undo', label:`${ex.name}の${justEdited ? '訂正' : '直前の記録'}を取り消す` }) : '';
   const notebook = justSaved && feedback.notebookExerciseId ? button('notebook', '相棒のノートを開く ›', { id:ex.id, class:'inline-notebook' }) : '';
-  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${icon('check')} ${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${justSaved ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div><div class="inline-set-tools">${button('edit-record', '編集', { id:record.id, class:'inline-edit', label:`${ex.name}の直近の記録を編集` })}${undo}${notebook}</div></div>`;
+  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${icon('check')} ${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${justSaved ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div><div class="inline-set-tools">${button('edit-record', '編集', { id:record.id, class:'inline-edit', label:`${ex.name}の直近の記録を編集` })}${undo}${notebook}</div>${justSaved ? albumReceipt(feedback.albumArt) : ''}</div>`;
 }
 function oneSetGrowthView(ex) {
   return growthPreviewView(ex, workoutGrowth(state, summary, ex), summary.parts, {
@@ -831,8 +835,14 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     const nextFeedback = event ? recordFeedback(state, valid, event, today(), { random: Math.random }) : null;
     if (nextFeedback?.rareDraw) valid.collection = mergeCollections(valid.collection, { heard: [], rareDays: [nextFeedback.rareDraw] });
     const snapshot = captureComparison(state, valid, event, before, after);
-    const rewards = nextFeedback && ['weight', 'meal', 'workout'].includes(event.kind)
-      ? newlyEarnedRewards(currentJourney().milestones.days, milestonesOf(valid)) : [];
+    let rewards = [];
+    if (nextFeedback && ['weight', 'meal', 'workout'].includes(event.kind)) {
+      const previousDays = currentJourney().milestones.days;
+      const reached = milestonesOf(valid);
+      rewards = newlyEarnedRewards(previousDays, reached);
+      const latest = albumProgress(reached.days).latest;
+      if (latest && latest.days > previousDays) nextFeedback.albumArt = latest;
+    }
     valid.collection = mergeCollections(valid.collection, { sceneArrivals: earnedSceneIds(valid) });
     const raw = JSON.stringify(valid);
     localStorage.setItem(STORAGE_KEY, raw);
@@ -897,7 +907,16 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       receiptBounds.top < timerBounds.bottom && receiptBounds.bottom > timerBounds.top;
     const receiptVisible = receiptBounds && receiptBounds.top >= 0 && receiptBounds.bottom <= visibleBottom && !behindTimer;
     if (!preserveContext && feedback && receiptVisible) { clearTimeout(toastTimer); $('#toast').classList.remove('visible'); }
-    else { toast(message + details, undoable, preserveContext ? '設定を戻す' : '取り消す'); if (!preserveContext && feedback) $('#toast').insertAdjacentHTML('beforeend', feedback.notebookExerciseId ? button('notebook', '練習ノートを開く', { id:feedback.notebookExerciseId, class:'toast-undo' }) : button('tab', '相棒を見る', { id:'home', class:'toast-undo' })); }
+    else {
+      const art = nextFeedback?.albumArt;
+      toast(message + details + (art ? ' 原画が1枚届きました。' : ''), undoable, preserveContext ? '設定を戻す' : '取り消す');
+      if (!preserveContext && feedback) {
+        const link = art ? `<a class="toast-undo" href="${albumURL(art)}" target="_blank" rel="noopener">原画を見る ↗</a>`
+          : feedback.notebookExerciseId ? button('notebook', '練習ノートを開く', { id:feedback.notebookExerciseId, class:'toast-undo' })
+          : button('tab', '相棒を見る', { id:'home', class:'toast-undo' });
+        $('#toast').insertAdjacentHTML('beforeend', link);
+      }
+    }
     if (celebrate) sound();
     if (!recordReaction) playSceneArrival();
     if (!preserveContext && !recordReaction && activeParts.length) animationTimer = setTimeout(() => { activeParts = []; if (tab === 'home' && !arrivalPlayer.isPlaying()) render(); }, 1600);

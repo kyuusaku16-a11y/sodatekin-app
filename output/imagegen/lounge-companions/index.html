@@ -33,15 +33,29 @@ dialog::backdrop {background:rgba(10,11,15,.85)} .dialog-bar {display:flex;paddi
 .dialog-bar span {font-size:.9rem;flex:1}.dialog-bar a {display:inline-flex;align-items:center;min-height:44px;font-size:.82rem}.dismiss {color:var(--paper)}
 #large {background:#655f6b} #large .art {width:auto;height:min(78dvh,830px);max-width:100%;margin:auto}
 @media(max-width:640px){.grid,.grid.poses{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}main{width:calc(100% - 20px);padding-top:20px}.controls{gap:5px}.controls button{padding:6px 10px}header,nav{gap:6px 14px}.card strong{font-size:.76rem}h2{margin-top:20px}#large .art{height:auto;max-height:78dvh;width:min(100%,56.5dvh)}}
+#collection {margin:20px 0 26px;border-block-start:1px solid var(--line);scroll-margin-top:12px}
+#collection p {color:var(--muted);max-width:48em;margin:0 0 12px;font-size:.92rem}
+#album-status {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;margin:8px 0 15px}
+#album-status b {font-size:1.18rem;color:var(--gold);font-variant-numeric:tabular-nums}
+#album-status span {font-size:.9rem}
+#album-cards .card small {display:block;color:var(--gold);margin-top:6px;font-size:.72rem}
+#album-cards .card strong {padding-top:2px}
+#large .album-original {width:100%;max-height:78dvh;object-fit:contain;display:block}
 </style>
 <main>
-<header><h1>相棒の画集</h1><nav aria-label="ほかの表示"><a href="#illustrations">ラウンジ原画</a><a id="app-link" href="../../../">アプリを開く</a></nav></header>
-<div class="controls">
+<header><h1>相棒の画集</h1><nav aria-label="ほかの表示"><a href="#collection">記録で集めた原画</a><a href="#studio">成長とポーズ</a><a href="#illustrations">ラウンジ原画</a><a id="app-link" href="../../../">アプリを開く</a></nav></header>
+<div class="controls" id="studio">
 <div role="group" aria-label="相棒"><button type="button" data-gender="female" aria-pressed="true">女性</button><button type="button" data-gender="male" aria-pressed="false">男性</button></div>
 <div role="group" aria-label="向き"><button type="button" data-side="front" aria-pressed="true">正面</button><button type="button" data-side="back" aria-pressed="false">後ろ姿</button></div>
 </div>
 <section><h2>筋肉の成長</h2><div class="grid" id="growth"></div></section>
 <section><h2>ホームのポーズ</h2><div class="grid poses" id="poses"></div></section>
+<section id="collection" aria-labelledby="album-heading">
+<h2 id="album-heading" tabindex="-1">記録で集めた原画</h2>
+<p>体重・食事・筋トレのどれかを記録すると、相棒の原画が少しずつ届きます。休んだ日を挟んでも続きから集められます。</p>
+<div id="album-status" role="status">記録を読み込み中…</div>
+<div class="grid poses" id="album-cards"></div>
+</section>
 <section id="illustrations"><h2>ラウンジ原画</h2><div class="grid poses" id="scenes"></div></section>
 <footer><a href="pose-growth.webp">ポーズの成長見本を並べる</a><a href="growth-front.webp">男女の成長を並べる（正面）</a><a href="growth-rear.webp">男女の成長を並べる（後ろ姿）</a><a href="home-preview.webp">ホームで見比べる</a></footer>
 </main>
@@ -80,14 +94,24 @@ function card(label,src,index,atlas=false) {
   });return b;
 }
 const scenes = {
-  female:[['ひと休み','seated'],['お出迎え','welcome'],['肩のストレッチ','stretch'],['水分補給','water'],['靴ひもを結ぶ','laces'],['振り返る','turn']],
+  female:[
+    ['窓辺のウォームアップ','warmup'],['朝のコーヒー','coffee'],
+    ['ひと休み','seated'],['お出迎え','welcome'],['肩のストレッチ','stretch'],
+    ['水分補給','water'],['靴ひもを結ぶ','laces'],['振り返る','turn'],
+  ],
   male:[['リストバンドを整える','male-bench'],['窓辺のストレッチ','male-stretch']],
 };
 function sceneCard([name,file],index){
   const a=document.createElement('a');a.className='card illustration';
   a.href='illustrations/'+(gender==='female'?'female-':'')+file+'.webp';
   const image=document.createElement('span');image.className='art';
-  image.style.background="url('illustrations/"+gender+"-previews.webp') "+(100*index/(scenes[gender].length-1))+"% 0 / "+(100*scenes[gender].length)+"% 100%";
+  const columns=gender==='female'?4:2;
+  const rows=Math.ceil(scenes[gender].length/columns);
+  const x=(index%columns)*100/(columns-1);
+  const y=rows===1?0:Math.floor(index/columns)*100/(rows-1);
+  image.style.backgroundImage="url('illustrations/"+gender+"-previews.webp')";
+  image.style.backgroundPosition=x+"% "+y+"%";
+  image.style.backgroundSize=columns*100+"% "+rows*100+"%";
   const label=document.createElement('strong');label.textContent=name;a.append(image,label);return a;
 }
 function render(){
@@ -109,5 +133,11 @@ document.querySelector('.controls').addEventListener('click',event=>{
 document.querySelector('.dismiss').addEventListener('click',()=>viewer.close());
 viewer.addEventListener('click',event=>{if(event.target===viewer){const r=viewer.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)viewer.close();}});
 render();
+if(location.protocol==='file:'){
+  const local=document.createElement('a');local.href='http://127.0.0.1:5212/output/imagegen/lounge-companions/index.html#collection';
+  local.textContent='アプリの記録で画集を開く';document.getElementById('album-status').replaceChildren(local);
+} else {
+  import('../../../src/album-gallery.js').catch(()=>{document.getElementById('album-status').textContent='画集を読み込めませんでした。画面を再読み込みしてください。';});
+}
 </script>
 </html>

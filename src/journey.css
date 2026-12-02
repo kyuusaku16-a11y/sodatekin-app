@@ -197,6 +197,15 @@
 }
 .diet-card-heading h2, .partner-archive > summary { font-size: calc(18 * var(--type-unit)); font-weight: 700; }
 .chart-period, .month-nav { display: flex; gap: 4px; }
+.art-album { display:grid; grid-template-columns:clamp(72px,18vw,105px) 1fr; align-items:center; gap:16px; }
+.album-cover { display:block; aspect-ratio:3/4; border-radius:6px; border:1px solid var(--line); }
+.album-cover.first { background:var(--surface) url('./assets/character/studio-f-portrait.webp') center/cover; }
+.album-cover.earned { background-image:url('../output/imagegen/lounge-companions/illustrations/album-previews.webp'); }
+.art-album h2 { font-size:calc(18 * var(--type-unit)); }
+.art-album p { margin:4px 0; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
+.art-album .album-count b { font-size:calc(20 * var(--type-unit)); color:var(--brass); }
+.art-album a,.album-receipt { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); text-underline-offset:.25em; font-weight:650; }
+.album-receipt { font-size:calc(12 * var(--type-unit)); }
 .chart-period button, .month-nav button {
   min-width: 42px;
   min-height: 44px;

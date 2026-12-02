@@ -13,6 +13,7 @@ import { storyOf } from './story.js';
 import { storySection } from './story-view.js';
 import { weeklyDigestEntry } from './weekly-digest-view.js';
 import { continuityReview } from './continuity.js';
+import { ALBUM_ART, albumNextText, albumProgress, albumThumbnail, albumURL } from './album.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shortDate = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
@@ -102,6 +103,16 @@ export function continuitySection(state, date) {
     ${returned ? `<p class="continuity-note">${returned}</p>` : ''}${weekdays}</details></section>`;
 }
 
+function artAlbumCard(days) {
+  const { earned, latest, next } = albumProgress(days);
+  const cover = latest
+    ? `<span class="album-cover earned" style="${albumThumbnail(earned.length - 1)}" role="img" aria-label="${latest.title}"></span>`
+    : '<span class="album-cover first" aria-hidden="true"></span>';
+  return `<section class="journey-diet-card art-album"><div>${cover}</div><div>
+    <h2>相棒の画集</h2><p class="album-count"><b>${earned.length}</b> / ${ALBUM_ART.length}枚</p>
+    <p>${albumNextText(days, next)}</p><a href="${albumURL()}" target="_blank" rel="noopener">画集を開く ↗</a></div></section>`;
+}
+
 export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7) } = {}) {
   const baseline = comparisonAt(compareBefore && before ? 'before' : 'initial', summary, before);
   const grown = journey.grownParts;
@@ -115,6 +126,7 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     ${continuitySection(state, date)}
     ${weightSection(state.weights, date, range)}
     ${calendarSection(state, date, month)}
+    ${artAlbumCard(journey.days)}
     <section class="comparison-card" aria-labelledby="comparison-title">
       <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(state.settings.partnerName)}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
       ${before ? `<div class="home-comparison" role="group" aria-label="いまの姿と比較する時点を選ぶ">${[['initial', 'はじめ'], ['before', 'この記録の前']].map(([id, label]) => `<button type="button" data-action="journey-compare" data-id="${id}" aria-pressed="${baseline.mode === id}">${label}</button>`).join('')}</div>` : ''}
