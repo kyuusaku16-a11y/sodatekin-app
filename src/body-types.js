@@ -6,5 +6,6 @@ export const COMPANION_TYPES = Object.freeze([
 // The four retired designs all depicted the male companion. Keep accepting those saved IDs.
 const previousMaleTypes = ['classic', 'slim', 'natural', 'round'];
 export const bodyTypeOf = id => COMPANION_TYPES.find(type => type.id === id) ?? COMPANION_TYPES[0];
+export const isFemaleCompanion = settings => settings?.bodyType === 'studio-f';
 export const isStudioType = id => COMPANION_TYPES.some(type => type.id === id);
 export const validBodyType = id => isStudioType(id) || previousMaleTypes.includes(id);

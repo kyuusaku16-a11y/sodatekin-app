@@ -1,6 +1,7 @@
 import { RULES, PARTS } from './rules.js';
 import { SHAPE_ANCHORS, growthStage, levelStartXP, partLevel } from './growth.js';
 import { derive, earnedXP, today, shiftDate, uniqueRecords, dayNumber } from './model.js';
+import { isFemaleCompanion } from './body-types.js';
 
 // Project a new workout against its own training day and the companion's current levels.
 // The level-relative XP carries forward the converted progress of legacy records.
@@ -45,5 +46,9 @@ export function forecastReaction(state, partIds, date = today(), summary = deriv
   const forecast = partIds.map(id => growthForecast(state,id,date,summary)).filter(f => f?.showDays && f.days <= 3).sort((a,b)=>a.days-b.days)[0];
   if (!forecast) return null;
   const name = PARTS.find(p=>p.id===forecast.partId).name;
-  return { ...forecast, id: forecast.days === 1 ? 'forecast.almost' : 'forecast.near', line: forecast.days === 1 ? `${name}の見た目、そろそろ変わりそうだ。ここまでの積み重ね、楽しみだな。` : `最近、${name}の輪郭が育ってきたな。もうすぐ変わる気がする。` };
+  const almost = forecast.days === 1;
+  const maleLine = almost ? `${name}の見た目、そろそろ変わりそうだ。ここまでの積み重ね、楽しみだな。` : `最近、${name}の輪郭が育ってきたな。もうすぐ変わる気がする。`;
+  const femaleLine = almost ? `そろそろ${name}の見た目が変わりそう。どんなふうに育つか、一緒に見ててね。` : `${name}の輪郭、少しずつ変わってきたね。次の変化が楽しみ。`;
+  const female = isFemaleCompanion(state.settings);
+  return { ...forecast, id: almost ? 'forecast.almost' : 'forecast.near', line: female ? femaleLine : maleLine, otherLine: female ? maleLine : femaleLine };
 }

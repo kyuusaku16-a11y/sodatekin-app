@@ -164,7 +164,7 @@ function currentNotebook() {
 }
 function notebookModal(id) {
   const pages = currentNotebook(), page = pages.find(p => p.exercise.id === id) || pages[0];
-  if (page) openModal('ふたりの練習ノート', '', notebookContent(pages, page));
+  if (page) openModal('ふたりの練習ノート', '', notebookContent(pages, page, state.settings));
 }
 function exerciseHistoryModal(id) {
   openModal('種目別の記録', '実際にできた回数や秒数を、記録した日ごとに。', exerciseHistoryContent(recentExerciseDays(), id, state));
@@ -757,7 +757,7 @@ function rememberCompanionExperience() {
   const bottom = window.innerWidth <= 760 ? $('.sidebar')?.getBoundingClientRect().top ?? innerHeight : innerHeight;
   // 同じホームでも、スクロールの外にある返事はまだ「聞いた」ことにしない。
   if (!bounds || bounds.bottom <= 0 || bounds.top >= bottom || bounds.right <= 0 || bounds.left >= innerWidth) return;
-  const collection = rememberVoice(state.collection, displayedVoice, today());
+  const collection = rememberVoice(state.collection, displayedVoice, today(), state.settings.bodyType);
   const newInsight = insight && state.settings.insightHistory[insight.family] !== insight.date;
   if (!newInsight && JSON.stringify(collection) === JSON.stringify(state.collection)) return;
   try {
@@ -1499,7 +1499,7 @@ function partnerNameModal() {
 function bodyTypeModal() {
   bodyTypeBack = false;
   bodyStageSplit = null;
-  openModal('相棒と成長', '', `<form id="body-type-form">${bodyTypeOptions(state.settings.bodyType)}<div class="body-preview-controls">${bodyStageOptions()}${button('body-type-back', '後ろ姿を見る', { class: 'button button-light', icon: 'turn' })}</div><div id="body-type-preview"></div><p class="field-help body-stage-note">保存するのは相棒の選択だけです。成長はこれまでの記録を引き継ぎます。</p>${formActions('この相棒にする')}</form>`, true);
+  openModal('相棒と成長', '', `<form id="body-type-form">${bodyTypeOptions(state.settings.bodyType)}<div class="body-preview-controls">${bodyStageOptions()}${button('body-type-back', '後ろ姿を見る', { class: 'button button-light', icon: 'turn' })}</div><div id="body-type-preview"></div><p class="field-help body-stage-note">選んだ相棒の姿と話し方に切り替わります。成長はこれまでの記録を引き継ぎます。</p>${formActions('この相棒にする')}</form>`, true);
   updateBodyTypePreview();
 }
 function updateStudioPose(form) {
