@@ -21,6 +21,7 @@ html {
   --accent-ink: #19171f;
   --accent-soft: #393246;
   --brass: #d9bb93;
+  --mint: #bcded3;
   --lounge-rule: #625663;
   --danger: #ff9587;
   --radius: 18px;
@@ -182,9 +183,6 @@ main { margin-left:222px; padding:38px 42px 0; max-width:1490px; outline:none; }
 .today-section { margin-top:30px; }
 .record-list { border-top:1px solid var(--line); }
 .record-row { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:13px 3px; }
-.record-icon { display:flex; align-items:center; justify-content:center; width:35px; height:35px; border-radius:10px; color:var(--text-muted); background:var(--surface); }
-.record-icon .icon { width:20px; height:20px; }
-.record-icon.food { background:var(--surface); color:var(--accent); }
 .record-copy { min-width:0; flex:1; }
 .record-copy>strong { font-size:calc(12 * var(--type-unit)); display:block; overflow-wrap:anywhere; }
 .record-copy>span { display:block; font-size:calc(10 * var(--type-unit)); color:var(--text-muted); overflow-wrap:anywhere; }

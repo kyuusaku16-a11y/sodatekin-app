@@ -10,6 +10,8 @@ import { selectRareReaction, RARE_LINES, SPIRIT_LINES } from './speech-catalog.j
 import { forecastReaction } from './forecast.js';
 import { storyMemory } from './story-memory.js';
 import { addedRecords } from './comparison.js';
+import { workoutSetTotals } from './workout-sets.js';
+import { mealSlotLabel } from './meal-diary.js';
 
 import { dailySpirit } from './spirit.js';
 import { continuedDates, todayChecks } from './diet-summary.js';
@@ -57,6 +59,15 @@ function workoutDetail(records, exercise) {
   return shown + (remainingSets ? ` / ほか${remainingSets}セット（履歴で確認）` : '');
 }
 
+function workoutManagerLine({ sets, count }, exercise, recordDate, date) {
+  const amount = count.toLocaleString('ja-JP') + exercise.unit;
+  if (recordDate !== date) return `${Number(recordDate.slice(5, 7))}/${Number(recordDate.slice(8))}の分、${sets}セットで計${amount}だね。`;
+  if (sets === 1) return `最初の${amount}、記録したよ。`;
+  if (sets === 2) return `2セットで${amount}になったね！`;
+  if (sets === 3) return `3セットで合計${amount}。おつかれさま！`;
+  return `これで${sets}セット。合わせて${amount}だね。`;
+}
+
 function savedPersonalBest(beforeState, afterState, records, date) {
   const bests = personalBests(afterState, date);
   // 日単位の印は1件だけ。createdAtが同じときは最後に入力した行以外に付くこともある。
@@ -98,7 +109,11 @@ export function recordFeedback(beforeState, afterState, event, date = today(), {
   result.stageChanges = ['workout', 'meal'].includes(event.kind) ? PARTS.filter(p => after.parts[p.id].stage > before.parts[p.id].stage).map(p => ({ id: p.id, name: p.name, from: before.parts[p.id].stage, to: after.parts[p.id].stage })) : [];
   if (event.kind === 'weight') {
     const [record] = records;
-    return { ...result, date: record.date, label: '体重を記録', detail: `${record.kg}kg` };
+    const month = record.date.slice(0, 7);
+    const days = afterState.weights.filter(row => row.date.startsWith(month) && row.date <= record.date).length;
+    const managerLine = record.date !== date ? `${Number(record.date.slice(5, 7))}/${Number(record.date.slice(8))}の体重、残せたね。`
+      : days === 1 ? '今月最初の体重、記録したよ。' : `今月は${days}日分の体重が残せたね。`;
+    return { ...result, date: record.date, label: '体重を記録', detail: `${record.kg}kg`, managerLine };
   }
   if (event.kind === 'rest') return { ...result, id: 'rest', label: '休養日を記録', detail: '獲得したレベルは、そのまま。', line: '今日は休みか。じゃ、おれものんびりする。', expression: 'rest' };
   if (event.kind === 'edit') {
@@ -109,13 +124,18 @@ export function recordFeedback(beforeState, afterState, event, date = today(), {
       const exercise = exerciseById(afterState, workout.exerciseId);
       return exercise ? { ...edited, date: workout.date, recordIds: [workout.id], personalBest: personalBests(afterState, date)[workout.id], unit: exercise.unit, label: `${exercise.name}の記録を変更`, detail: workoutDetail([workout], exercise) } : null;
     }
+    const weight = afterState.weights.find(record => record.id === event.id);
+    if (weight) return { ...edited, date: weight.date, recordIds: [weight.id], label: '体重の記録を変更', detail: `${weight.kg}kg` };
     const meal = afterState.meals.find(record => record.id === event.id);
     return meal ? { ...edited, date: meal.date, recordIds: [meal.id], label: `${meal.name}の記録を変更`, detail: mealDetail([meal]) } : null;
   }
   if (event.kind === 'workout') {
     const record = records.find(record => record.id === event.id);
     const ex = exerciseById(afterState, record.exerciseId);
-    const savedSets = records.reduce((sum, record) => sum + record.sets, 0);
+    result.savedWorkout = workoutSetTotals(records);
+    const savedSets = result.savedWorkout.sets;
+    const dayTotal = workoutSetTotals(afterState.workouts.filter(row => row.exerciseId === ex.id && row.date === record.date));
+    result.managerLine = workoutManagerLine(dayTotal, ex, record.date, date);
     result.personalBest = savedPersonalBest(beforeState, afterState, records, date);
     result.unit = ex.unit;
     Object.assign(result, { date: record.date, label: `${ex.name}${records.length > 1 ? ` ${savedSets}セット` : ''}を記録`, detail: workoutDetail(records, ex), expression: result.totalXP > 0 ? 'proud' : 'normal' });
@@ -142,7 +162,7 @@ export function recordFeedback(beforeState, afterState, event, date = today(), {
     else if (record.date !== date) speak(result, 'workout.past', `${Number(record.date.slice(5, 7))}月${Number(record.date.slice(8))}日の分だな。受け取ったぞ。`);
     else if (!beforeState.workouts.length) speak(result, 'workout.first', changedShape ? `最初の一歩で${changedShape.name}がLv.${changedShape.to}に！ちょっと見直したろ？` : '最初の一歩だな。おれがどう育つか、楽しみにしとけよ。');
     else if (returning) speak(result, 'workout.return', `また一緒にできたな。今日の${ex.name}も、ここに残しておくぞ。`);
-    else if (priorMemory.sameDayRecords > 0) speak(result, 'workout.additional', `${records.length > 1 ? `${savedSets}セット、まとめて残したぞ。` : ''}今日の${ex.name}は${memory.sameDayRecords}件。${levels.length ? `${levels[0].name}はLv.${levels[0].to}に。おれも少し得意げだぜ。` : `おれの${changes[0]?.name || favoritePart.name}にも、力が届いてるぞ。`}`);
+    else if (priorMemory.sameDayRecords > 0) speak(result, 'workout.additional', `${records.length > 1 ? `${savedSets}セット、まとめて残したぞ。` : ''}今日の${ex.name}は${dayTotal.sets}セット。${levels.length ? `${levels[0].name}はLv.${levels[0].to}に。おれも少し得意げだぜ。` : `おれの${changes[0]?.name || favoritePart.name}にも、力が届いてるぞ。`}`);
     else if (memory.days > 1) speak(result, 'workout.continued', `${ex.name}を記録した日、これで${memory.days}日。${proudOf}`);
     else speak(result, 'workout.new-exercise', `${ex.name}は初めてだな。${changedShape ? bodyPride[changedShape.id] : 'おれの育ち方も、少し変わっていきそうだな。'}`);
     if (result.personalBest) {
@@ -185,6 +205,11 @@ export function recordFeedback(beforeState, afterState, event, date = today(), {
     const previouslyLogged = beforeState.meals.some(r => r.date === result.date);
     const hasWorkout = afterState.workouts.some(r => r.date === result.date);
     const day = result.date === date ? '今日' : `${Number(result.date.slice(5, 7))}月${Number(result.date.slice(8))}日`;
+    const slot = records.every(row => row.mealSlot === records[0].mealSlot) ? records[0].mealSlot : null;
+    const mealName = slot ? mealSlotLabel(slot) : '食事';
+    const logged = afterState.meals.filter(row => row.date === result.date && (!slot || row.mealSlot === slot)).length;
+    result.managerLine = result.date !== date ? `${day}の${mealName}、${records.length}品記録したよ。`
+      : logged === 1 ? `${mealName}の1品目、記録したよ。` : `${mealName}はこれで${logged}品。一緒に見返せるね。`;
     result.mealEffect = result.totalXP > 0 ? 'bonus' : hasWorkout && previouslyLogged ? 'already' : 'food-only';
     result.note = result.mealEffect === 'bonus' ? `${day}の筋トレ分に +${result.totalXP}XP · 食事ボーナス`
       : result.mealEffect === 'already' ? '食事ボーナスは反映済み · 1日10%まで'

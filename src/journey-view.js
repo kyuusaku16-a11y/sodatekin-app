@@ -58,9 +58,15 @@ function calendarSection(state, date, month) {
   const first = month + '-01';
   const [year, monthNumber] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
-  const days = recordKindsByDate(state, first, date < last ? date : last);
+  const through = date < last ? date : last;
+  const days = recordKindsByDate(state, first, through);
+  const weights = new Map(state.weights.filter(row => row.date >= first && row.date <= through).map(row => [row.date, row.kg]));
   const rests = new Set(state.restDays);
-  const marks = { weight: ['●','体重'], meal: ['▲','食事'], workout: ['■','筋トレ'], rest: ['☾','休養'] };
+  const marks = {
+    meal: [icon('meal', 'calendar-mark-meal'), '食事'],
+    workout: [icon('dumbbell', 'calendar-mark-workout'), '筋トレ'],
+    rest: [icon('moon', 'calendar-mark-rest'), '休養'],
+  };
   const weekday = new Date(first + 'T00:00:00Z').getUTCDay();
   const cells = Array.from({ length: Number(last.slice(8)) }, (_, i) => {
     const day = shiftDate(first, i);
@@ -68,10 +74,14 @@ function calendarSection(state, date, month) {
     if (day <= date && (rests.has(day) || isPaused(state, day))) kinds.push('rest');
     const continued = days.has(day);
     const recorded = continued || (day <= date && rests.has(day));
+    const kg = weights.get(day);
     const labels = kinds.map(kind => kind === 'rest' && !rests.has(day) ? '休養モード' : marks[kind][1]);
+    if (kg !== undefined) labels.unshift('体重' + kg.toFixed(1) + 'kg');
     const label = `${fullDate(day)} ${labels.join('・') || (day > date ? 'これから' : '記録なし')}`;
     const current = day === date ? ' aria-current="date"' : '';
-    const face = `<span aria-hidden="true">${i + 1}</span><small aria-hidden="true">${kinds.map(kind => marks[kind][0]).join('')}</small>`;
+    const measurement = kg === undefined ? '' : `<span class="calendar-weight" aria-hidden="true">${kg.toFixed(1)}</span>`;
+    const symbols = kinds.length ? `<span class="calendar-marks" aria-hidden="true">${kinds.map(kind => marks[kind][0]).join('')}</span>` : '';
+    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${measurement}${symbols}`;
     const cell = recorded
       ? `<button type="button" class="calendar-date ${continued ? 'calendar-continued' : 'calendar-rest'}" data-action="calendar-day" data-id="${day}" aria-label="${label}の記録を開く"${current}>${face}</button>`
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
@@ -80,8 +90,10 @@ function calendarSection(state, date, month) {
   return `<section class="journey-diet-card"><div class="diet-card-heading"><h2>${year}年${monthNumber}月の続いた日　${days.size}日</h2><div class="month-nav">
     <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月">‹</button>
     <button type="button" data-action="calendar-month" data-id="next" aria-label="次月">›</button></div></div>
+    <p class="calendar-hint" id="calendar-hint">記録のある日を選ぶと、その日の内訳が開きます。</p>
+    <p class="calendar-key"><span>体重（kg）</span>${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}</p>
     <div class="calendar-weekdays" aria-hidden="true">${[...'日月火水木金土'].map(day => `<span>${day}</span>`).join('')}</div>
-    <ol class="record-calendar">${cells}</ol><p class="calendar-key">${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}</p></section>`;
+    <ol class="record-calendar" aria-label="${year}年${monthNumber}月の記録" aria-describedby="calendar-hint">${cells}</ol></section>`;
 }
 
 // 成功の基準（続いた日）を、責めない言い方で4週間ぶん振り返る。
@@ -122,10 +134,10 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     ? `XPが最も多い部位は${leaders.map(p => p.name).join('・')}。累計 ${number(topXP)} XP`
     : '最初の筋トレで、鍛えた部位にXPが届きます。';
   const max = Math.max(1, ...week.parts.map(p => p.sets));
-  return `<header class="journey-heading"><h1>あゆみ</h1></header>
-    ${continuitySection(state, date)}
+  return `<header class="journey-heading"><h1>グラフ</h1></header>
     ${weightSection(state.weights, date, range)}
     ${calendarSection(state, date, month)}
+    ${continuitySection(state, date)}
     ${artAlbumCard(journey.days)}
     <section class="comparison-card" aria-labelledby="comparison-title">
       <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(state.settings.partnerName)}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>

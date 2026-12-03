@@ -3,6 +3,15 @@ import { makeWorkout, shiftDate, today as currentDate, validDate, withinInputWin
 
 export const MAX_WORKOUT_SET_ROWS = 100;
 
+export function workoutSetTotals(records) {
+  let sets = 0, count = 0;
+  for (const record of records) {
+    sets += record.sets;
+    count += record.count * record.sets;
+  }
+  return { sets, count };
+}
+
 export class WorkoutSetDraftError extends Error {
   constructor(message, field, rowIndex = null) {
     super(message);

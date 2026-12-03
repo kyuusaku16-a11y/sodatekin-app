@@ -1,3 +1,4 @@
+import { latestWeight } from './weights.js';
 import { icon } from './character.js';
 import { calorieComparison } from './calorie-view.js';
 import { NUTRIENTS, nutrientText } from './foods.js';
@@ -22,14 +23,40 @@ export function homeReadings(trend, days) {
   return `<div class="home-readings">${weight ? `<div>${weight}</div>` : ''}${continued ? `<div>${continued}</div>` : ''}</div>`;
 }
 
-export function recordButtons({ weightKg, mealCount, workoutCount }) {
+export function refreshWeightEntry(form, state) {
+  const date = form.elements.date.value;
+  const field = form.elements.kg;
+  const typed = field.value !== field.defaultValue ? field.value : null;
+  const saved = state.weights.find(row => row.date === date);
+  const previous = !saved && date ? latestWeight(state, date) : null;
+  form.dataset.entryDate = date;
+  form.dataset.weightId = saved?.id ?? '';
+  form.dataset.savedKg = String(saved?.kg ?? '');
+  field.defaultValue = form.dataset.savedKg;
+  field.value = typed ?? field.defaultValue;
+  form.querySelector('[data-weight-status]').textContent = saved ? `${date} の保存値は ${saved.kg}kg です。` : '';
+  const reuse = form.querySelector('[data-previous-weight]');
+  reuse.hidden = !previous;
+  if (previous) {
+    reuse.value = previous.kg;
+    reuse.textContent = `前回と同じ ${previous.kg}kg を入力（${Number(previous.date.slice(5, 7))}/${Number(previous.date.slice(8))}）`;
+  }
+  form.querySelector('[type=submit]').textContent = saved ? 'この日の体重を更新' : '体重を記録する';
+}
+
+export function recordGlyph(kind) {
+  const glyph = { weight:'scale', food:'meal', workout:'dumbbell', rest:'moon' }[kind];
+  return `<span class="record-glyph glyph-${kind}" aria-hidden="true">${icon(glyph)}</span>`;
+}
+
+export function recordButtons({ weightKg, mealCount, workoutSets }) {
   const actions = [
-    ['weight-entry', 'scale', '体重', '測定値を入力', weightKg === null ? null : `${weightKg}kg`],
-    ['tab', 'meal', '食事', '食品を選ぶ', mealCount ? `${mealCount}件` : null],
-    ['workout-sheet', 'dumbbell', '筋トレ', 'セットを入力', workoutCount ? `${workoutCount}件` : null],
+    ['weight-entry', 'weight', '体重', '測定値を入力', weightKg === null ? null : `${weightKg}kg`],
+    ['tab', 'food', '食事', '食品を選ぶ', mealCount ? `${mealCount}件` : null],
+    ['workout-sheet', 'workout', '筋トレ', 'セットを入力', workoutSets ? `${workoutSets}セット` : null],
   ];
-  return `<div class="record-buttons">${actions.map(([action, glyph, name, hint, value]) =>
-    `<button type="button" data-action="${action}"${action === 'tab' ? ' data-id="food"' : ''} class="record-button${value ? ' is-recorded' : ''}"><strong>${icon(glyph)}${name}</strong><span>${value ? `<span aria-label="記録済み">✓</span> ${esc(value)}` : hint}</span></button>`
+  return `<div class="record-buttons">${actions.map(([action, kind, name, hint, value]) =>
+    `<button type="button" data-action="${action}"${action === 'tab' ? ' data-id="food"' : ''} class="record-button${value ? ' is-recorded' : ''}"><strong>${recordGlyph(kind)}${name}</strong><span>${value ? `<span aria-label="記録済み">✓</span> ${esc(value)}` : hint}</span></button>`
   ).join('')}</div>`;
 }
 

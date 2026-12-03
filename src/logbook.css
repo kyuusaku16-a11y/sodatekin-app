@@ -66,7 +66,6 @@ html:has(.has-rest-timer) { scroll-padding-bottom:var(--timer-clearance); }
   .history-filter-row select { min-height:38px; }
   .history-filter-row input { font-size:calc(12 * var(--type-unit)); }
   .history-day>.record-list .record-row { gap:8px; }
-  .history-day .record-icon { display:none; }
   .history-day .record-copy>strong { font-size:calc(13 * var(--type-unit)); }
   .history-day .record-copy>span { font-size:calc(11 * var(--type-unit)); }
 }

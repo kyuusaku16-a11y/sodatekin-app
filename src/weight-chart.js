@@ -30,33 +30,43 @@ export function weightChartSVG(weights, date, range) {
     max = Math.max(max, row.kg, average);
     return { ...row, average, count };
   });
-  if (max - min < 2) {
-    const lower = Math.floor(((min + max) / 2 - 1) * 2) / 2;
-    max = Math.max(lower + 2, Math.ceil(max * 2) / 2);
-    min = lower;
-  }
-  const x = day => span ? (44 + 278 * (dayNumber(day) - firstDay) / span).toFixed(2) : '183';
-  const y = kg => (104 - 86 * (kg - min) / (max - min)).toFixed(2);
+  // Use tenths of a kg so each labelled gridline is at its exact displayed value.
+  const low = Math.round(min * 10), high = Math.round(max * 10);
+  const middle = Math.round((low + high) / 2), halfRange = Math.max(10, Math.ceil((high - low) / 2));
+  const left = 57, right = 299, top = 14, bottom = 106;
+  const x = day => (span ? left + (right - left) * (dayNumber(day) - firstDay) / span : (left + right) / 2).toFixed(2);
+  const y = kg => (bottom - (bottom - top) * (Math.round(kg * 10) - middle + halfRange) / (2 * halfRange)).toFixed(2);
   const segments = [];
-  let previousDay = null;
-  for (const row of samples) {
-    const day = dayNumber(row.date);
-    if (previousDay === null || day - previousDay > 7) segments.push([]);
-    segments.at(-1).push(`${x(row.date)},${y(row.average)}`);
-    previousDay = day;
-  }
-  const hasLine = segments.some(points => points.length > 1);
+  const dots = samples.map((row, i) => {
+    const point = { x:x(row.date), measured:y(row.kg), average:y(row.average) };
+    if (!i || dayNumber(row.date) - dayNumber(samples[i - 1].date) > 7) segments.push([]);
+    segments.at(-1).push(point);
+    return `<circle cx="${point.x}" cy="${point.measured}" r="3.2"><title>${row.date} · ${row.kg.toFixed(1)}kg</title></circle>`;
+  });
+  const runs = segments.filter(points => points.length > 1);
+  const lines = series => runs.map(points => `<polyline points="${points.map(p => p.x + ',' + p[series]).join(' ')}"/>`).join('');
+  const levels = [middle + halfRange, middle, middle - halfRange].map(tenths => tenths / 10);
+  const grid = levels.map(kg => `<line x1="${left}" x2="${right}" y1="${y(kg)}" y2="${y(kg)}"/>`).join('');
+  const weightLabels = levels.map(kg => `<text x="${left - 9}" y="${y(kg)}" dy=".35em" text-anchor="end">${kg.toFixed(1)}</text>`).join('');
+  const dates = [start];
+  if (span >= 2) dates.push(shiftDate(start, Math.round(span / 2)));
+  if (span) dates.push(date);
+  const showYears = start.slice(0, 4) !== date.slice(0, 4);
+  const dateTicks = dates.map(day => {
+    const position = x(day), label = Number(day.slice(5, 7)) + '/' + Number(day.slice(8));
+    const year = showYears ? `<tspan x="${position}" dy="1.1em">${day.slice(0, 4)}年</tspan>` : '';
+    return `<line class="chart-axis" stroke="currentColor" x1="${position}" x2="${position}" y1="${bottom}" y2="${bottom + 4}"/><text x="${position}" y="${bottom + 21}" text-anchor="middle">${label}${year}</text>`;
+  }).join('');
   const latest = samples.at(-1);
   const period = range === 'all' ? '全期間' : `${range}日`;
   const description = `${period}（${start}〜${date}）。最新 ${latest.date}、${latest.kg.toFixed(1)}kg。${latest.count > 1 ? `最新記録日の7日平均 ${latest.average.toFixed(1)}kg。` : ''}`;
   const reading = `<p class="weight-reading"><span><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time>の実測 <strong>${latest.kg.toFixed(1)}kg</strong></span>${latest.count > 1 ? `<span>7日平均 <b>${latest.average.toFixed(1)}kg</b>（${latest.count}件）</span>` : ''}</p>`;
-  return reading + `<svg xmlns="http://www.w3.org/2000/svg" class="weight-chart" viewBox="0 0 330 154" role="img" aria-label="${description}">
+  return reading + `<svg xmlns="http://www.w3.org/2000/svg" class="weight-chart" viewBox="0 0 330 ${showYears ? 154 : 134}" role="img" aria-label="${description}">
     <title>${description}</title>
-    <path class="chart-axis" d="M44 18H322 M44 104H322" fill="none" stroke="currentColor"/>
-    <g class="chart-label" fill="currentColor"><text x="0" y="22">${max.toFixed(1)}</text><text x="0" y="108">${min.toFixed(1)}</text>
-    ${span ? `<text x="44" y="127">${start.replaceAll('-','/')}</text><text x="322" y="127" text-anchor="end">${date.replaceAll('-','/')}</text>` : `<text x="183" y="127" text-anchor="middle">${date.replaceAll('-','/')}</text>`}</g>
-    ${segments.map(points => `<polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="2"/>`).join('')}
-    <g class="weight-points" fill="currentColor">${samples.map(row => `<circle cx="${x(row.date)}" cy="${y(row.kg)}" r="3"><title>${row.date} · ${row.kg.toFixed(1)}kg</title></circle>`).join('')}</g>
-  <text class="chart-key" x="44" y="149" fill="currentColor">点：実測（kg）${hasLine ? '　線：7日平均' : ''}</text>
-  </svg>`;
+    <g class="chart-axis" stroke="currentColor">${grid}</g>
+    <g class="chart-label" fill="currentColor">${weightLabels}${dateTicks}</g>
+    <g class="chart-measured" fill="none" stroke="currentColor" stroke-width="1.8">${lines('measured')}</g>
+    <g class="chart-average" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 4">${lines('average')}</g>
+    <g class="weight-points" fill="currentColor">${dots.join('')}</g></svg>
+    <p class="chart-key"><span><i class="measured-key" aria-hidden="true"></i>実測（kg）</span>${runs.length ? '<span><i class="average-key" aria-hidden="true"></i>7日平均</span>' : ''}</p>`;
 }

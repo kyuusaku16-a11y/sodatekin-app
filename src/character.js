@@ -1,5 +1,14 @@
 export { characterMarkup as characterSVG, paintCharacters } from './character-renderer.js';
 
+function iconSVG(paths, className = '') {
+  return `<svg class="icon ${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+}
+
+export function datedCalendarIcon(date) {
+  const day = Number(date.slice(8));
+  return iconSVG(`<rect x="2.5" y="4.5" width="19" height="17.5" rx="3"/><path d="M7 2v5m10-5v5M3 9h18"/><text x="12" y="19.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">${day}</text>`);
+}
+
 export function icon(name, className = '') {
   const paths = {
     scale: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 9a6 6 0 0 1 10 0l-3 4h-4Z M12 10l2-3"/>',
@@ -13,6 +22,7 @@ export function icon(name, className = '') {
     sprout: '<path d="M12 21v-9M12 14C4 15 3 8 3 6c6-1 10 2 9 8ZM12 11C11 4 17 2 21 3c1 6-3 10-9 8Z"/>',
     meal: '<path d="M3 12h18c0 6-3 9-9 9s-9-3-9-9ZM5 8l2-5m5 5V2m5 6 2-5M2 12h20"/>',
     history: '<path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2"/>',
+    trend: '<path d="M3 17l6-6 4 3 8-9m-6 0h6v6"/>',
     settings: '<path d="m9 3-1 3-3 1-2 4 2 2v4l4 3 3-1 3 1 4-3v-4l2-2-2-4-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/>',
     arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
     chevron: '<path d="m9 5 7 7-7 7"/>',
@@ -42,5 +52,5 @@ export function icon(name, className = '') {
     thighs: '<path d="M5 3h14l1 9-3 9h-5l-1-10-2 10H4l-1-9Z"/>',
     calves: '<path d="M6 3h6l-1 6q4 4 0 9l1 3H3v-3l4-1q-4-5-1-8ZM17 3h4l-2 7 2 8v3h-5"/>',
   };
-  return `<svg class="icon ${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.dumbbell}</svg>`;
+  return iconSVG(paths[name] || paths.dumbbell, className);
 }

@@ -41,6 +41,10 @@ dialog::backdrop {background:rgba(10,11,15,.85)} .dialog-bar {display:flex;paddi
 #album-cards .card small {display:block;color:var(--gold);margin-top:6px;font-size:.72rem}
 #album-cards .card strong {padding-top:2px}
 #large .album-original {width:100%;max-height:78dvh;object-fit:contain;display:block}
+.album-turns:not([hidden]) {display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 10px;border-top:1px solid var(--line)}
+.album-turns button {min-height:44px;padding:5px 9px;background:transparent;color:var(--gold);font:inherit;border:0;cursor:pointer}
+.album-turns button:disabled {color:var(--muted);opacity:.45;cursor:default}
+.album-turns output {font-size:.86rem;white-space:nowrap}
 </style>
 <main>
 <header><h1>相棒の画集</h1><nav aria-label="ほかの表示"><a href="#collection">記録で集めた原画</a><a href="#studio">成長とポーズ</a><a href="#illustrations">ラウンジ原画</a><a id="app-link" href="../../../">アプリを開く</a></nav></header>
@@ -59,7 +63,8 @@ dialog::backdrop {background:rgba(10,11,15,.85)} .dialog-bar {display:flex;paddi
 <section id="illustrations"><h2>ラウンジ原画</h2><div class="grid poses" id="scenes"></div></section>
 <footer><a href="pose-growth.webp">ポーズの成長見本を並べる</a><a href="growth-front.webp">男女の成長を並べる（正面）</a><a href="growth-rear.webp">男女の成長を並べる（後ろ姿）</a><a href="home-preview.webp">ホームで見比べる</a></footer>
 </main>
-<dialog id="viewer" aria-labelledby="title"><div class="dialog-bar"><span id="title"></span><a id="original" target="_blank" rel="noopener">原画を開く</a><button type="button" class="dismiss">閉じる</button></div><div id="large"></div></dialog>
+<dialog id="viewer" aria-labelledby="title"><div class="dialog-bar"><span id="title"></span><a id="original" target="_blank" rel="noopener">原画を開く</a><button type="button" class="dismiss">閉じる</button></div>
+<div class="album-turns" hidden><button type="button" data-turn="-1">‹ 前の原画</button><output aria-label="獲得済み原画の表示位置"></output><button type="button" data-turn="1">次の原画 ›</button></div><div id="large"></div></dialog>
 <script src="catalog.js"></script>
 <script>
 const base='../../../src/assets/character/';

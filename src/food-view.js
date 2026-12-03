@@ -220,7 +220,9 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   if (!matches.length) {
     const name = query.trim().slice(0, 60);
     const message = group ? 'この種類には一致する項目がありません。' : '料理・定番に一致する項目がありません。';
-    return { label, html:`<p class="gentle-empty">${message}</p>` + button('new-food', name ? `「${esc(name)}」を追加` : '料理・食品を追加', { class: 'button button-light custom-food-add', icon: 'plus' }) };
+    const once = term.trim() ? button('quick-meal-entry', '今回の食事として記録', { class:'button button-primary' }) : '';
+    const add = button('new-food', name ? `「${esc(name)}」を追加` : '料理・食品を追加', { class:'button button-light custom-food-add', icon:'plus' });
+    return { label, html:`<p class="gentle-empty">${message}</p><div class="food-buttons">${once}${add}</div>` };
   }
   matches = pairedFoodOrder(words.length ? orderSearchMatches(matches, words, term) : matches);
   if (!query.trim()) {

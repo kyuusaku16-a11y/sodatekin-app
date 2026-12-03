@@ -81,9 +81,11 @@ export function continuedDays(state, date) {
 }
 
 export function todayChecks(state, date) {
+  const workouts = state.workouts.filter(record => record.date === date);
   return {
     weightKg: state.weights.find(record => record.date === date)?.kg ?? null,
     mealCount: state.meals.filter(record => record.date === date).length,
-    workoutCount: state.workouts.filter(record => record.date === date).length,
+    workoutCount: workouts.length,
+    workoutSets: workouts.reduce((sets, row) => sets + row.sets, 0),
   };
 }

@@ -5,9 +5,30 @@ import { STORAGE_KEY, today, validateState } from './model.js';
 const shelf = document.querySelector('#album-cards');
 const status = document.querySelector('#album-status');
 const viewer = document.querySelector('#viewer');
+const turns = viewer.querySelector('.album-turns');
 let earned = [];
 let renderedDays;
 let openArt;
+
+function updateTurns() {
+  const focused = turns.querySelector('button:focus');
+  const index = earned.findIndex(art => art.id === openArt);
+  const position = earned.length - index;
+  turns.hidden = index < 0 || earned.length < 2;
+  turns.querySelector('output').textContent = position + ' / ' + earned.length + '枚';
+  turns.querySelector('[data-turn="-1"]').disabled = position === 1;
+  turns.querySelector('[data-turn="1"]').disabled = index === 0;
+  if (focused && (focused.disabled || turns.hidden)) {
+    const target = turns.hidden ? viewer.querySelector('.dismiss') : turns.querySelector('button:enabled');
+    target?.focus({ preventScroll:true });
+  }
+}
+function turnPage(step) {
+  const index = earned.findIndex(art => art.id === openArt);
+  // The shelf starts with the newest reward.
+  const art = earned[index - step];
+  if (index >= 0 && art) openOriginal(art);
+}
 
 function openOriginal(art) {
   const src = 'illustrations/female-' + art.id + '.webp';
@@ -21,7 +42,8 @@ function openOriginal(art) {
   link.textContent = '原画を開く ↗';
   document.querySelector('#large').replaceChildren(image);
   openArt = art.id;
-  viewer.showModal();
+  updateTurns();
+  if (!viewer.open) viewer.showModal();
 }
 
 function rewardCard(art, index) {
@@ -62,6 +84,7 @@ function refresh() {
   const focusId = document.activeElement?.closest('[data-art]')?.dataset.art;
   const closing = openArt && viewer.open && !earned.some(art => art.id === openArt);
   if (closing) viewer.close();
+  else if (openArt && viewer.open) updateTurns();
   const count = document.createElement('b');
   count.textContent = earned.length + ' / ' + ALBUM_ART.length + '枚';
   const next = document.createElement('span');
@@ -76,7 +99,23 @@ shelf.addEventListener('click', event => {
   const art = earned.find(item => item.id === id);
   if (art) openOriginal(art);
 });
-viewer.addEventListener('close', () => { openArt = null; });
+turns.addEventListener('click', event => {
+  const button = event.target.closest('[data-turn]');
+  if (button) turnPage(Number(button.dataset.turn));
+});
+viewer.addEventListener('keydown', event => {
+  if (!openArt || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    turnPage(event.key === 'ArrowRight' ? 1 : -1);
+  }
+});
+viewer.addEventListener('close', () => {
+  if (viewer.open) return;
+  if (openArt) shelf.querySelector('[data-art="' + openArt + '"]')?.focus();
+  openArt = null;
+  turns.hidden = true;
+});
 window.addEventListener('storage', event => { if (event.key === STORAGE_KEY || event.key === null) refresh(); });
 window.addEventListener('pageshow', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

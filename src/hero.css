@@ -68,10 +68,6 @@
 .view-home .home-support .food-strip { display:grid; grid-template-columns:40px minmax(0,1fr) auto; margin:0; padding:12px; }
 .view-home .hero-home>.workout-drafts { margin:0; }
 .view-home .home-today { max-width:1080px; margin:12px auto 0; border-top:1px solid var(--line); }
-.view-home .home-today>summary { min-height:52px; padding:14px 2px; cursor:pointer; font-size:calc(14 * var(--type-unit)); font-weight:700; color:var(--text-muted); }
-.view-home .home-today>summary>span { float:right; font-weight:500; font-size:calc(12 * var(--type-unit)); }
-.view-home .home-today-actions { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; }
-.view-home .home-today-actions .text-button { min-height:44px; }
 @media(max-width:760px) {
   .view-home .hero-home { gap:12px; }
   .view-home .hero-panel { --hero-body-height:clamp(140px,calc(100svh - 548px),320px); padding:8px 12px 4px; border-radius:20px; }

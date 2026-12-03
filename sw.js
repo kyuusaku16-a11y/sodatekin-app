@@ -1,9 +1,9 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v0131-20261202-26';
+const CACHE = 'sodatekin-app-v0135-20261203-30';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
-  './src/xp-label.js', './src/weight-chart.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/home-diet.css', './src/weights.js', './src/diet-summary.js',
+  './src/assets/character/manager.webp', './src/xp-label.js', './src/weight-chart.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/today-log.js', './src/home-diet.css', './src/weights.js', './src/diet-summary.js',
   './src/training-notebook.js', './src/training-notebook-view.js', './src/training-notebook.css',
   './src/studio.css', './src/studio-character.js', './src/studio-registration.js', './src/assets/character/studio-f-ink-hd.webp', './src/assets/character/studio-f-portrait.webp', './src/assets/scenes/studio.webp',
   './src/assets/character/growth/male-1.webp', './src/assets/character/growth/male-2.webp', './src/assets/character/growth/male-3.webp', './src/assets/character/growth/male-4.webp', './src/assets/character/growth/male-5.webp',
