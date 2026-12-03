@@ -28,7 +28,7 @@ export function weightTrend(weights, date) {
 }
 
 // 同じIDは既存集計と同様に最後の行を採用する。同日の振り返りは筋トレ→食事→体重。
-function* continuedRecords(state, from, to) {
+export function* continuedRecords(state, from, to) {
   const seen = new Set();
   for (const [kind, rows] of [['workout', state.workouts], ['meal', state.meals], ['weight', state.weights]]) {
     const records = rows ?? [];

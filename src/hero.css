@@ -8,7 +8,6 @@
 .view-home .hero-panel .partner-identity { flex-direction:column; align-items:flex-start; gap:0; min-width:0; }
 .view-home .hero-panel .partner-identity h1 { min-width:0; }
 .view-home .hero-panel .partner-name { font-size:calc(20 * var(--type-unit)); min-height:44px; }
-.view-home .hero-panel .partner-title { font-size:calc(10 * var(--type-unit)); white-space:nowrap; }
 .view-home .hero-panel .partner-status { display:flex; flex-direction:column; align-items:flex-end; flex-shrink:0; }
 .view-home .hero-panel .partner-scene { grid-column:1; height:calc(var(--hero-body-height) + 22px); min-height:0; width:100%; position:relative; isolation:isolate; }
 .view-home .hero-panel .partner-scene>.character { width:100%; height:100%; margin:0; }
@@ -74,8 +73,6 @@
   .view-home .hero-panel .partner-heading { min-height:40px; }
   .view-home .hero-history { display:none; }
   .view-home .hero-panel .partner-name { font-size:calc(17 * var(--type-unit)); gap:6px; min-height:40px; }
-  .view-home .hero-panel:has(.partner-title) .partner-name { font-size:calc(16 * var(--type-unit)); }
-  .view-home .hero-panel .partner-title { font-size:calc(9 * var(--type-unit)); margin:0 0 3px; }
   .view-home .hero-panel .partner-condition { font-size:calc(10 * var(--type-unit)); gap:3px; }
   .view-home .hero-panel .partner-circle { width:68%; max-width:230px; }
   .view-home .hero-panel .partner-shape-link { top:8px; font-size:calc(11 * var(--type-unit)); padding:6px 10px; }

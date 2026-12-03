@@ -5,7 +5,7 @@ export function collectionSection(collection) {
   const heard = new Map((collection?.heard || []).map(row => [row.id, row]));
   const count = SPEECH_CATALOG.filter(row => heard.has(row.id)).length;
   // 操作や記録追加を「達成条件」にしない。聞いた後はこれまで通り全文を残す。
-  const quiet = new Set(['record.edit','workout.past','workout.capped','workout.additional','meal.already','meal.additional']);
+  const quiet = new Set(['record.edit','workout.past','workout.capped','workout.additional','meal.already','meal.additional','story.memory']);
   const visible = SPEECH_CATALOG.filter(item => heard.has(item.id) || !quiet.has(item.id));
   return `<details class="words-collection album-shelf" data-journey-section="words"><summary><h2>相棒のことば<small>これまでに聞いたことば · ${count}件</small></h2></summary><p class="words-help">初めて聞いたときの言葉を、その日のまま残しています。</p><div class="words-grid">${visible.map(item => {
     const row = heard.get(item.id);

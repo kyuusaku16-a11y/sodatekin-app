@@ -3,33 +3,30 @@ import { exerciseById } from './exercise-catalog.js';
 import { storyTextFor } from './story-data.js';
 import { today, uniqueRecords } from './model.js';
 
-// 解放日と本文の事実は記録から作る。読む・飾る操作は実績を追加しない。
-export function storyOf(state, date = today()) {
-  const records = uniqueRecords(state.workouts).filter(r => r.date <= date && exerciseById(state, r.exerciseId));
+// 旧版でしおりを挟んだ話だけを読み返す。記録日数が減っても既読の話は残る。
+export function readStories(state, date = today()) {
+  const read = new Set(state.collection?.storiesRead);
+  if (!read.size) return [];
+  const script = storyTextFor(state.settings);
   const dates = continuedDates(state, date);
   const first = dates.length ? firstRecordOn(state, dates[0]) : null;
-  const read = new Set(state.collection?.storiesRead || []);
-  const script = storyTextFor(state.settings);
-  const chapters = script.chapters.map((chapter, index) => {
-    const earnedDate = dates[chapter.days - 1] || null;
-    const dialogue = script.dialogues[chapter.id];
-    const variety = earnedDate ? new Set(records.filter(r => r.date <= earnedDate).map(r => r.exerciseId)).size : 0;
+  const records = uniqueRecords(state.workouts).filter(r => exerciseById(state, r.exerciseId));
+  return script.chapters.flatMap((chapter, index) => {
+    if (!read.has(chapter.id)) return [];
+    const endDate = dates[chapter.days - 1];
+    const variety = new Set(records.filter(r => endDate && r.date <= endDate).map(r => r.exerciseId)).size;
     const values = {
       partner: state.settings.partnerName || '相棒',
-      firstRecord: first?.label,
-      firstDate: first ? `${first.date.slice(0,4)}年${Number(first.date.slice(5,7))}月${Number(first.date.slice(8))}日` : '',
+      firstRecord: first?.label || '小さな一歩',
+      firstDate: first ? `${first.date.slice(0, 4)}年${Number(first.date.slice(5, 7))}月${Number(first.date.slice(8))}日` : 'あの日',
       varietyLine: script.varietyLine(variety),
     };
-    return { ...chapter, number: index + 1, earned: !!earnedDate, date: earnedDate, read: read.has(chapter.id), remaining: Math.max(0, chapter.days - dates.length),
-      paragraphs: earnedDate ? chapter.paragraphs.map(p => p.replace(/\{(\w+)\}/g, (_,key) => values[key] ?? '')) : [],
-      conversation: earnedDate ? { ...dialogue, selected: dialogue.choices.find(c => c.id === state.settings.storyReplies?.[chapter.id]) || null } : null,
-      evidence: earnedDate ? { firstDate: first.date, firstExercise: first.exercise, firstRecord: first.label, days: chapter.days, variety } : null,
-    };
+    const dialogue = script.dialogues[chapter.id];
+    const selected = dialogue.choices.find(choice => choice.id === state.settings.storyReplies?.[chapter.id]);
+    return [{
+      id: chapter.id, number: index + 1, title: chapter.title, mark: chapter.mark, color: chapter.color,
+      paragraphs: chapter.paragraphs.map(p => p.replace(/\{(\w+)\}/g, (_, key) => values[key])),
+      question: dialogue.question, selected,
+    }];
   });
-  const earned = chapters.filter(c => c.earned), unread = earned.filter(c => !c.read), next = chapters.find(c => !c.earned) || null;
-  const previousDays = earned.at(-1)?.days || 0;
-  return { days: dates.length, chapters, earned, unread, next, featured: unread[0] || earned.at(-1) || chapters[0],
-    progress: next ? { value: dates.length - previousDays, max: next.days - previousDays } : null,
-    pinned: earned.find(c => c.id === state.settings.storyPin) || null,
-  };
 }

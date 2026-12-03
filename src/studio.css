@@ -126,7 +126,7 @@ body { background:var(--bg); }
 .view-home .training-summary,.view-home .is-recorded .training-summary,.view-home .training-edit { background:var(--surface); color:var(--text); }
 .view-home .training-actions,.view-home .training-actions .training-edit { border-color:var(--line); }
 .view-home .training-help>span,.view-home .text-button,.view-home .starter-more>summary { color:var(--text-muted); }
-.view-home .body-status,.view-home .body-stat,.view-home .journey-peek,.view-home .food-strip,.view-home .story-peek,.view-home .record-receipt {
+.view-home .body-status,.view-home .body-stat,.view-home .journey-peek,.view-home .food-strip,.view-home .record-receipt {
   border-color:var(--line); background:var(--surface); color:var(--text);
 }
 .view-home .body-stat { background:var(--bg); }
@@ -161,7 +161,7 @@ html:has(.studio-response) .partner-scene>.studio-character { animation:none; }
   .view-home .training-grid { grid-template-columns:1fr; gap:9px; }
   .view-home .training-record:not(.training-record-compact) { flex-direction:row; justify-content:flex-start; min-height:66px; padding:12px 16px; }
   .view-home .training-record:not(.training-record-compact) .training-call { margin-left:auto; }
-  .view-home .hero-home>.workout-drafts,.view-home .hero-home>.story-peek,.view-home .hero-home>.starter-more { grid-column:2; margin:0; }
+  .view-home .hero-home>.workout-drafts,.view-home .hero-home>.starter-more { grid-column:2; margin:0; }
   .view-home .home-support { grid-column:1/-1; }
 }
 /* Carry the studio materials through the recording and comparison screens. */

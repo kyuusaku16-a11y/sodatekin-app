@@ -3,7 +3,8 @@ import { exerciseById, exercisesFor, validateCustomExercises } from './exercise-
 import { RULES, PARTS, LEGACY_FOODS } from './rules.js';
 import { FOODS, ADDED_FOODS, BREAKFAST, PORTIONS, NUTRIENTS, foodValues, mealNutrition, portionLabel } from './foods.js';
 import { MEAL_SLOTS } from './meal-diary.js';
-import { SCENES } from './cosmetics.js';
+import { SCENES, BACKGROUND_DAYS, backgroundModeOf, preferredBackgroundId } from './cosmetics.js';
+export { backgroundModeOf } from './cosmetics.js';
 import { emptyProfile, validateProfile } from './profile.js';
 import { growthStage, partLevel } from './growth.js';
 import { emptyDataSafety, validateDataSafety } from './data-safety.js';
@@ -26,13 +27,8 @@ export const dayNumber = date => Math.floor(Date.parse(`${date}T00:00:00Z`) / DA
 export const shiftDate = (date, amount) => new Date((dayNumber(date) + amount) * DAY).toISOString().slice(0, 10);
 export const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(dayNumber(date)) && shiftDate(date, 0) === date && date >= '2000-01-01' && date <= '2100-12-31';
 export function withinInputWindow(date, now = today()) { return validDate(date) && date <= now && date >= shiftDate(now, -7); }
-// Old explicitly selected souvenir skies keep their appearance after upgrade.
-export function backgroundModeOf(settings = {}) {
-  if (['studio', 'journey', 'souvenir'].includes(settings.backgroundMode)) return settings.backgroundMode;
-  return settings.scene === 'dawn' || settings.scene === 'sunset' ? 'souvenir' : 'journey';
-}
 export function emptyState() {
-  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { favorites: ['pushup', 'squat', 'plank'], reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
+  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { favorites: ['pushup', 'squat', 'plank'], reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', landscape: 'journey-1', inheritedBackground: null, titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
 }
 export function uniqueRecords(records) { return [...new Map(records.map(record => [record.id, record])).values()]; }
 export function lastWorkout(state, exerciseId) {
@@ -205,6 +201,7 @@ export function validateState(input, currentDate = today()) {
   assert(settings.weeklyGoal === undefined || settings.weeklyGoal === null || bounded(settings.weeklyGoal, 1, 7, true), '週の目標は1〜7日、または設定なしにしてください。');
   assert(settings.scene === undefined || SCENES.some(s => s.id === settings.scene), '背景の設定が正しくありません。');
   assert(settings.backgroundMode === undefined || ['studio', 'journey', 'souvenir'].includes(settings.backgroundMode), '背景の表示方法が正しくありません。');
+  assert(settings.landscape === undefined || STORY_CHAPTERS.some(scene => scene.id === settings.landscape), '背景の風景が正しくありません。');
   assert(settings.titleBadge === undefined || typeof settings.titleBadge === 'boolean', '称号の設定が正しくありません。');
   assert(settings.storyPin === undefined || settings.storyPin === null || STORY_CHAPTERS.some(c => c.id === settings.storyPin), '物語の記念品が正しくありません。');
   assert(settings.bodyType === undefined || validBodyType(settings.bodyType), '相棒の体型が正しくありません。');
@@ -213,11 +210,21 @@ export function validateState(input, currentDate = today()) {
   assert(validStoryReplies(storyReplies), '物語の返事が正しくありません。');
   const profile = validateProfile(settings.profile);
   const collection = validateCollection(input.collection, currentDate);
-  if (input.collection?.sceneArrivals === undefined) {
-    // Existing records are not a new arrival on the first upgraded load.
+  const backgroundMode = backgroundModeOf(settings);
+  let landscape = settings.landscape ?? STORY_CHAPTERS[0].id;
+  const legacyLandscape = settings.landscape === undefined && backgroundMode === 'journey';
+  if (legacyLandscape || input.collection?.sceneArrivals === undefined) {
     const days = continuedDates(input, currentDate).length;
-    collection.sceneArrivals = STORY_CHAPTERS.filter(chapter => chapter.days <= days).map(chapter => chapter.id);
+    const scenes = STORY_CHAPTERS.filter(scene => scene.days <= days).map(scene => scene.id);
+    if (legacyLandscape) landscape = scenes.at(-1) ?? landscape;
+    if (input.collection?.sceneArrivals === undefined) collection.sceneArrivals = scenes;
   }
+  // v0.13.7 and earlier allowed every background. Grandfather only the one on screen.
+  const previousBackground = preferredBackgroundId({ ...settings, backgroundMode, landscape });
+  const inheritedBackground = settings.inheritedBackground === undefined
+    ? (BACKGROUND_DAYS[previousBackground] > 0 ? previousBackground : null)
+    : settings.inheritedBackground;
+  assert(inheritedBackground === null || (typeof inheritedBackground === 'string' && Object.hasOwn(BACKGROUND_DAYS, inheritedBackground)), '引き継いだ背景が正しくありません。');
   const dataSafety = validateDataSafety(settings.dataSafety);
   const history = settings.insightHistory ?? {};
   assert(history && typeof history === 'object' && !Array.isArray(history), '相棒の気づきの設定が正しくありません。');
@@ -241,6 +248,6 @@ export function validateState(input, currentDate = today()) {
     meals: input.meals.map(r => ({ id: r.id, foodId: r.foodId, ...foodValues(r), portions: r.portions ?? 1, date: r.date, ...(r.mealSlot && { mealSlot: r.mealSlot }), createdAt: r.createdAt })),
     foods, mealSets,
     restDays: [...input.restDays], restPeriods: input.restPeriods.map(({ start, end }) => ({ start, end })),
-    settings: { favorites: [...settings.favorites], reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode: backgroundModeOf(settings), titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
+    settings: { favorites: [...settings.favorites], reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode, landscape, inheritedBackground, titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
   };
 }

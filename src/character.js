@@ -11,7 +11,10 @@ export function datedCalendarIcon(date) {
 
 export function icon(name, className = '') {
   const paths = {
+    badgeLine: '<path d="M4 17 19 7"/><circle cx="4.5" cy="17" r="2.4" fill="currentColor"/><circle cx="19" cy="7" r="2.4" fill="currentColor"/>',
+    badgeExercise: '<path d="M3 13v5m3-7v9m12-9v9m3-7v5M6 15.5h12"/><path d="m6.5 3 .6 1.2 1.4.2-1 1 .2 1.4-1.2-.6-1.2.6.2-1.4-1-1 1.4-.2ZM12 2l.7 1.4 1.6.2-1.2 1.2.3 1.5-1.4-.7-1.4.7.3-1.5-1.2-1.2 1.6-.2Zm5.5 1 .6 1.2 1.4.2-1 1 .2 1.4-1.2-.6-1.2.6.2-1.4-1-1 1.4-.2Z" fill="currentColor" stroke="none"/>',
     scale: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 9a6 6 0 0 1 10 0l-3 4h-4Z M12 10l2-3"/>',
+    landscape: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.4"/><path d="m3 17 5-5 3 3 4-6 6 8"/>',
     camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/>',
     search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
     timer: '<circle cx="12" cy="14" r="8"/><path d="M12 6V2m-3 0h6m3 5 2-2M12 10v5l3 2"/>',

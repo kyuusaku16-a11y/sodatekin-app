@@ -1,7 +1,7 @@
 import { effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
 import { homeReadings, recordButtons, recordGlyph, calorieCard, refreshWeightEntry } from './home-view.js';
-import { weightTrend, continuedDays, todayChecks } from './diet-summary.js';
+import { weightTrend, continuedDays, continuedDates, firstRecordOn, todayChecks } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
 import { xpSummaryLabel } from './xp-label.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
@@ -27,10 +27,8 @@ import { journeyPage, journeyPeek, exerciseHistoryContent, dayHistoryScrollOffse
 import { createRestTimer } from './timer-view.js';
 import { offlineState, watchOffline, enableOffline, installApp, updateOffline, checkOfflineUpdate } from './offline.js';
 import { APP_VERSION } from './version.js';
-import { SCENES, TITLE_BADGE } from './cosmetics.js';
 import { albumProgress, albumURL } from './album.js';
-import { milestonesOf, newlyEarnedRewards } from './milestones.js';
-import { milestoneContent, backgroundModeOptions } from './milestone-view.js';
+import { twoWeekGreeting } from './milestones.js';
 import { settingsOnlyChange, undoRecordWithSettings } from './record-context.js';
 import { captureComparison } from './comparison.js';
 import { PROFILE_FIELDS, emptyProfile, profileFromForm } from './profile.js';
@@ -38,12 +36,13 @@ import { personalBests, personalBestLabel } from './personal-bests.js';
 import { rememberVoice, mergeCollections } from './collection.js';
 import { growthForecast, workoutGrowth } from './forecast.js';
 import { growthContent, growthFigureView, growthPreviewView, growthSummaryText } from './workout-growth-view.js';
-import { storyOf } from './story.js';
-import { sceneMode, sceneFor, newlyReachedScene, earnedSceneIds } from './journey-scene.js';
-import { journeySceneMarkup } from './journey-scene-view.js';
-import { wardrobeEntry, wardrobeContent } from './wardrobe-view.js';
-import { createJourneyArrivalPlayer } from './journey-arrival.js';
-import { storyPeek, storyContent, pinnedSouvenir } from './story-view.js';
+import { readStories } from './story.js';
+import { sceneFor } from './journey-scene.js';
+import { isFemaleCompanion } from './body-types.js';
+import { backgroundAvailable, preferredBackgroundId } from './cosmetics.js';
+import { earnedBadges } from './badges.js';
+import { BACKGROUNDS, newlyAvailableBackground, selectedBackground, backgroundOptions, journeySceneMarkup } from './journey-scene-view.js';
+import { storyContent } from './story-view.js';
 import { bodyTypeOptions, bodyStageOptions, bodyTypePreview, stageDividerLabel, studioPoseOptions, poseGrowthStages, poseGrowthFigure } from './body-type-view.js';
 import { homePoseKeys, homePoseView, studioPoseOf } from './studio-poses.js';
 import { growingPoseMarkup, poseReactionBack, poseRegions } from './pose-growth.js';
@@ -101,38 +100,22 @@ function repeatedQuickTap(action, itemId) {
 }
 let summary = derive(state);
 let previewStages = null, previewBack = false, bodyTypeBack = false, bodyStageSplit = null;
-let wardrobeBack = false, wardrobeOrigin = 'milestones';
 let lastDate = today();
 let comparisonBack = false, memoryLimit = 12, journeyCache = null;
-let receiptExpanded = false, recordComparison = null, compareBefore = false, earnedNow = [], recordUndoState = null, undoWasSettings = false;
+let receiptExpanded = false, recordComparison = null, compareBefore = false, recordUndoState = null, undoWasSettings = false;
 let digestCache = null, digestOffset = 0, digestBack = false;
 let homeTodayExpanded = false, conversationOffset = 0;
-let recordReaction = null, pendingSceneArrival = null;
+let recordReaction = null;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const reducedMotion = () => state.settings.reducedMotion || motionPreference.matches;
 document.documentElement.classList.toggle('page-hidden', document.hidden);
-const arrivalPlayer = createJourneyArrivalPlayer({ onFinish: () => { if (tab === 'home') render(); } });
-function playSceneArrival() {
-  const arrival = pendingSceneArrival;
-  if (!arrival) return;
-  // Batch forms finish their own synchronous render after commit returns.
-  queueMicrotask(() => {
-    if (pendingSceneArrival !== arrival || recordReaction) return;
-    pendingSceneArrival = null;
-    if (sceneMode(state.settings) !== 'journey' || earnedSceneIds(state).at(-1) !== arrival.id) return;
-    try { arrivalPlayer.play(arrival, { reducedMotion: reducedMotion() }); }
-    catch { arrivalPlayer.cancel(); }
-  });
-}
 const celebrationPlayer = createCelebrationPlayer({ onFinish: () => {
   recordReaction = null; activeParts = [];
   if (tab === 'home') render();
-  playSceneArrival();
 } });
 function stopRecordCelebration(redraw = false) {
   const wasPlaying = !!recordReaction;
   celebrationPlayer.cancel(); recordReaction = null;
-  arrivalPlayer.cancel(); pendingSceneArrival = null;
   if (wasPlaying) { activeParts = []; if (redraw && tab === 'home') render(); }
 }
 const workoutDrafts = createWorkoutSetDraftStore();
@@ -151,7 +134,7 @@ let historyFilters = { query: '', kind: '', from: '', to: '' };
 const matchesQuery = (text, query) => query.normalize('NFKC').toLowerCase().trim().split(/\s+/).every(word => text.normalize('NFKC').toLowerCase().includes(word));
 function currentJourney() {
   const date = today();
-  if (journeyCache?.state !== state || journeyCache.date !== date) journeyCache = { state, date, journey: journeyOf(state, date, summary), week: weekOf(state, date), milestones: milestonesOf(state, date), story: storyOf(state, date) };
+  if (journeyCache?.state !== state || journeyCache.date !== date) journeyCache = { state, date, journey: journeyOf(state, date, summary), week: weekOf(state, date) };
   return journeyCache;
 }
 function recentExerciseDays() {
@@ -176,7 +159,7 @@ function currentDigest(offset = 0) {
   if (!digestCache.weeks.has(offset)) digestCache.weeks.set(offset, weeklyDigest(state, { weekOffset: offset, today: date }));
   return digestCache.weeks.get(offset);
 }
-function clearComparison() { receiptExpanded = false; stopRecordCelebration(); recordComparison = null; compareBefore = false; earnedNow = []; recordUndoState = null; }
+function clearComparison() { receiptExpanded = false; stopRecordCelebration(); recordComparison = null; compareBefore = false; recordUndoState = null; }
 
 function captureWorkoutDraft() {
   const form = $('#workout-sets-form');
@@ -216,15 +199,16 @@ function pageHeading(title, subtitle) {
   return `<header class="page-heading"><div><div class="date-line">${icon('calendar')}<time datetime="${today()}">${date}</time><span class="tiny-tag">JST</span></div><h1>${title}</h1><p>${subtitle}</p></div>${button('history', '記録を見る', { class: 'button button-light history-button', icon: 'history' })}</header>`;
 }
 function homeBackdrop() {
-  if (sceneMode(state.settings) === 'studio') return '<div class="studio-backdrop" aria-hidden="true"></div>';
-  const scene = sceneFor(state, { story: currentJourney().story });
-  return scene ? `${journeySceneMarkup(scene)}<span class="journey-location">${scene.earned ? `第${scene.number}話 · ` : ''}${esc(scene.title)}</span>` : '<div class="partner-circle"></div>';
+  const background = selectedBackground(state.settings, currentJourney().journey.days);
+  if (background.mode === 'studio') return '<div class="studio-backdrop" aria-hidden="true"></div>';
+  if (background.mode === 'journey') return journeySceneMarkup(sceneFor(state, { days: currentJourney().journey.days }));
+  return `<div class="fixed-scene scene-swatch scene-${background.id}" aria-hidden="true"></div>`;
 }
 function refreshSceneTime() {
   if (document.hidden || tab !== 'home') return;
   const world = $('.journey-scene');
   if (!world) return;
-  const scene = sceneFor(state, { story: currentJourney().story });
+  const scene = sceneFor(state, { days: currentJourney().journey.days });
   if (!scene || world.classList.contains(`journey-scene--${scene.period}`)) return;
   for (const period of ['morning', 'day', 'evening', 'night']) world.classList.toggle(`journey-scene--${period}`, scene.period === period);
 }
@@ -236,8 +220,7 @@ function homeSpeech(line, classes = '', expandable = true) {
 }
 function characterCard() {
   const rests = summary.paused || state.restDays.includes(today());
-  const milestones = currentJourney().milestones;
-  const arrival = earnedNow.some(r => r.days === 14) ? milestones.arrivalLine : null;
+  const arrival = twoWeekGreeting(visibleFeedback()?.twoWeekFirst, state.settings);
   const voice = companionVoice(state, summary, visibleFeedback(), today(), arrival);
   const view = currentHomePose();
   const shownBack = recordReaction?.studioBack ?? view.back;
@@ -256,17 +239,18 @@ function characterCard() {
     const action = draft ? 'workout-resume' : previous?.copyable && previous.recordCount > 1 ? 'workout-previous-sets' : 'workout-form';
     speechMarkup = button(action, `${esc(voice.line)}<span>${draft ? '入力の続きを開く' : '前回の内容から入力'} ${icon('chevron')}</span>`, { id, class: 'partner-speech return-workout' });
   }
-  return `<section class="partner-panel hero-panel scene-${milestones.scene}" aria-label="相棒と最近の記録">
+  return `<section class="partner-panel hero-panel" aria-label="相棒と最近の記録">
     <div class="partner-heading">${button('partner-name', esc(state.settings.partnerName) + icon('edit'), { class: 'partner-name', label: '相棒の名前を変更' })}
-      ${rests ? '<span class="partner-condition">ひと休み中</span>' : ''}${milestones.titleVisible ? `<span class="partner-title">${icon('star')}${TITLE_BADGE}</span>` : ''}
+      ${rests ? '<span class="partner-condition">ひと休み中</span>' : ''}
       ${button('body-type', '相棒と成長' + icon('chevron'), { class: 'partner-shape-link' })}
       ${button('studio-pose', 'ポーズ', { class: 'partner-shape-link', label: 'ホームのポーズを選ぶ' })}
       ${button('turn', icon('turn') + view.turnLabel, { class: 'text-button diet-turn' })}
       ${button('history', '記録を見る', { class: 'text-button hero-history', icon: 'history' })}</div>
     <div class="partner-copy">${speechMarkup}</div>
     <div class="partner-scene"${voice.spirit ? ` data-spirit="${voice.spirit}"` : ''}>${homeBackdrop()}
+      ${button('background-picker', '背景', { class: 'background-edit', icon: 'landscape', label: '背景を変更' })}
       ${view.image ? growingPoseMarkup(view.pose, state.settings.bodyType, shownBack, summary.parts, `${state.settings.partnerName}・${view.pose.name}の${shownBack ? '後ろ姿' : '正面'}`) : characterSVG(summary.parts, { bodyType: state.settings.bodyType, back: shownBack })}
-      ${pinnedSouvenir(currentJourney().story)}${notebookPage ? notebookOnBench(notebookPage, notebookPage.exercise.id === voice.returnExerciseId) : ''}</div>
+      ${notebookPage ? notebookOnBench(notebookPage, notebookPage.exercise.id === voice.returnExerciseId) : ''}</div>
     ${focus || view.growthLabel ? `<div class="partner-growth-tools">${focus ? growthFocusMarkup(focus) : ''}${view.growthLabel ? button('pose-growth', view.growthLabel, { class:'text-button pose-growth-toggle' }) : ''}</div>` : ''}</section>`;
 }
 function growthFocusMarkup(focus) {
@@ -305,6 +289,16 @@ function receiptXP(result) {
 function albumReceipt(art) {
   return art ? `<a class="album-receipt" href="${albumURL(art)}" target="_blank" rel="noopener">届いた原画「${art.title}」を見る ↗</a>` : '';
 }
+function rewardReceipt(result) {
+  const background = result?.backgroundReward;
+  if (background) {
+    if (selectedBackground(state.settings, currentJourney().journey.days).id === background.id) return `<small class="record-badge">${icon('landscape')} 背景「${background.name}」を使用中</small>`;
+    const invitation = isFemaleCompanion(state.settings) ? `「${background.name}」にしてみない？` : `「${background.name}」にしてみるか？`;
+    return button('background-reward', `<span><small>${esc(state.settings.partnerName)} · 新しい背景</small>${invitation}</span>${icon('chevron')}`, { id:background.id, class:'background-reward', icon:'landscape', label:`新しい背景「${background.name}」を使う` });
+  }
+  if (result?.badge) return `<small class="record-badge">${icon(result.badge.icon)} バッジ「${result.badge.name}」</small>`;
+  return albumReceipt(result?.albumArt);
+}
 function managerReply(result) {
   if (!result?.current || !result.managerLine) return '';
   return `<span class="manager-reply"><img src="./src/assets/character/manager.webp" width="32" height="32" alt="マネジャー"><span>${esc(result.managerLine)}</span></span>`;
@@ -318,11 +312,11 @@ function feedbackPanel() {
   const editLink = editable ? button('edit-record', '編集', { id: result.recordIds[0], class: 'receipt-edit', label: 'この記録の内容を編集' }) : result.recordIds?.length > 1 ? button('receipt-history', '確認', { class: 'receipt-edit', label: 'この日の記録を確認・編集' }) : '';
   const actions = `<div class="receipt-actions">${editLink}${feedback && recordUndoState ? button('undo-record', '取り消す', { class: 'receipt-undo', label: '直前の記録を取り消す' }) : button('history', '履歴', { class: 'receipt-undo' })}</div>`;
   const detail = `${labelDate(result.date)} · ${esc(result.detail)}`;
-  const breakdown = `${result.changes.length ? `<p class="receipt-gains">${result.changes.map(p => `<span>${p.name} <b>${p.xp > 0 ? '+' : '−'}${num(Math.abs(p.xp))}</b></span>`).join('')}<small>XP</small></p>` : `<p class="receipt-note">${result.kind === 'workout' ? 'この日の獲得上限に到達 · 履歴には保存済み' : result.kind === 'meal' ? esc(result.note) : '記録を反映しました'}</p>`}${result.kind === 'meal' && result.totalXP > 0 ? `<p class="receipt-note">${esc(result.note)}</p>` : ''}${bestBadge(result.personalBest, result.unit)}${result.changedPartsAtMax ? '<p class="receipt-note">今回の部位は最大体形。XPと記録は積み重なっています。</p>' : ''}${levels.length ? `<p class="receipt-levels">${levels.map(p => `<span>${p.name} <b>Lv.${p.from} → ${p.to}</b></span>`).join('')}</p>` : ''}${result.current && (currentHomePose().image || !currentHomePose().back) && result.changes.some(p => ['back', 'glutes'].includes(p.id) && p.xp > 0) ? button('show-back', '背中・お尻を後ろから見る', { class: 'receipt-back' }) : ''}${earnedNow.length ? button('milestones', `${earnedNow.map(r => ({ 7: '7日・タオル', 30: '30日・リストバンド', 100: '100日・新色ウェア' })[r.days] || `${r.days}日の記念`).join(' / ')}が届きました →`, { class: 'receipt-reward' }) : ''}`;
+  const breakdown = `${result.changes.length ? `<p class="receipt-gains">${result.changes.map(p => `<span>${p.name} <b>${p.xp > 0 ? '+' : '−'}${num(Math.abs(p.xp))}</b></span>`).join('')}<small>XP</small></p>` : `<p class="receipt-note">${result.kind === 'workout' ? 'この日の獲得上限に到達 · 履歴には保存済み' : result.kind === 'meal' ? esc(result.note) : '記録を反映しました'}</p>`}${result.kind === 'meal' && result.totalXP > 0 ? `<p class="receipt-note">${esc(result.note)}</p>` : ''}${bestBadge(result.personalBest, result.unit)}${result.changedPartsAtMax ? '<p class="receipt-note">今回の部位は最大体形。XPと記録は積み重なっています。</p>' : ''}${levels.length ? `<p class="receipt-levels">${levels.map(p => `<span>${p.name} <b>Lv.${p.from} → ${p.to}</b></span>`).join('')}</p>` : ''}${result.current && (currentHomePose().image || !currentHomePose().back) && result.changes.some(p => ['back', 'glutes'].includes(p.id) && p.xp > 0) ? button('show-back', '背中・お尻を後ろから見る', { class: 'receipt-back' }) : ''}`;
   const title = `<div class="receipt-title">${icon('check')}<strong>${esc(result.label)}</strong></div>`;
   if (result.current) {
     const gain = receiptXP(result);
-    return `<div class="record-receipt record-confirmation current-receipt ${result.totalXP > 0 ? 'receipt-growth' : ''}"><div class="receipt-heading"><div role="status">${title}<p class="receipt-detail">${detail}</p>${gain ? `<p class="receipt-xp">${esc(gain)}</p>` : ''}</div>${actions}</div>${result.date !== today() ? managerReply(result) : ''}${albumReceipt(result.albumArt)}${result.notebookExerciseId ? button('notebook', `${esc(exById(result.notebookExerciseId).name)}${result.notebookBookmark ? 'の3日目にしおりを挟みました' : 'の最初の一行を読み返す'} ›`, { id:result.notebookExerciseId, class:'text-button notebook-receipt' }) : ''}<details class="receipt-breakdown" ${receiptExpanded ? 'open' : ''}><summary>記録の内訳</summary>${breakdown}</details></div>`;
+    return `<div class="record-receipt record-confirmation current-receipt ${result.totalXP > 0 ? 'receipt-growth' : ''}"><div class="receipt-heading"><div role="status">${title}<p class="receipt-detail">${detail}</p>${gain ? `<p class="receipt-xp">${esc(gain)}</p>` : ''}</div>${actions}</div>${result.date !== today() ? managerReply(result) : ''}${rewardReceipt(result)}${result.notebookExerciseId ? button('notebook', `${esc(exById(result.notebookExerciseId).name)}${result.notebookBookmark ? 'の3日目にしおりを挟みました' : 'の最初の一行を読み返す'} ›`, { id:result.notebookExerciseId, class:'text-button notebook-receipt' }) : ''}<details class="receipt-breakdown" ${receiptExpanded ? 'open' : ''}><summary>記録の内訳</summary>${breakdown}${result.badge ? albumReceipt(result.albumArt) : ''}</details></div>`;
   }
   // 記録直後と同じ1行（例：今日 +20XP（胸10・肩5・腕5））で見せる。減ったXPを含むときは従来の内訳のまま。
   const gainsOnly = result.changes.length > 0 && result.changes.every(p => p.xp > 0);
@@ -356,7 +350,7 @@ function workoutListReceipt(ex, record) {
   const undoLabel = justEdited ? '訂正を取り消す' : '取り消す';
   const undo = (justSaved || justEdited) && recordUndoState ? button('undo-record', undoLabel, { class:'inline-undo', label:`${ex.name}の${justEdited ? '訂正' : '直前の記録'}を取り消す` }) : '';
   const notebook = justSaved && feedback.notebookExerciseId ? button('notebook', '相棒のノートを開く ›', { id:ex.id, class:'inline-notebook' }) : '';
-  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${icon('check')} ${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${justSaved ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div>${justSaved ? managerReply(feedback) : ''}<div class="inline-set-tools">${edit}${undo}${notebook}</div>${justSaved ? albumReceipt(feedback.albumArt) : ''}</div>`;
+  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${icon('check')} ${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${justSaved ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div>${justSaved ? managerReply(feedback) : ''}<div class="inline-set-tools">${edit}${undo}${notebook}</div>${justSaved ? rewardReceipt(feedback) : ''}</div>`;
 }
 function oneSetGrowthView(ex) {
   return growthPreviewView(ex, workoutGrowth(state, summary, ex), summary.parts, {
@@ -493,7 +487,7 @@ function home() {
   const day = today();
   const first = !state.weights.length && !state.workouts.length && !state.meals.length && !state.restDays.length;
   const trends = homeReadings(weightTrend(state.weights, day), continuedDays(state, day));
-  const { story, journey } = currentJourney();
+  const { journey } = currentJourney();
   return `<header class="studio-heading"><h1>今日</h1><time datetime="${day}">${date}</time></header>
     <div class="hero-home diet-home${first ? ' first-record' : ''}">
       <div class="home-logbook">${recordButtons(todayChecks(state, day))}${homeToday()}</div>
@@ -501,7 +495,7 @@ function home() {
       ${characterCard()}
       <div class="home-record-result">${feedbackPanel()}${stageArrival()}</div>
       ${calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length)}
-      <div class="diet-journey-strip">${storyPeek(story)}${journeyPeek(journey)}</div>
+      <div class="diet-journey-strip">${journeyPeek(journey)}</div>
       ${installAdvice()}</div>`;
 }
 function homeToday() {
@@ -693,7 +687,6 @@ function openIngredientPicker() {
 let openJourneySections = [];
 let chartRange = 30, calendarMonth = null, journeyDestination = null;
 function render() {
-  arrivalPlayer.cancel();
   displayedVoice = null;
   summary = derive(state);
   document.documentElement.classList.toggle('reduce-motion', state.settings.reducedMotion);
@@ -750,7 +743,7 @@ function toast(message, undo = false, undoLabel = '取り消す', result = null)
 
 function rememberCompanionExperience() {
   const insight = displayedVoice?.insight;
-  if (recordReaction || pendingSceneArrival || arrivalPlayer.isPlaying() || !displayedVoice || storageError || document.visibilityState !== 'visible' || ($('#modal').open && !$('#modal .home-voice-full'))) return;
+  if (recordReaction || !displayedVoice || storageError || document.visibilityState !== 'visible' || ($('#modal').open && !$('#modal .home-voice-full'))) return;
   const speech = $('#modal[open] .home-voice-full') || $('.partner-speech');
   if (!speech || speech.matches('.partner-speech-expand') || getComputedStyle(speech).visibility !== 'visible') return;
   const bounds = speech.getBoundingClientRect();
@@ -780,7 +773,7 @@ function saveSafety(patch) {
   } catch { return false; }
 }
 function installAdvice() {
-  if (!shouldSuggestInstall(state, currentJourney().story.days)) return '';
+  if (!shouldSuggestInstall(state, currentJourney().journey.days)) return '';
   return `<aside class="install-advice" aria-label="記録を守る案内"><div><strong>相棒をホーム画面にも。</strong><p>3日分の記録が積み重なりました。ホーム画面に追加すると開きやすくなります。記録はJSONにも残しておけます。</p></div><div class="settings-buttons">${button('install-app', '追加方法を見る', { class: 'button button-light' })}${button('dismiss-install', 'この案内を閉じる', { class: 'text-button' })}</div></aside>`;
 }
 async function showInstallHelp() {
@@ -899,24 +892,24 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     const persistNow = needsPersistence(valid, event);
     if (persistNow) valid.settings.dataSafety.persistRequested = true;
     const before = derive(state), after = derive(valid);
-    let reaction = null, arrival = null;
+    let reaction = null;
     try {
-      arrival = document.visibilityState === 'visible' ? newlyReachedScene(state, valid, event) : null;
       reaction = celebrate && document.visibilityState === 'visible' ? recordCelebration(state, valid, event, today(), { beforeSummary: before, afterSummary: after }) : null;
     } catch { /* A cosmetic failure cannot block a valid record. */ }
     const preserveContext = !event && !allowRecovery && !resetContext && settingsOnlyChange(state, valid);
     const nextFeedback = event ? recordFeedback(state, valid, event, today(), { random: Math.random }) : null;
     if (nextFeedback?.rareDraw) valid.collection = mergeCollections(valid.collection, { heard: [], rareDays: [nextFeedback.rareDraw] });
     const snapshot = captureComparison(state, valid, event, before, after);
-    let rewards = [];
     if (nextFeedback && ['weight', 'meal', 'workout'].includes(event.kind)) {
-      const previousDays = currentJourney().milestones.days;
-      const reached = milestonesOf(valid);
-      rewards = newlyEarnedRewards(previousDays, reached);
-      const latest = albumProgress(reached.days).latest;
+      const previousDays = currentJourney().journey.days;
+      const dates = continuedDates(valid, today());
+      nextFeedback.backgroundReward = newlyAvailableBackground(valid.settings, previousDays, dates.length);
+      const beforeBadges = currentJourney().journey.badges;
+      nextFeedback.badge = earnedBadges(valid, today()).find(badge => !beforeBadges.some(before => before.id === badge.id));
+      const latest = albumProgress(dates.length).latest;
       if (latest && latest.days > previousDays) nextFeedback.albumArt = latest;
+      if (previousDays < 14 && dates.length >= 14) nextFeedback.twoWeekFirst = firstRecordOn(valid, dates[0]);
     }
-    valid.collection = mergeCollections(valid.collection, { sceneArrivals: earnedSceneIds(valid) });
     const raw = JSON.stringify(valid);
     localStorage.setItem(STORAGE_KEY, raw);
     if (allowRecovery) workoutDrafts.clear();
@@ -930,12 +923,11 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       stopRecordCelebration(); clearTimeout(animationTimer);
       receiptExpanded = false;
       recordUndoState = nextFeedback || event?.kind === 'edit' ? clone(state) : null;
-      feedback = nextFeedback; recordComparison = snapshot; compareBefore = false; earnedNow = rewards;
+      feedback = nextFeedback; recordComparison = snapshot; compareBefore = false;
       activeParts = celebrate ? PARTS.filter(p => after.parts[p.id].xp > before.parts[p.id].xp).map(p => p.id) : [];
     }
     if (homePoseChanged(state.settings, valid.settings)) resetHomePose();
     sourceRaw = raw; state = valid; storageError = '';
-    if (!preserveContext) pendingSceneArrival = arrival;
     if (reaction && !preserveContext) {
       const homeView = currentHomePose(), back = homeView.back;
       const pose = tab === 'home' && homeView.image ? homeView.pose : null;
@@ -989,18 +981,20 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     const receiptVisible = receiptBounds && receiptBounds.top >= 0 && receiptBounds.bottom <= visibleBottom && !behindTimer;
     if (sheet || (!preserveContext && feedback && receiptVisible)) { clearTimeout(toastTimer); $('#toast').classList.remove('visible'); }
     else {
-      const art = nextFeedback?.albumArt;
+      const background = nextFeedback?.backgroundReward, badge = nextFeedback?.badge;
+      const art = !background && !badge && nextFeedback?.albumArt;
       toast(message + details + (art ? ' 原画が1枚届きました。' : ''), undoable, preserveContext ? '設定を戻す' : '取り消す', tab === 'home' && nextFeedback?.date === today() ? null : nextFeedback);
       if (!preserveContext && feedback) {
-        const link = art ? `<a class="toast-undo" href="${albumURL(art)}" target="_blank" rel="noopener">原画を見る ↗</a>`
+        const link = background ? button('background-reward', `新しい背景「${background.name}」を使う`, { id:background.id, class:'toast-undo' })
+          : badge ? button('journey-peek', `バッジ「${badge.name}」を見る`, { id:'memories', class:'toast-undo' })
+          : art ? `<a class="toast-undo" href="${albumURL(art)}" target="_blank" rel="noopener">原画を見る ↗</a>`
           : feedback.notebookExerciseId ? button('notebook', '練習ノートを開く', { id:feedback.notebookExerciseId, class:'toast-undo' })
           : button('tab', '相棒を見る', { id:'home', class:'toast-undo' });
         $('#toast').insertAdjacentHTML('beforeend', link);
       }
     }
     if (celebrate) sound();
-    if (!recordReaction) playSceneArrival();
-    if (!preserveContext && !recordReaction && activeParts.length) animationTimer = setTimeout(() => { activeParts = []; if (tab === 'home' && !arrivalPlayer.isPlaying()) render(); }, 1600);
+    if (!preserveContext && !recordReaction && activeParts.length) animationTimer = setTimeout(() => { activeParts = []; if (tab === 'home') render(); }, 1600);
     return true;
   } catch (error) { return saveFailure(`保存できませんでした。${error.name === 'QuotaExceededError' ? '保存容量が不足しています。入力内容は残っています。バックアップを書き出してください。' : error.message}`); }
 }
@@ -1039,21 +1033,11 @@ function confirmAction(title, description, action, label = '削除する') {
   openModal(title, '', `<p class="confirm-description">${esc(description)}</p><div class="form-actions">${button('close-modal', '戻る', { class: 'button button-light' })}${button('confirm', label, { class: 'button button-primary' })}</div>`);
   pendingConfirm = action;
 }
-function storyModal(chapterId, keepScroll = false) {
-  const scroll = $('#modal').scrollTop, action = document.activeElement?.dataset.action;
-  openModal('ふたりの小さな旅', '記録を重ねて、相棒と次の景色へ。', storyContent(state, currentJourney().story, chapterId));
-  $('#modal').scrollTop = keepScroll ? scroll : 0;
-  if (keepScroll) (action === 'story-pin' ? $('#modal [data-action="story-pin"]') : action === 'story-reply' ? $('#modal .story-response') : $('#modal .story-read-action'))?.focus({ preventScroll: true });
-  if (keepScroll && action === 'story-reply') $('#modal .story-response')?.scrollIntoView({ block: 'center', behavior: 'instant' });
-}
-function milestonesModal() { openModal('ふたりの記念品', '最初の一歩から、少しずつ。', milestoneContent(state, currentJourney().milestones, currentNotebook()), true); }
-function wardrobeModal({ keepScroll = false, action = '' } = {}) {
-  const scroll = $('#modal').scrollTop;
-  openModal('相棒のウェアと記念品', '', wardrobeContent(state, summary.parts, { back: wardrobeBack }), true);
-  $('#modal').style.setProperty('--wardrobe-header-height', `${$('#modal .modal-header').offsetHeight}px`);
-  paintCharacters($('#modal'));
-  $('#modal').scrollTop = keepScroll ? scroll : 0;
-  if (action) $(`#modal [data-action="${action}"]`)?.focus({ preventScroll: true });
+function storyModal(id) {
+  const content = storyContent(state, readStories(state), id);
+  if (!content) return;
+  openModal('以前に読んだお話', '', content);
+  $('#modal').scrollTop = 0;
 }
 function weeklyDigestModal(action = '') {
   const scroll = $('#modal').scrollTop;
@@ -1632,6 +1616,10 @@ function offlineMarkup() {
   const o = offlineState();
   return `<h3>いつでも、相棒のそばに</h3><p>${o.available ? o.status === 'ready' ? 'オフラインの準備ができました。一度開いたこのURLから、通信がなくても記録できます。' : 'この端末に画面と相棒の画像を保存すると、通信がなくても起動できます。' : 'オフライン機能はHTTPS、またはこのPCのlocalhostで利用できます。'}</p>${o.available ? `<div class="settings-buttons">${o.status === 'ready' ? '<span class="offline-ready">✓ オフライン準備済み</span>' + button('check-update','更新を確認',{class:'text-button'}) : `<button class="button button-primary" data-action="enable-offline" ${o.status === 'loading' ? 'disabled' : ''}>${o.status === 'loading' ? '準備中…' : 'オフラインで使えるようにする'}</button>`}${o.installable ? button('install-app','この端末に追加',{class:'button button-light',icon:'plus'}) : ''}${o.update ? button('update-offline','新版を読み込む',{class:'button button-light'}) : ''}</div>` : ''}${o.status === 'error' ? '<p role="alert">準備できませんでした。通信とブラウザの空き容量を確認し、もう一度お試しください。</p>' : ''}<p class="field-help">初回の準備後は、通信があるうちに一度再読み込みしてください。ホーム画面への追加はブラウザのメニューからも行えます。端末間の同期はありません。記録のバックアップは引き続き必要です。</p>`;
 }
+function returnToBackgroundSetting() {
+  settingsModal();
+  $('#modal [data-action="background-picker"]')?.focus();
+}
 function settingsModal() {
   const profileSummary = PROFILE_FIELDS.map(field => {
     const value = state.settings.profile[field.key];
@@ -1639,8 +1627,8 @@ function settingsModal() {
     return `${field.label} ${field.options ? field.options[value] : num(value) + field.unit}`;
   }).join(' / ');
   openModal('設定とバックアップ', '相棒との記録を、大切に。', `<div class="settings-section"><h3>記録を守る</h3><p>記録は、このブラウザだけに保存されています。ブラウザのデータ削除・端末の変更で失われるため、定期的にJSONバックアップを書き出してください。</p><p class="field-help">最終書き出し：${state.settings.dataSafety.lastBackupAt ? esc(new Date(state.settings.dataSafety.lastBackupAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })) : 'まだありません'}。書き出したファイルの保存先もご確認ください。</p><div class="settings-buttons">${button('export', 'バックアップを書き出す', { class: 'button button-primary', icon: 'download' })}${button('import', 'JSONから復元', { class: 'button button-light', icon: 'upload' })}</div><input id="import-file" type="file" accept="application/json,.json" hidden>${storageError ? `${button('export-raw', '読み込めなかった元データを保存', { class: 'text-button' })}<p class="field-help">正常なバックアップを復元するまで、新しい記録は保存しません。</p>` : ''}</div>
-    <div class="settings-section"><h3>相棒の姿</h3><p>男女の相棒を選んで、筋肉が育つ5段階を見比べられます。</p>${button('body-type', '相棒と成長を見る', { class: 'button button-light' })}${wardrobeEntry()}</div>
-    <div class="settings-section"><h3>相棒の背景</h3><p>旅の景色は今いる章と端末の時刻に合わせて変わります。休養中は落ち着いた空になります。</p>${backgroundModeOptions(state)}${button('milestones', '記念品の背景を選ぶ', { class: 'text-button' })}</div>
+    <div class="settings-section"><h3>相棒の姿</h3><p>男女の相棒を選んで、筋肉が育つ5段階を見比べられます。</p>${button('body-type', '相棒と成長を見る', { class: 'button button-light' })}</div>
+    <div class="settings-section"><h3>相棒の背景</h3><p>使用中：${esc(selectedBackground(state.settings, currentJourney().journey.days).name)}</p>${button('background-picker', '背景を変更', { id: 'settings', class: 'button button-light', icon: 'landscape' })}</div>
     <div class="settings-section profile-settings"><h3>あなたのプロフィール</h3><p>${profileSummary}</p><p>各項目はいつでも変更・消去できます。</p><div class="settings-buttons">${button('profile', 'プロフィールを編集', { class: 'button button-light', icon: 'edit' })}${button('calorie-setup', 'カロリーの目安を設定', { class: 'button button-light' })}</div></div>
     <div class="settings-section" id="offline-settings">${offlineMarkup()}</div><div class="settings-section"><h3>休養モード</h3><p>長めにお休みするときに。休養の期間を残し、相棒もひと休みの表示になります。今日だけの休養日は、今日の画面から記録できます。</p><div class="setting-row"><span>${summary.paused ? 'オン · ゆっくり休もう' : 'オフ'}</span><button class="switch ${summary.paused ? 'on' : ''}" role="switch" aria-checked="${summary.paused}" aria-label="休養モード" data-action="pause"><span></span></button></div><small class="field-help">オンでもオフでも、休養でXP・レベル・体形は失いません。休養中も記録できます。</small></div>
     <div class="settings-section"><h3>表示と音</h3><div class="setting-row"><span>動きを減らす</span><button class="switch ${state.settings.reducedMotion ? 'on' : ''}" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="動きを減らす" data-action="motion"><span></span></button></div><div class="setting-row"><span>記録したときの音</span><button class="switch ${state.settings.sound ? 'on' : ''}" role="switch" aria-checked="${state.settings.sound}" aria-label="記録したときの音" data-action="sound"><span></span></button></div><p class="field-help">端末側の「視差効果を減らす」設定にも対応します。</p></div>
@@ -1682,7 +1670,6 @@ $('#app').addEventListener('error', event => {
 }, true);
 
 document.addEventListener('click', event => {
-  if (arrivalPlayer.isPlaying()) arrivalPlayer.cancel();
   const target = event.target.closest('[data-action]');
   if (!target) return;
   event.preventDefault();
@@ -1862,7 +1849,8 @@ document.addEventListener('click', event => {
     }
     case 'journey-peek':
       journeyDestination = itemId;
-      location.hash = 'journey'; break;
+      if (tab === 'journey') showRoute(); else location.hash = 'journey';
+      break;
     case 'notebook': notebookModal(itemId); break;
     case 'exercise-history': exerciseHistoryModal(itemId); break;
     case 'compare-turn': comparisonBack = !comparisonBack; render(); break;
@@ -1884,44 +1872,35 @@ document.addEventListener('click', event => {
     case 'companion-talk': conversationOffset = 0; openModal('相棒と話す', '', conversationContent(state, companionConversation(state, today(), { offset: conversationOffset }))); break;
     case 'companion-talk-next': conversationOffset++; openModal('相棒と話す', '', conversationContent(state, companionConversation(state, today(), { offset: conversationOffset }))); $('#modal [data-action="companion-talk-next"]')?.focus({ preventScroll: true }); break;
     case 'story': storyModal(itemId); break;
-    case 'story-reply': {
-      const chapter = currentJourney().story.chapters.find(c => c.id === itemId && c.earned);
-      const choice = chapter?.conversation?.choices.find(c => c.id === target.dataset.choice);
-      if (!choice || chapter.conversation.selected?.id === choice.id) break;
-      next.settings.storyReplies[itemId] = choice.id;
-      if (commit(next, '相棒への返事を残しました。', { close: false })) storyModal(itemId, true);
-      break;
-    }
-    case 'story-read': {
-      const chapter = currentJourney().story.chapters.find(c => c.id === itemId && c.earned);
-      if (!chapter || chapter.read) break;
-      next.collection.storiesRead.push(itemId);
-      if (commit(next, 'このお話に、しおりを挟みました。', { close: false, undoable: false })) storyModal(itemId, true);
-      break;
-    }
-    case 'story-pin': {
-      const chapter = currentJourney().story.chapters.find(c => c.id === itemId && c.earned);
-      if (!chapter) break;
-      next.settings.storyPin = state.settings.storyPin === itemId ? null : itemId;
-      if (commit(next, next.settings.storyPin ? `${chapter.gift}を相棒のそばに飾りました。` : '飾りを外しました。', { close: false })) storyModal(itemId, true);
-      break;
-    }
     case 'home-speech': if (displayedVoice) { openModal('相棒のことば', '', `<blockquote class="home-voice-full">${esc(displayedVoice.line)}</blockquote>`); rememberCompanionExperience(); } break;
-    case 'background-mode': if (['studio', 'journey', 'souvenir'].includes(itemId)) {
-      next.settings.backgroundMode = itemId;
-      const modalOpen = $('#modal').open, inSettings = !!$('#modal #offline-settings');
-      if (commit(next, { studio: 'スタジオにしました。', journey: '旅の景色にしました。', souvenir: '記念品の背景にしました。' }[itemId], { close: false })) {
-        if (!modalOpen) break;
-        if (inSettings) settingsModal(); else milestonesModal();
-        $(`#modal [data-action="background-mode"][data-id="${itemId}"]`)?.focus({ preventScroll: true });
+    case 'background-picker': {
+      target.focus({ preventScroll: true });
+      const back = itemId === 'settings' ? button('background-settings', '設定に戻る', { class: 'text-button' }) : '';
+      openModal('相棒の背景', '体重・食事・筋トレのどれかを記録すると、その日を1日と数えます。', back + backgroundOptions(state.settings, currentJourney().journey.days), true);
+      break;
+    }
+    case 'background-settings':
+      returnToBackgroundSetting();
+      break;
+    case 'background-reward':
+    case 'background-select': {
+      const background = BACKGROUNDS.find(option => option.id === itemId);
+      if (!background || !backgroundAvailable(itemId, currentJourney().journey.days, state.settings)) break;
+      const sheet = target.closest('.workout-sheet'), exerciseId = target.closest('[data-set-exercise]')?.dataset.setExercise;
+      const inSettings = !!$('#modal [data-action="background-settings"]');
+      if (background.id === preferredBackgroundId(state.settings)) {
+        if (inSettings) returnToBackgroundSetting(); else closeModal();
+        break;
       }
-    } break;
-    case 'wardrobe': wardrobeOrigin = !$('#modal').open ? 'journey' : $('#modal #offline-settings') ? 'settings' : 'milestones'; wardrobeBack = currentHomePose().back; wardrobeModal(); break;
-    case 'wardrobe-return': if (wardrobeOrigin === 'journey') { closeModal(); break; } if (wardrobeOrigin === 'settings') settingsModal(); else milestonesModal(); $('#modal [data-action="wardrobe"]')?.focus(); break;
-    case 'wardrobe-turn': wardrobeBack = !wardrobeBack; wardrobeModal({ keepScroll: true, action }); break;
-    case 'milestones': milestonesModal(); break;
-    case 'title-badge': if (currentJourney().milestones.days >= 7) { next.settings.titleBadge = !state.settings.titleBadge; const modalOpen = $('#modal').open; if (commit(next, next.settings.titleBadge ? '称号を付けました。' : '称号を外しました。', { close: false }) && modalOpen) milestonesModal(); } break;
-    case 'scene': { const scene = SCENES.find(s => s.id === itemId); if (!scene || currentJourney().milestones.days < scene.days) break; next.settings.scene = itemId; next.settings.backgroundMode = 'souvenir'; const modalOpen = $('#modal').open; if (commit(next, `${scene.name}にしました。`, { close: false }) && modalOpen) milestonesModal(); break; }
+      next.settings.backgroundMode = background.mode;
+      if (background.mode === 'journey') next.settings.landscape = background.id;
+      if (background.mode === 'souvenir') next.settings.scene = background.id;
+      if (commit(next, `背景を「${background.name}」にしました。`, { close: !inSettings && !sheet })) {
+        if (inSettings) returnToBackgroundSetting();
+        if (sheet) refreshWorkoutSheet(sheet, exerciseId);
+      }
+      break;
+    }
     case 'part': partModal(itemId); break;
     case 'preview': previewModal(); break;
     case 'preview-turn': previewBack = !previewBack; updatePreview(); break;
@@ -2403,7 +2382,7 @@ document.addEventListener('change', async event => {
       if (commit(imported, 'バックアップを復元しました。', { allowRecovery: true })) { undoState = null; $('#toast').querySelector('[data-action="undo"]')?.remove(); }
       else { backupMessage($('#toast').textContent || '復元できませんでした。元の記録は変更していません。'); if ($('#modal').open) pendingConfirm = restore; }
     };
-    confirmAction('バックアップから復元', `現在の記録・プロフィール・設定を、筋トレ${imported.workouts.length}件・食事${imported.meals.length}件・自作種目${imported.customExercises.length}件のバックアップで置き換えます。必要なら先に現在のデータを書き出してください。聞いたことばと、物語を読んだしおりは、現在のものとまとめて残します。`, restore, '置き換えて復元');
+    confirmAction('バックアップから復元', `現在の記録・プロフィール・設定を、筋トレ${imported.workouts.length}件・食事${imported.meals.length}件・自作種目${imported.customExercises.length}件のバックアップで置き換えます。必要なら先に現在のデータを書き出してください。聞いたことばと、以前に読んだお話のしおりは、現在のものとまとめて残します。`, restore, '置き換えて復元');
   } catch (error) { if (input.isConnected && $('#modal').open) backupMessage(`復元できませんでした。${error instanceof SyntaxError ? 'JSON形式のファイルを選んでください。' : error.message}`); }
   finally { input.value = ''; input.disabled = false; }
 });
@@ -2516,7 +2495,6 @@ motionPreference.addEventListener('change', () => { stopRecordCelebration(); if 
 window.addEventListener('pagehide', () => stopRecordCelebration());
 window.addEventListener('resize', () => stopRecordCelebration(true));
 window.addEventListener('scroll', () => {
-  if (arrivalPlayer.isPlaying()) arrivalPlayer.cancel();
   if (recordReaction && (Math.abs(window.scrollX - recordReaction.scrollX) > 1 || Math.abs(window.scrollY - recordReaction.scrollY) > 1)) stopRecordCelebration(true);
 }, { passive: true });
 let hearingFrame = null;

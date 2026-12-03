@@ -1,3 +1,4 @@
+import { earnedBadges } from './badges.js';
 import { continuedDates } from './diet-summary.js';
 import { exerciseById } from './exercise-catalog.js';
 import { PARTS, RULES } from './rules.js';
@@ -46,7 +47,7 @@ export function journeyOf(state, date = today(), summary = derive(state, date)) 
     });
   });
   return {
-    memories: memories.reverse(), days: dates.length,
+    badges: earnedBadges(state, date), memories: memories.reverse(), days: dates.length,
     firstDate: dates[0] || null, lastDate: dates.at(-1) || null,
     nextMilestone: DAY_MILESTONES.find(n => n > dates.length) || null,
     grownParts: PARTS.filter(p => summary.parts[p.id].xp > 0),

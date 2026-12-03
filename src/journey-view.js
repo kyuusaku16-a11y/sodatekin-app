@@ -3,13 +3,12 @@ import { isPaused, shiftDate, today } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
 import { weightChartSVG } from './weight-chart.js';
 import { notebookPages } from './training-notebook.js';
-import { milestonesOf } from './milestones.js';
-import { milestoneSection } from './milestone-view.js';
+import { notebookShelf } from './training-notebook-view.js';
 import { comparisonAt } from './comparison.js';
 import { RULES } from './rules.js';
 import { characterSVG, icon } from './character.js';
 import { collectionSection } from './collection-view.js';
-import { storyOf } from './story.js';
+import { readStories } from './story.js';
 import { storySection } from './story-view.js';
 import { weeklyDigestEntry } from './weekly-digest-view.js';
 import { continuityReview } from './continuity.js';
@@ -43,7 +42,7 @@ export function exerciseHistoryContent(days, id, state) {
 }
 export function journeyPeek(journey) {
   const last = journey.memories[0];
-  return `<button class="journey-peek" data-action="journey-peek" data-id="${last ? 'memories' : 'story'}">${icon('history')}<span><strong>ふたりのあゆみ</strong><small>${last ? `${shortDate(last.date)}　${esc(last.title)}` : 'はじめの姿と、これからの成長。'}</small></span>${icon('chevron')}</button>`;
+  return `<button class="journey-peek" data-action="journey-peek" data-id="memories">${icon('history')}<span><strong>ふたりのあゆみ</strong><small>${last ? `${shortDate(last.date)}　${esc(last.title)}` : '最初の記録が、ここに残ります。'}</small></span>${icon('chevron')}</button>`;
 }
 
 function weightSection(weights, date, range) {
@@ -125,6 +124,14 @@ function artAlbumCard(days) {
     <p>${albumNextText(days, next)}</p><a href="${albumURL()}" target="_blank" rel="noopener">画集を開く ↗</a></div></section>`;
 }
 
+function badgeCollection(badges) {
+  if (!badges.length) return '';
+  const items = badges.map(badge => `<li class="earned-badge" data-badge="${badge.id}">
+    <span class="badge-emblem">${icon(badge.icon)}</span><div><strong>${badge.name}</strong><span>${badge.detail}</span>
+    <time datetime="${badge.date}">${fullDate(badge.date)}</time></div></li>`);
+  return `<section class="memory-badges"><h3>記録のバッジ <small>${badges.length}個</small></h3><ul>${items.join('')}</ul></section>`;
+}
+
 export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7) } = {}) {
   const baseline = comparisonAt(compareBefore && before ? 'before' : 'initial', summary, before);
   const grown = journey.grownParts;
@@ -159,10 +166,11 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
       ${digest ? weeklyDigestEntry(digest) : ''}
     </section>
     ${exerciseHistoryEntry(trainingDays, state)}
-    ${storySection(storyOf(state, date))}
-    ${milestoneSection(state, milestonesOf(state, date), notebookPages(trainingDays, state))}
+    ${notebookShelf(notebookPages(trainingDays, state))}
+    ${storySection(readStories(state, date))}
     ${collectionSection(state.collection)}
     <details class="memories-section album-shelf" data-journey-section="memories"><summary><h2>相棒との思い出<small>${journey.memories.length ? `${journey.memories.length}枚 · ${esc(journey.memories[0].title)}` : '最初の記録でアルバムが始まります'}${journey.nextMilestone ? ` · 次の節目は累計${journey.nextMilestone}日` : ''}</small></h2></summary>
+      ${badgeCollection(journey.badges)}
       ${journey.memories.length ? `<div class="memory-list">${journey.memories.slice(0, memoryLimit).map((m, i) => `<article class="memory-card ${m.first ? 'first-memory' : ''}"><div class="memory-symbol">${icon(m.first ? 'sprout' : m.milestone ? 'star' : 'dumbbell')}</div><div class="memory-body"><time datetime="${m.date}">${fullDate(m.date)}</time><h3>${esc(m.title)}</h3><p>${esc(m.detail)}</p>${m.changes.length ? `<div class="memory-parts">${m.changes.map(p => `<span>${p.name} <b>Lv.${p.level}</b></span>`).join('')}</div>` : ''}${m.first && m.changes.length ? '<small class="memory-note">最初の記録で、体形にも変化が生まれました。</small>' : ''}</div><span class="memory-number">${String(journey.memories.length - i).padStart(2, '0')}</span></article>`).join('')}</div>${journey.memories.length > memoryLimit ? `<button class="button button-light memory-more" data-action="more-memories">さらに思い出を見る（残り${journey.memories.length - memoryLimit}枚）</button>` : ''}<p class="memory-disclaimer">思い出は今ある記録から作られます。編集や削除をすると、日付や内容も変わります。</p>` : `<div class="memory-empty">${icon('sprout')}<h3>まだ、まっさらなアルバム。</h3><p>最初の記録、育った部位、積み重ねた日数。<br>ひとつずつ、ふたりの思い出になります。</p><button class="button button-primary" data-action="tab" data-id="workout">筋トレを記録する ${icon('arrow')}</button></div>`}
     </details></details>`;
 }

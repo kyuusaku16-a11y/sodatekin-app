@@ -8,7 +8,6 @@ import { patternInsight } from './insights.js';
 import { DAY_MILESTONES } from './journey.js';
 import { selectRareReaction, RARE_LINES, FEMALE_RARE_LINES, SPIRIT_LINES, FEMALE_SPIRIT_LINES } from './speech-catalog.js';
 import { forecastReaction } from './forecast.js';
-import { storyMemory } from './story-memory.js';
 import { addedRecords } from './comparison.js';
 import { workoutSetTotals } from './workout-sets.js';
 import { mealSlotLabel } from './meal-diary.js';
@@ -324,8 +323,6 @@ export function companionVoice(state, summary, feedback, date = today(), arrival
   const spirit = dailySpirit(todayChecks(state, date));
   if (spirit.reason !== 'none') return spiritVoice(spirit, date, female);
   if (summary.workoutDays) {
-    const memory = storyMemory(state, date);
-    if (memory) return memory;
     const strongest = [...PARTS].sort((a, b) => summary.parts[b.id].xp - summary.parts[a.id].xp)[0];
     return { id: 'home.summary', line: female ? `一緒に鍛えた日が${summary.workoutDays}日。私の${strongest.name}はLv.${summary.parts[strongest.id].level}になったよ。` : `一緒に鍛えた日が${summary.workoutDays}日。おれの${strongest.name}はLv.${summary.parts[strongest.id].level}だ。ここまで育てたんだな。`, expression: 'normal' };
   }
