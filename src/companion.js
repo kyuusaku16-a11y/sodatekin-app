@@ -86,7 +86,7 @@ function workoutDetail(records, exercise) {
 function workoutManagerLine({ sets, count }, exercise, recordDate, date) {
   const amount = count.toLocaleString('ja-JP') + exercise.unit;
   if (recordDate !== date) return `${Number(recordDate.slice(5, 7))}/${Number(recordDate.slice(8))}の分、${sets}セットで計${amount}だね。`;
-  if (sets === 1) return `最初の${amount}、記録したよ。`;
+  if (sets === 1) return `最初の${amount}、記録したよ。おつかれさま！`;
   if (sets === 2) return `2セットで${amount}になったね！`;
   if (sets === 3) return `3セットで合計${amount}。おつかれさま！`;
   return `これで${sets}セット。合わせて${amount}だね。`;
@@ -148,7 +148,7 @@ export function recordFeedback(beforeState, afterState, event, date = today(), {
     const month = record.date.slice(0, 7);
     const days = afterState.weights.filter(row => row.date.startsWith(month) && row.date <= record.date).length;
     const managerLine = record.date !== date ? `${Number(record.date.slice(5, 7))}/${Number(record.date.slice(8))}の体重、残せたね。`
-      : days === 1 ? '今月最初の体重、記録したよ。' : `今月は${days}日分の体重が残せたね。`;
+      : days === 1 ? '今月最初の体重、記録できたね。ここから一緒に見ていこう。' : `今月は${days}日分の体重が残せたね。`;
     return { ...result, date: record.date, label: '体重を記録', detail: `${record.kg}kg`, managerLine };
   }
   if (event.kind === 'rest') return { ...result, id: 'rest', label: '休養日を記録', detail: '獲得したレベルは、そのまま。', line: restLine(female), expression: 'rest' };
@@ -268,7 +268,7 @@ export function recordFeedback(beforeState, afterState, event, date = today(), {
     const mealName = slot ? mealSlotLabel(slot) : '食事';
     const logged = afterState.meals.filter(row => row.date === result.date && (!slot || row.mealSlot === slot)).length;
     result.managerLine = result.date !== date ? `${day}の${mealName}、${records.length}品記録したよ。`
-      : logged === 1 ? `${mealName}の1品目、記録したよ。` : `${mealName}はこれで${logged}品。一緒に見返せるね。`;
+      : logged === 1 ? `${mealName}の1品目、記録できたね。あとで食卓を振り返れるよ。` : `${mealName}はこれで${logged}品。一緒に見返せるね。`;
     result.mealEffect = result.totalXP > 0 ? 'bonus' : hasWorkout && previouslyLogged ? 'already' : 'food-only';
     result.note = result.mealEffect === 'bonus' ? `${day}の筋トレ分に +${result.totalXP}XP · 食事ボーナス`
       : result.mealEffect === 'already' ? '食事ボーナスは反映済み · 1日10%まで'
@@ -327,5 +327,5 @@ export function companionVoice(state, summary, feedback, date = today(), arrival
     return { id: 'home.summary', line: female ? `一緒に鍛えた日が${summary.workoutDays}日。私の${strongest.name}はLv.${summary.parts[strongest.id].level}になったよ。` : `一緒に鍛えた日が${summary.workoutDays}日。おれの${strongest.name}はLv.${summary.parts[strongest.id].level}だ。ここまで育てたんだな。`, expression: 'normal' };
   }
   if (state.weights.length || state.meals.length || state.restDays.length) return spiritVoice(spirit, date, female);
-  return { id: 'home.hello', line: '今日からよろしく。体重、食事、筋トレのどれか一つ、一緒に記録しよう。', expression: 'normal' };
+  return { id: 'home.hello', line: female ? '今日からよろしくね。どんなふうに育っていくか、一緒に見ていこう。' : '今日からよろしくな。きみが鍛えたところ、少しずつおれにも表れるぞ。', expression: 'normal' };
 }

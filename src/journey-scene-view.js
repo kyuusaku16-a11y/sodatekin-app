@@ -7,7 +7,7 @@ const periods = new Set(['morning', 'day', 'evening', 'night']);
 const backgrounds = [
   { id: 'studio', name: 'スタジオ', mode: 'studio', thumbnail: 0 },
   ...STORY_CHAPTERS.map(({ id, title }, index) => ({ id, name: title, mode: 'journey', thumbnail: index + 1 })),
-  ...SCENES.map(({ id, name }) => ({ id, name, mode: 'souvenir' })),
+  ...SCENES.map((scene, index) => ({ ...scene, mode: 'souvenir', thumbnail: 1 + STORY_CHAPTERS.length + index })),
 ];
 export const BACKGROUNDS = backgrounds.sort((a, b) => BACKGROUND_DAYS[a.id] - BACKGROUND_DAYS[b.id]);
 
@@ -20,9 +20,8 @@ export function newlyAvailableBackground(settings, beforeDays, days) {
   return BACKGROUNDS.filter(({ id }) => !backgroundAvailable(id, beforeDays, settings) && backgroundAvailable(id, days, settings)).at(-1);
 }
 
-function preview({ id, mode, thumbnail }) {
-  if (mode === 'souvenir') return `<span class="scene-swatch scene-${id}" aria-hidden="true"></span>`;
-  return `<span class="background-thumbnail" aria-hidden="true" style="background-position:${(thumbnail % 3) * 50}% ${Math.floor(thumbnail / 3) * 50}%"></span>`;
+function preview({ thumbnail }) {
+  return `<span class="background-thumbnail" aria-hidden="true" style="background-position:${(thumbnail % 3) * 50}% ${Math.floor(thumbnail / 3) * 100 / 3}%"></span>`;
 }
 
 export function backgroundOptions(settings, days = 0) {

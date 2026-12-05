@@ -156,7 +156,6 @@
 }
 @media (max-width:760px) {
   .mobile-header { padding:10px 16px 3px; }
-  .mobile-tools { display:flex; gap:8px; }
   main { padding:8px 16px var(--mobile-bottom-space); }
   .home-heading { display:none; }
   .page-heading .history-button { display:none; }

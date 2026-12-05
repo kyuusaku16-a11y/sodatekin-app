@@ -5,6 +5,19 @@ import { NUTRIENTS, nutrientText } from './foods.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+export function sakuraMessage(line) {
+  return `<span class="manager-reply"><img src="./src/assets/character/manager.webp" width="282" height="480" alt=""><span><strong>サクラ</strong><small>マネージャー</small><span class="manager-line">${esc(line)}</span></span></span>`;
+}
+
+export function sakuraHomeLine(checks, { first, resting }) {
+  if (checks.workoutSets) return 'おつかれさま！ 筋トレの「内訳」で、今日のセットを見返せるよ。';
+  if (checks.weightKg !== null) return '今日の体重、残せたね。「グラフ」でこれまでの変化を見られるよ。';
+  if (checks.mealCount) return '今日の食事、残せたね。量を直したいときは、食品の「編集」を押してね。';
+  if (resting) return '今日はゆっくり過ごそう。記録したいものがあれば、いつでも声をかけてね。';
+  if (first) return '今日はどれを記録する？ ひとつ選んでね。';
+  return '今日は何を残そうか？ ひとつ記録できたら、それで「続いた日」だよ。';
+}
+
 export function homeReadings(trend, days) {
   let weight = '';
   if (trend.mode === 'average') {
@@ -34,7 +47,7 @@ export function refreshWeightEntry(form, state) {
   form.dataset.savedKg = String(saved?.kg ?? '');
   field.defaultValue = form.dataset.savedKg;
   field.value = typed ?? field.defaultValue;
-  form.querySelector('[data-weight-status]').textContent = saved ? `${date} の保存値は ${saved.kg}kg です。` : '';
+  form.querySelector('[data-weight-status]').textContent = saved ? `この日の保存値：${saved.kg}kg` : '';
   const reuse = form.querySelector('[data-previous-weight]');
   reuse.hidden = !previous;
   if (previous) {

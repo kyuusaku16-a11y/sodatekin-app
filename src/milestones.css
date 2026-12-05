@@ -1,13 +1,6 @@
 /* 同じ相棒・同じ描画枠で比較。装飾は背景だけに適用する。 */
-.scene-garden { --scene-base:color-mix(in srgb, var(--accent) 38%, var(--bg)); --scene-orb:color-mix(in srgb, var(--accent) 33%, var(--bg)); --scene-edge:color-mix(in srgb, var(--accent) 32%, var(--bg)); }
-.scene-dawn { --scene-base:color-mix(in srgb, var(--accent) 39%, var(--bg)); --scene-orb:color-mix(in srgb, var(--accent) 30%, var(--bg)); --scene-edge:color-mix(in srgb, var(--accent) 29%, var(--bg)); }
-.scene-sunset { --scene-base:color-mix(in srgb, var(--accent) 38%, var(--bg)); --scene-orb:color-mix(in srgb, var(--accent) 26%, var(--bg)); --scene-edge:color-mix(in srgb, var(--accent) 28%, var(--bg)); }
-.partner-panel { background:var(--scene-base); border-color:var(--scene-edge); }
-.partner-circle { background:var(--scene-orb); }
-.scene-dawn .partner-circle { background:radial-gradient(circle at 65% 28%,var(--accent) 0 19%,transparent 20%),linear-gradient(160deg,var(--scene-base) 45%,var(--scene-edge) 46% 68%,var(--bg) 69%); }
-.scene-sunset .partner-circle { background:radial-gradient(circle at 30% 45%,var(--accent) 0 22%,transparent 23%),linear-gradient(160deg,var(--accent-soft) 55%,var(--surface) 56% 72%,var(--surface) 73%); }
 .partner-identity { min-width:0; }
-.home-comparison { grid-column:1/-1; display:flex; gap:3px; padding:3px; margin-top:8px; background:color-mix(in srgb, var(--surface) 44%, transparent); border:1px solid var(--scene-edge); border-radius:12px; }
+.home-comparison { grid-column:1/-1; display:flex; gap:3px; padding:3px; margin-top:8px; background:color-mix(in srgb, var(--surface) 44%, transparent); border:1px solid var(--line); border-radius:12px; }
 .home-comparison button { flex:1; min-width:0; min-height:40px; padding:6px; border-radius:8px; font-size:calc(12 * var(--type-unit)); color:var(--text-muted); background:transparent; }
 .home-comparison button[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent); box-shadow:0 1px 4px color-mix(in srgb, var(--accent) 13%, transparent); font-weight:800; }
 .portrait-caption { position:absolute; z-index:1; top:9px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:calc(10 * var(--type-unit)); color:var(--text-muted); background:color-mix(in srgb, var(--surface) 85%, transparent); padding:2px 7px; border-radius:8px; }
@@ -15,10 +8,6 @@
 .partner-turn { min-height:36px; }
 .receipt-back { display:block; min-height:36px; padding:5px 0; font-size:calc(11 * var(--type-unit)); font-weight:700; color:var(--accent); text-align:left; text-decoration:underline; text-underline-offset:3px; background:transparent; }
 .receipt-back .icon { width:14px; height:14px; }
-.scene-swatch { display:block; height:42px; border-radius:6px; margin-bottom:6px; background:radial-gradient(ellipse at 20% 110%,var(--scene-orb) 0 55%,transparent 56%),linear-gradient(145deg,var(--surface),var(--scene-base) 60%); }
-.scene-swatch.scene-sunset { background:radial-gradient(circle at 30% 42%,var(--accent) 0 15%,transparent 16%),linear-gradient(158deg,var(--accent-soft) 60%,var(--surface) 61%); }
-.scene-swatch.scene-dawn { background:radial-gradient(circle at 70% 30%,var(--accent) 0 15%,transparent 16%),linear-gradient(158deg,var(--scene-base) 60%,var(--bg) 61%); }
-#modal .scene-swatch { height:60px; }
 @media (max-width:760px) {
   .home-comparison { margin-top:5px; }
   .home-comparison button { min-height:36px; font-size:calc(11 * var(--type-unit)); }

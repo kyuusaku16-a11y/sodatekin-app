@@ -9,10 +9,10 @@ const stageParts = shape => Object.fromEntries(PARTS.map(part => [part.id, { sha
 const initial = stageParts(SHAPE_ANCHORS[0]);
 
 export function bodyTypeOptions(selected) {
-  return `<fieldset class="body-type-options"><legend>一緒に記録する相棒</legend>${COMPANION_TYPES.map(type =>
+  return `<fieldset class="body-type-options"><legend>育てるパートナーの姿</legend>${COMPANION_TYPES.map(type =>
     `<label class="body-type-option"><input type="radio" name="bodyType" value="${type.id}" ${selected === type.id ? 'checked' : ''}>
       <span class="body-type-thumb" data-companion="${type.id}" aria-hidden="true"><span class="body-stage-swatch"></span></span>
-      <strong>${type.name}</strong><small>${type.description}</small></label>`
+      <strong>${type.id === 'studio' ? '男性の姿' : '女性の姿'}</strong><small>${type.description}</small></label>`
   ).join('')}</fieldset>`;
 }
 export function bodyStageOptions() {

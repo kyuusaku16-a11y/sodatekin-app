@@ -4,9 +4,9 @@ function iconSVG(paths, className = '') {
   return `<svg class="icon ${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
-export function datedCalendarIcon(date) {
+export function datedScaleIcon(date) {
   const day = Number(date.slice(8));
-  return iconSVG(`<rect x="2.5" y="4.5" width="19" height="17.5" rx="3"/><path d="M7 2v5m10-5v5M3 9h18"/><text x="12" y="19.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">${day}</text>`);
+  return iconSVG(`<path d="M6.2 2.5h11.6a2.7 2.7 0 0 1 2.7 2.4l1.1 13.7a2.7 2.7 0 0 1-2.7 2.9H5.1a2.7 2.7 0 0 1-2.7-2.9L3.5 4.9a2.7 2.7 0 0 1 2.7-2.4Z"/><path d="M7.5 7.7a6.1 6.1 0 0 1 9 0M12 8.4l1.8-2.2"/><text x="12" y="18.8" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="750" fill="currentColor" stroke="none">${day}</text>`);
 }
 
 export function icon(name, className = '') {
@@ -25,6 +25,9 @@ export function icon(name, className = '') {
     sprout: '<path d="M12 21v-9M12 14C4 15 3 8 3 6c6-1 10 2 9 8ZM12 11C11 4 17 2 21 3c1 6-3 10-9 8Z"/>',
     meal: '<path d="M3 12h18c0 6-3 9-9 9s-9-3-9-9ZM5 8l2-5m5 5V2m5 6 2-5M2 12h20"/>',
     history: '<path d="M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    home: '<path d="m3 10 9-7 9 7M5.5 9v11h5v-6h3v6h5V9"/>',
+    guide: '<path d="M20.5 13.5a3 3 0 0 1-3 3H10l-5 4v-4a3 3 0 0 1-2-3v-7a3 3 0 0 1 3-3h11.5a3 3 0 0 1 3 3Z"/><path d="M7.5 8h8M7.5 12h5"/>',
     trend: '<path d="M3 17l6-6 4 3 8-9m-6 0h6v6"/>',
     settings: '<path d="m9 3-1 3-3 1-2 4 2 2v4l4 3 3-1 3 1 4-3v-4l2-2-2-4-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/>',
     arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',

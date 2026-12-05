@@ -1,3 +1,4 @@
+import { partnerNameOf } from './body-types.js';
 import { continuedDates, firstRecordOn } from './diet-summary.js';
 import { exerciseById } from './exercise-catalog.js';
 import { storyTextFor } from './story-data.js';
@@ -16,7 +17,7 @@ export function readStories(state, date = today()) {
     const endDate = dates[chapter.days - 1];
     const variety = new Set(records.filter(r => endDate && r.date <= endDate).map(r => r.exerciseId)).size;
     const values = {
-      partner: state.settings.partnerName || '相棒',
+      partner: partnerNameOf(state.settings),
       firstRecord: first?.label || '小さな一歩',
       firstDate: first ? `${first.date.slice(0, 4)}年${Number(first.date.slice(5, 7))}月${Number(first.date.slice(8))}日` : 'あの日',
       varietyLine: script.varietyLine(variety),

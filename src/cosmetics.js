@@ -1,8 +1,9 @@
 // 装飾は記録やXPを変えない。保存するのは選択だけ。
+// id は旧版の保存キーを引き継ぎ、選択中・獲得済みの背景を新しい絵に対応させる。
 export const SCENES = [
-  { id: 'garden', name: 'いつもの庭' },
-  { id: 'dawn', name: '朝の光' },
-  { id: 'sunset', name: '夕暮れ' },
+  { id: 'sunset', name: '雨音のアーケード', image: './src/assets/scenes/rain-arcade.webp' },
+  { id: 'dawn', name: '柑橘の温室', image: './src/assets/scenes/glass-atelier.webp' },
+  { id: 'garden', name: '港の天文台', image: './src/assets/scenes/moon-observatory.webp' },
 ];
 
 // The three initial backgrounds precede the unlocks in display order.
@@ -12,7 +13,7 @@ export const BACKGROUND_DAYS = Object.freeze({
   'journey-5': 42, 'journey-6': 52, 'journey-7': 70, 'journey-8': 110,
 });
 
-// Old explicitly selected souvenir skies keep their appearance after upgrade.
+// 旧版で明示的に選んだ背景は、更新後も同じ枠を選択する。
 export function backgroundModeOf(settings = {}) {
   if (['studio', 'journey', 'souvenir'].includes(settings.backgroundMode)) return settings.backgroundMode;
   return settings.scene === 'dawn' || settings.scene === 'sunset' ? 'souvenir' : 'journey';

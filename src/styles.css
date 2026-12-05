@@ -73,8 +73,6 @@ small { font-weight:500; }
 .sidebar-bottom { margin-top:auto; padding:20px 5px 0; }
 .local-note { display:flex; align-items:center; gap:6px; font-size:calc(10 * var(--type-unit)); color:var(--text-muted); }
 .status-dot { width:6px; height:6px; display:inline-block; border-radius:100%; background:var(--accent); }
-.sidebar-settings { display:flex; align-items:center; gap:7px; font-size:calc(11 * var(--type-unit)); font-weight:600; background:transparent; padding:16px 0; }
-.sidebar-settings .icon { width:18px; height:18px; }
 .version { display:block; color:var(--text-muted); border-top:1px solid var(--line); padding-top:20px; font-size:calc(9 * var(--type-unit)); line-height:2; }
 .mobile-header { display:none; }
 main { margin-left:222px; padding:38px 42px 0; max-width:1490px; outline:none; }
@@ -413,10 +411,8 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
   .nav-arrow { display:none; }
   .mobile-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 9px; }
   .mobile-header .brand { font-size:min(calc(22 * var(--type-unit)), 26px); gap:8px; min-width:0; }
-  .mobile-header .mobile-tools { flex-shrink:0; }
   .mobile-header .brand-mark { width:33px; height:33px; border-radius:10px; }
   .mobile-header .brand-mark .icon { width:24px; height:24px; }
-  .mobile-header .icon-button { width:34px; min-width:34px; height:34px; color:var(--text-muted); }
   main { margin:0; padding:14px 20px var(--mobile-bottom-space); max-width:600px; margin-inline:auto; }
   .page-heading { margin-bottom:20px; gap:6px; }
   h1 { font-size:calc(20 * var(--type-unit)); letter-spacing:.01em; text-wrap:balance; }

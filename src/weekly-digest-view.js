@@ -1,5 +1,5 @@
 import { characterSVG, icon } from './character.js';
-import { isFemaleCompanion } from './body-types.js';
+import { isFemaleCompanion, partnerNameOf } from './body-types.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const number = value => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 }).format(value);
@@ -26,7 +26,7 @@ function reflection(digest, settings) {
 
 /** Modal body. The host handles data-action buttons and calls paintCharacters() after rendering. */
 export function weeklyDigestView(state, digest, { back = false, comparisonOpen = false } = {}) {
-  const name = state.settings.partnerName || '相棒';
+  const name = partnerNameOf(state.settings);
   const bodyType = state.settings.bodyType;
   const label = weekName(digest);
   const range = `${fullDate(digest.start)} — ${shortDate(digest.end)}`;

@@ -1,3 +1,4 @@
+import { partnerNameOf } from './body-types.js';
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const paths = {
   bookmark: '<path d="M14 7h20v34l-10-7-10 7Z" fill="currentColor" opacity=".18"/><path d="M14 7h20v34l-10-7-10 7Z"/><path d="m19 17 4 4 7-7"/>',
@@ -34,7 +35,7 @@ export function storyContent(state, chapters, id) {
       <h4>${esc(chapter.question)}</h4>
       <div class="story-response">
         <small>あなた「${esc(reply.label)}」</small>
-        <p><b>${esc(state.settings.partnerName || '相棒')}</b>「${esc(reply.reply)}」</p>
+        <p><b>${esc(partnerNameOf(state.settings))}</b>「${esc(reply.reply)}」</p>
       </div>
     </section>` : '';
   const previous = chapters[index - 1], next = chapters[index + 1];

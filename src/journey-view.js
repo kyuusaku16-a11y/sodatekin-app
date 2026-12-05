@@ -1,3 +1,4 @@
+import { partnerNameOf } from './body-types.js';
 import { exerciseById, exerciseDisplayName, exercisesFor } from './exercise-catalog.js';
 import { isPaused, shiftDate, today } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
@@ -147,7 +148,7 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     ${continuitySection(state, date)}
     ${artAlbumCard(journey.days)}
     <section class="comparison-card" aria-labelledby="comparison-title">
-      <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(state.settings.partnerName)}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
+      <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(partnerNameOf(state.settings))}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
       ${before ? `<div class="home-comparison" role="group" aria-label="いまの姿と比較する時点を選ぶ">${[['initial', 'はじめ'], ['before', 'この記録の前']].map(([id, label]) => `<button type="button" data-action="journey-compare" data-id="${id}" aria-pressed="${baseline.mode === id}">${label}</button>`).join('')}</div>` : ''}
       <div class="comparison-pair"><figure><figcaption>${baseline.label}の姿<span>Lv.${baseline.level}</span></figcaption><div class="comparison-figure">${characterSVG(baseline.parts, { back, bodyType: state.settings.bodyType })}</div></figure><span class="compare-arrow" aria-hidden="true">→</span><figure class="current-figure"><figcaption>いまの姿<span>Lv.${summary.level}</span></figcaption><div class="comparison-figure">${characterSVG(summary.parts, { back, bodyType: state.settings.bodyType })}</div></figure></div>
       <p class="comparison-caption">総合レベル <strong>Lv.${summary.level}</strong> · 次のレベルまで ${number(RULES.totalXP - summary.progress)} XP · 一緒に鍛えた日 累計${summary.workoutDays}日</p>

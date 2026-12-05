@@ -197,7 +197,8 @@ export function validateState(input, currentDate = today()) {
   }
   const settings = input.settings;
   assert(settings && Array.isArray(settings.favorites) && settings.favorites.length <= 3 && new Set(settings.favorites).size === settings.favorites.length && settings.favorites.every(i => exerciseIds.has(i)) && typeof settings.reducedMotion === 'boolean' && typeof settings.sound === 'boolean', '設定の形式が正しくありません。');
-  assert(settings.partnerName === undefined || string(settings.partnerName, 12), '相棒の名前は1〜12文字にしてください。');
+  assert(settings.partnerNamed === undefined || typeof settings.partnerNamed === 'boolean', 'パートナーの名前設定が正しくありません。');
+  assert(settings.partnerName === undefined || string(settings.partnerName, 12), 'パートナーの名前は1〜12文字にしてください。');
   assert(settings.weeklyGoal === undefined || settings.weeklyGoal === null || bounded(settings.weeklyGoal, 1, 7, true), '週の目標は1〜7日、または設定なしにしてください。');
   assert(settings.scene === undefined || SCENES.some(s => s.id === settings.scene), '背景の設定が正しくありません。');
   assert(settings.backgroundMode === undefined || ['studio', 'journey', 'souvenir'].includes(settings.backgroundMode), '背景の表示方法が正しくありません。');
@@ -248,6 +249,6 @@ export function validateState(input, currentDate = today()) {
     meals: input.meals.map(r => ({ id: r.id, foodId: r.foodId, ...foodValues(r), portions: r.portions ?? 1, date: r.date, ...(r.mealSlot && { mealSlot: r.mealSlot }), createdAt: r.createdAt })),
     foods, mealSets,
     restDays: [...input.restDays], restPeriods: input.restPeriods.map(({ start, end }) => ({ start, end })),
-    settings: { favorites: [...settings.favorites], reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode, landscape, inheritedBackground, titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
+    settings: { favorites: [...settings.favorites], reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', ...(settings.partnerNamed ? { partnerNamed: true } : {}), weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode, landscape, inheritedBackground, titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
   };
 }
