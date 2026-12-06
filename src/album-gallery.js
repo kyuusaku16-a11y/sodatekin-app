@@ -1,4 +1,4 @@
-import { ALBUM_ART, albumNextText, albumProgress, albumThumbnail } from './album.js';
+import { ALBUM_ART, albumNextText, albumOriginal, albumProgress, albumThumbnail } from './album.js';
 import { continuedDates } from './diet-summary.js';
 import { STORAGE_KEY, today, validateState } from './model.js';
 
@@ -31,7 +31,7 @@ function turnPage(step) {
 }
 
 function openOriginal(art) {
-  const src = 'illustrations/female-' + art.id + '.webp';
+  const src = albumOriginal(art);
   const image = new Image();
   image.className = 'album-original';
   image.src = src;
@@ -121,7 +121,9 @@ window.addEventListener('pageshow', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 refresh();
 const requested = new URLSearchParams(location.search).get('art');
-const initial = earned.find(art => art.id === requested);
+// Older bookmarks open the replacement for the same earned milestone.
+const replacement = { 'stage-peace': 'window-ribbon', rainwalk: 'monochrome-duet' };
+const initial = earned.find(art => art.id === (replacement[requested] ?? requested));
 if (initial) {
   shelf.querySelector('[data-art="' + initial.id + '"]').focus({preventScroll:true});
   openOriginal(initial);

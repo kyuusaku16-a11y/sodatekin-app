@@ -6,7 +6,7 @@ import { NUTRIENTS, nutrientText } from './foods.js';
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function sakuraMessage(line) {
-  return `<span class="manager-reply"><img src="./src/assets/character/manager.webp" width="282" height="480" alt=""><span><strong>サクラ</strong><small>マネージャー</small><span class="manager-line">${esc(line)}</span></span></span>`;
+  return `<span class="manager-reply"><img src="./src/assets/character/manager.webp" width="368" height="480" alt=""><span><strong>サクラ</strong><small>マネージャー</small><span class="manager-line">${esc(line)}</span></span></span>`;
 }
 
 export function sakuraHomeLine(checks, { first, resting }) {
