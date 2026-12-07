@@ -1,5 +1,5 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01325-20261208-home-original-eyes-order41';
+const CACHE = 'sodatekin-app-v01325-20261208-home-original-eyes-order41-brass';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
@@ -103,7 +103,7 @@ const ASSETS = [
   './src/journey.js', './src/journey-view.js', './src/timer.js', './src/timer-view.js', './src/offline.js',
   './src/styles.css', './src/home.css', './src/character.css', './src/journey.css', './src/logbook.css',
   './src/assets/bodyarc-logo.svg', './src/assets/app-icon.svg',
-  './src/assets/app-icon-192.png', './src/assets/app-icon-512.png',
+  './src/assets/app-icon-192.png', './src/assets/app-icon-512.png', './src/assets/apple-touch-icon.png',
 ];
 // The optional model and runtime enter the offline cache only when photo analysis uses them.
 const photoAssets = new Set([
