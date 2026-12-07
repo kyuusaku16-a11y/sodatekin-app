@@ -245,11 +245,11 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
       const serving = weighedServing(f, grams);
       const info = serving ? `${grams}g · ${nutrientText({ value:serving.kcal }, 'kcal')}` : 'この食品は重さで換算できません';
       const label = serving ? `${grams}gで確認` : '基準量で確認';
-      return `<div class="food-result"><div class="food-result-name"><strong>${esc(f.name)}</strong><small>${info}</small><small>基準 ${esc(f.amount || '未入力')}</small></div><div class="food-buttons">${button(serving ? 'weighed-food' : 'portion-food', label, { id:f.id, class:'button button-light', label:f.name + 'を' + label })}</div></div>`;
+      return `<div class="food-result"><div class="food-result-name"><strong>${esc(f.name)}</strong><small>${info}</small><small>基準 ${esc(f.amount || '未入力')}</small></div><div class="food-buttons">${button(serving ? 'weighed-food' : 'portion-food', label, { id:f.id, class:'button button-primary', label:f.name + 'を' + label })}</div></div>`;
     }
     return `<div class="food-result">
     <div class="food-result-name"><strong>${esc(f.name)}</strong><small>${presetNames.get(f.id) === f.name && outOf(f.id) ? '<span class="food-home-tag">家庭の量</span> ' : ''}${esc(f.amount)} · ${nutrientText({ value: f.kcal ?? null }, 'kcal')}</small></div>
-    <div class="food-buttons">${button('portion-food', '量を変更', { id: f.id, class: 'text-button', label: f.name + 'の量を変えて記録' })}${button('quick-food', icon('plus') + '記録', { id: f.id, class: 'button button-light', label: f.name + 'を記録' })}</div>
+    <div class="food-buttons">${button('portion-food', '量を変更', { id: f.id, class: 'text-button', label: f.name + 'の量を変えて記録' })}${button('quick-food', icon('plus') + '記録', { id: f.id, class: 'button button-primary', label: f.name + 'を記録' })}</div>
   </div>`;
   }).join('');
   const remaining = matches.length - visible.length;

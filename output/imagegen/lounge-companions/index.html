@@ -1,24 +1,24 @@
 <!doctype html>
 <html lang="ja">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#191c27"><title>相棒の画集 | BODYARC</title>
+<meta name="theme-color" content="#f3f4f6"><title>相棒の画集 | BODYARC</title>
 <style>
 * {box-sizing:border-box}
-:root {color-scheme:dark;--paper:#f4eee8;--muted:#c6bfca;--ink:#191c27;--line:#52505a;--gold:#e5c795}
-body {margin:0;background:var(--ink);color:var(--paper);font:100%/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
+:root {color-scheme:light;--bg:#f3f4f6;--surface:#fff;--text:#202632;--muted:#535e6d;--line:#d6dae1;--accent:#293954}
+body {margin:0;background:var(--bg);color:var(--text);font:100%/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
 main {margin:auto;width:min(1120px,calc(100% - 32px));padding:34px 0 50px}
 header {display:flex;align-items:baseline;gap:20px;justify-content:space-between;flex-wrap:wrap}
 h1,h2 {font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:500;margin:0}
 h1 {font-size:clamp(2rem,5vw,3.8rem)} h2 {font-size:clamp(1.35rem,3vw,2rem);margin:28px 0 12px}
-a {color:var(--gold);text-underline-offset:.25em} a:focus-visible,button:focus-visible {outline:3px solid var(--gold);outline-offset:3px}
+a {color:var(--accent);text-underline-offset:.25em} a:focus-visible,button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 nav {display:flex;gap:18px;flex-wrap:wrap} nav a,footer a {display:inline-flex;min-height:44px;align-items:center}
 .controls {display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin:19px 0 6px;padding:14px 0;border-block:1px solid var(--line)}
 .controls div {display:inline-flex;gap:3px}.controls button,.dismiss {min-height:44px;padding:8px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}
-.controls button[aria-pressed="true"] {border-color:#988772;background:#36333b;color:var(--paper)}
+.controls button[aria-pressed="true"] {border-color:var(--accent);background:var(--accent);color:var(--surface)}
 .grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .grid.poses {grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr))}
-.card {padding:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#2a2832;color:var(--paper);font:inherit;cursor:zoom-in;text-align:center}
-.card.illustration {text-decoration:none}.card.illustration .art {aspect-ratio:3/4}.card:hover {border-color:var(--gold)}
+.card {padding:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;cursor:zoom-in;text-align:center}
+.card.illustration {text-decoration:none}.card.illustration .art {aspect-ratio:3/4}.card:hover {border-color:var(--accent)}
 .art {position:relative;display:block;width:100%;aspect-ratio:1000 / 1380;overflow:hidden;background:radial-gradient(ellipse at 49% 34%,#9a8892,#5b5563 84%)}
 .art img {display:block;width:100%;height:100%;object-fit:contain}
 .art.atlas img {position:absolute;inset:0;width:100%;height:200%;object-fit:fill}
@@ -28,21 +28,21 @@ nav {display:flex;gap:18px;flex-wrap:wrap} nav a,footer a {display:inline-flex;m
 .frame img {position:absolute;object-fit:fill}
 .card strong {display:block;font-size:.87rem;font-weight:500;padding:9px 3px;min-height:42px}
 footer {display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:30px;padding-top:12px;border-top:1px solid var(--line)}
-dialog {width:min(680px,calc(100vw - 16px));padding:0;max-height:96dvh;overflow:auto;color:var(--paper);background:#292630;border:1px solid var(--line);border-radius:12px}
+dialog {width:min(680px,calc(100vw - 16px));padding:0;max-height:96dvh;overflow:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:12px}
 dialog::backdrop {background:rgba(10,11,15,.85)} .dialog-bar {display:flex;padding:4px 12px;align-items:center;justify-content:space-between;gap:6px}
-.dialog-bar span {font-size:.9rem;flex:1}.dialog-bar a {display:inline-flex;align-items:center;min-height:44px;font-size:.82rem}.dismiss {color:var(--paper)}
+.dialog-bar span {font-size:.9rem;flex:1}.dialog-bar a {display:inline-flex;align-items:center;min-height:44px;font-size:.82rem}.dismiss {color:var(--text)}
 #large {background:#655f6b} #large .art {width:auto;height:min(78dvh,830px);max-width:100%;margin:auto}
 @media(max-width:640px){.grid,.grid.poses{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}main{width:calc(100% - 20px);padding-top:20px}.controls{gap:5px}.controls button{padding:6px 10px}header,nav{gap:6px 14px}.card strong{font-size:.76rem}h2{margin-top:20px}#large .art{height:auto;max-height:78dvh;width:min(100%,56.5dvh)}}
 #collection {margin:20px 0 26px;border-block-start:1px solid var(--line);scroll-margin-top:12px}
 #collection p {color:var(--muted);max-width:48em;margin:0 0 12px;font-size:.92rem}
 #album-status {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;margin:8px 0 15px}
-#album-status b {font-size:1.18rem;color:var(--gold);font-variant-numeric:tabular-nums}
+#album-status b {font-size:1.18rem;color:var(--accent);font-variant-numeric:tabular-nums}
 #album-status span {font-size:.9rem}
-#album-cards .card small {display:block;color:var(--gold);margin-top:6px;font-size:.72rem}
+#album-cards .card small {display:block;color:var(--accent);margin-top:6px;font-size:.72rem}
 #album-cards .card strong {padding-top:2px}
 #large .album-original {width:100%;max-height:78dvh;object-fit:contain;display:block}
 .album-turns:not([hidden]) {display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 10px;border-top:1px solid var(--line)}
-.album-turns button {min-height:44px;padding:5px 9px;background:transparent;color:var(--gold);font:inherit;border:0;cursor:pointer}
+.album-turns button {min-height:44px;padding:5px 9px;background:transparent;color:var(--accent);font:inherit;border:0;cursor:pointer}
 .album-turns button:disabled {color:var(--muted);opacity:.45;cursor:default}
 .album-turns output {font-size:.86rem;white-space:nowrap}
 </style>

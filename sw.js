@@ -1,5 +1,5 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01319-20261207-48';
+const CACHE = 'sodatekin-app-v01325-20261208-home-original-eyes';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
@@ -17,26 +17,17 @@ const ASSETS = [
   './output/imagegen/lounge-companions/pose-growth.webp',
   './output/imagegen/lounge-companions/illustrations/female-warmup.webp',
   './output/imagegen/lounge-companions/illustrations/female-coffee.webp',
-  './output/imagegen/lounge-companions/illustrations/female-olive-arcade.webp',
-  './output/imagegen/lounge-companions/illustrations/female-shrine-charm.webp',
-  './output/imagegen/lounge-companions/illustrations/female-print-tee.webp',
-  './output/imagegen/lounge-companions/illustrations/female-rose-apron.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-print-tee.webp',
   './output/imagegen/lounge-companions/illustrations/female-monochrome-duet.jpg',
-  './output/imagegen/lounge-companions/illustrations/female-back-patch.webp',
-  './output/imagegen/lounge-companions/illustrations/female-roof-print.webp',
-  './output/imagegen/lounge-companions/illustrations/female-garden-ribbon.webp',
-  './output/imagegen/lounge-companions/illustrations/female-garden-black.webp',
-  './output/imagegen/lounge-companions/illustrations/female-court-visor.webp',
-  './output/imagegen/lounge-companions/illustrations/female-parlor-apron.webp',
-  './output/imagegen/lounge-companions/illustrations/female-patisserie.webp',
-  './output/imagegen/lounge-companions/illustrations/female-lantern-blue.webp',
-  './output/imagegen/lounge-companions/illustrations/female-blossom-furisode.webp',
-  './output/imagegen/lounge-companions/illustrations/female-crimson-costume.webp',
-  './output/imagegen/lounge-companions/illustrations/female-opera-cape.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-back-patch.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-roof-print.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-garden-black.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-court-visor.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-parlor-apron.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-lantern-blue.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-crimson-costume.webp',
   './output/imagegen/lounge-companions/illustrations/female-lace-stage.webp',
-  './output/imagegen/lounge-companions/illustrations/female-arcade-turn.webp',
-  './output/imagegen/lounge-companions/illustrations/female-puff-sleeves.webp',
-  './output/imagegen/lounge-companions/illustrations/female-market-denim.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-arcade-turn.webp',
   './output/imagegen/lounge-companions/illustrations/female-seated.webp',
   './output/imagegen/lounge-companions/illustrations/female-welcome.webp',
   './output/imagegen/lounge-companions/illustrations/female-stretch.webp',
@@ -46,8 +37,7 @@ const ASSETS = [
   './output/imagegen/lounge-companions/illustrations/male-bench.webp',
   './output/imagegen/lounge-companions/illustrations/male-stretch.webp',
   './output/imagegen/lounge-companions/illustrations/female-window-ribbon.webp',
-  './output/imagegen/lounge-companions/illustrations/female-glasshouse-letter.webp',
-  './output/imagegen/lounge-companions/illustrations/female-festival-indigo.webp',
+  './output/imagegen/lounge-companions/illustrations/selected/female-glasshouse-letter.webp',
   './output/imagegen/lounge-companions/illustrations/female-ink-black-tee.webp',
   './output/imagegen/lounge-companions/illustrations/female-ink-black-cat.webp',
   './output/imagegen/lounge-companions/illustrations/female-ink-window-headdress.webp',
@@ -112,7 +102,7 @@ const ASSETS = [
   './src/workout-sets.js', './src/workout-sets-view.js', './src/workout-sets.css',
   './src/journey.js', './src/journey-view.js', './src/timer.js', './src/timer-view.js', './src/offline.js',
   './src/styles.css', './src/home.css', './src/character.css', './src/journey.css', './src/logbook.css',
-  './src/assets/app-icon.svg',
+  './src/assets/bodyarc-logo.svg', './src/assets/app-icon.svg',
   './src/assets/app-icon-192.png', './src/assets/app-icon-512.png',
 ];
 // The optional model and runtime enter the offline cache only when photo analysis uses them.

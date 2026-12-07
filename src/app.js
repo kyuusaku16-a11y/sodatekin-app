@@ -1,7 +1,7 @@
 import { effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
-import { homeReadings, recordButtons, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, refreshWeightEntry } from './home-view.js';
-import { weightTrend, continuedDays, continuedDates, firstRecordOn, todayChecks } from './diet-summary.js';
+import { homeReadings, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, refreshWeightEntry } from './home-view.js';
+import { continuedDays, continuedDates, firstRecordOn, todayChecks } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
 import { xpSummaryLabel } from './xp-label.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
@@ -23,7 +23,7 @@ import { partShape, clampShape, SHAPE_ANCHORS, SHAPE_NAMES } from './character-m
 import { recordFeedback, recentFeedback, companionVoice } from './companion.js';
 import { journeyOf, weekOf, newestHistoryFirst } from './journey.js';
 import { continuityReview, continuityText } from './continuity.js';
-import { journeyPage, journeyPeek, exerciseHistoryContent, dayHistoryScrollOffset } from './journey-view.js';
+import { journeyPage, exerciseHistoryContent, dayHistoryScrollOffset } from './journey-view.js';
 import { createRestTimer } from './timer-view.js';
 import { offlineState, watchOffline, enableOffline, installApp, updateOffline, checkOfflineUpdate } from './offline.js';
 import { APP_VERSION } from './version.js';
@@ -120,6 +120,7 @@ function stopRecordCelebration(redraw = false) {
 }
 const workoutDrafts = createWorkoutSetDraftStore();
 let timerDraftExercise = null;
+let workoutCatalogOpen = false;
 let exercisePart = '', exerciseQuery = '', selectedExercise = '', historyLimit = 30;
 let flippedGrowthExercise = '';
 const openExerciseGroups = new Set();
@@ -192,7 +193,7 @@ function header() {
     const action = id === 'weight' ? 'data-action="weight-entry" aria-haspopup="dialog" aria-controls="modal"' : 'data-action="tab"';
     return `<button type="button" ${action} data-id="${id}" class="nav-item${tab === id ? ' active' : ''}" ${tab === id ? 'aria-current="page"' : ''}>${symbol}<span>${label}</span>${icon('chevron', 'nav-arrow')}</button>`;
   }).join('');
-  const brand = `<a href="#home" class="brand" data-action="home" aria-label="BODYARC 今日のホームへ"><span class="brand-mark"><img src="./src/assets/app-icon.svg" width="36" height="36" alt=""></span><span>BODYARC</span></a>`;
+  const brand = '<a href="#home" class="brand" data-action="home" aria-label="BODYARC 今日のホームへ"><img src="./src/assets/bodyarc-logo.svg" width="1477" height="266" alt="BODYARC"></a>';
   return `<aside class="sidebar">${brand}
     <p class="sidebar-tagline">ひとがんばりで、<br>ちょっと頼もしく。</p>
     <nav class="navigation" aria-label="メインナビゲーション">${navigation}</nav>
@@ -251,15 +252,11 @@ function characterCard() {
     speechMarkup = button(action, `${esc(voice.line)}<span>${draft ? '入力の続きを開く' : '前回の内容から入力'} ${icon('chevron')}</span>`, { id, class: 'partner-speech return-workout' });
   }
   return `<section class="partner-panel hero-panel" aria-label="相棒と最近の記録">
-    <div class="partner-heading">${button('partner-name', esc(partnerNameOf(state.settings)) + icon('edit'), { class: 'partner-name', label: 'パートナーの名前を変更' })}
+    <div class="partner-heading"><h2 class="partner-name">${esc(partnerNameOf(state.settings))}</h2>
       ${rests ? '<span class="partner-condition">ひと休み中</span>' : ''}
-      ${button('body-type', '成長を見る' + icon('chevron'), { class: 'partner-shape-link' })}
-      ${button('studio-pose', 'ポーズ', { class: 'partner-shape-link', label: 'ホームのポーズを選ぶ' })}
-      ${button('turn', icon('turn') + view.turnLabel, { class: 'text-button diet-turn' })}
-      ${button('history', '記録を見る', { class: 'text-button hero-history', icon: 'history' })}</div>
+      ${button('partner-settings', '相棒の設定', { class:'text-button partner-settings', icon:'settings' })}</div>
     <div class="partner-copy">${speechMarkup}</div>
     <div class="partner-scene"${voice.spirit ? ` data-spirit="${voice.spirit}"` : ''}>${homeBackdrop()}
-      ${button('background-picker', '背景', { class: 'background-edit', icon: 'landscape', label: '背景を変更' })}
       ${view.image ? growingPoseMarkup(view.pose, state.settings.bodyType, shownBack, summary.parts, `${partnerNameOf(state.settings)}・${view.pose.name}の${shownBack ? '後ろ姿' : '正面'}`) : characterSVG(summary.parts, { bodyType: state.settings.bodyType, back: shownBack })}
       ${notebookPage ? notebookOnBench(notebookPage, notebookPage.exercise.id === voice.returnExerciseId) : ''}</div>
     ${focus || view.growthLabel ? `<div class="partner-growth-tools">${focus ? growthFocusMarkup(focus) : ''}${view.growthLabel ? button('pose-growth', view.growthLabel, { class:'text-button pose-growth-toggle' }) : ''}</div>` : ''}</section>`;
@@ -439,19 +436,6 @@ function updateQuickSet(form) {
   quickSetDrafts.set(exerciseId, { date:form.dataset.date, source, count:count.value, weight:weight?.value ?? '' });
   validateQuickSet(form);
 }
-function refreshWorkoutSheet(sheet, exerciseId) {
-  const grid = sheet.querySelector('.quick-set-grid');
-  grid.innerHTML = state.settings.favorites.map(id => quickSetCard(exById(id))).join('');
-  grid.querySelectorAll('.quick-set-form').forEach(validateQuickSet);
-  if (exerciseId) grid.querySelector(`[data-set-exercise="${exerciseId}"] [type=submit]`)?.focus({preventScroll:true});
-}
-function workoutSheet() {
-  openModal('筋トレを記録', '', `<div class="workout-sheet">
-    <div class="training-help">${button('tab', 'すべての種目を探す →', { id:'workout', class:'text-button' })}${button('timer', '休憩タイマー', {class:'text-button',icon:'timer'})}</div>
-    <p data-sheet-message role="status"></p><div class="quick-set-grid"></div>${workoutDraftEntries()}
-    <div class="training-help">${button('favorites', '種目を入れ替える', { class:'text-button' })}</div></div>`);
-  refreshWorkoutSheet($('#modal .workout-sheet'));
-}
 function recordText(r, inMealGroup = false) {
   if (r.kind === 'workout') {
     const ex = exById(r.exerciseId);
@@ -495,31 +479,30 @@ function currentCalorieTarget() {
 function home() {
   const date = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date());
   const day = today();
-  const first = !state.weights.length && !state.workouts.length && !state.meals.length && !state.restDays.length;
-  const trends = homeReadings(weightTrend(state.weights, day), continuedDays(state, day));
-  const { journey } = currentJourney();
-  const checks = todayChecks(state, day);
-  const savedReply = feedback?.current && feedback.date === day ? feedback.managerLine : null;
-  const guide = savedReply || sakuraHomeLine(checks, { first, resting: summary.paused || state.restDays.includes(day) });
-  return `<header class="studio-heading"><h1>今日</h1><time datetime="${day}">${date}</time></header>
-    <div class="hero-home diet-home${first ? ' first-record' : ''}">
-      <div class="home-logbook">${recordButtons(checks)}<div class="sakura-desk">${sakuraMessage(guide)}${button('sakura-guide', '使い方', { class:'text-button', label:'サクラに使い方を聞く' })}</div>${homeToday()}</div>
-      ${trends}
+  const result = visibleFeedback();
+  const weightInLog = result?.date === day && (result.kind === 'weight' ||
+    (result.kind === 'edit' && state.weights.some(row => row.id === result.recordIds[0] && row.date === day)));
+  return `<header class="studio-heading"><h1>今日</h1><div class="home-date"><time datetime="${day}">${date}</time>${homeReadings(continuedDays(state, day))}</div></header>
+    <div class="hero-home diet-home">
+      ${homeToday(weightInLog ? result : null)}
       ${characterCard()}
-      <div class="home-record-result">${feedbackPanel()}${stageArrival()}</div>
-      ${calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length)}
-      <div class="diet-journey-strip">${journeyPeek(journey)}</div>
+      <div class="home-record-result">${result?.current && !weightInLog ? feedbackPanel() : ''}${stageArrival()}</div>
       ${installAdvice()}</div>`;
 }
-function homeToday() {
+function homeToday(weightResult) {
   const date = today(), all = allRecords();
   const groups = groupTodayRecords(all.filter(r => r.date === date));
   const more = groups.length > 3 ? `<details class="home-today-more" ${homeTodayExpanded ? 'open' : ''}><summary>ほかの${groups.length - 3}項目</summary>${homeRecordList(groups.slice(3))}</details>` : '';
   const yesterday = shiftDate(date, -1);
   const previous = all.some(r => r.date === yesterday) ? button('calendar-day', '昨日を見る', { id:yesterday, class:'text-button', icon:'history' }) : '';
-  if (!groups.length && !previous) return '';
-  return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録 <small>${groups.length}項目</small></h2>${previous}</div>
-    ${homeRecordList(groups.slice(0,3))}${more}</section>`;
+  const history = all.length ? button('history', '記録の履歴', { class:'text-button log-history', icon:'history' }) : '';
+  const undo = weightResult?.current && recordUndoState ? button('undo-record', '取り消す', { class:'text-button', label:'直前の記録を取り消す' }) : '';
+  const reward = rewardReceipt(weightResult) + (weightResult?.badge ? albumReceipt(weightResult.albumArt) : '');
+  return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録${groups.length ? ` <small>${groups.length}項目</small>` : ''}</h2></div>
+    ${groups.length ? homeRecordList(groups.slice(0,3)) : '<p class="daily-empty"><span class="mobile-nav-hint">下のバー</span><span class="desktop-nav-hint">左のメニュー</span>から記録できます。</p>'}${more}
+    ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${weightResult.kind === 'edit' ? '体重を更新しました' : '体重を保存しました'}</span>${undo}</div>` : ''}
+    ${reward}${previous || history ? `<div class="home-history-links">${previous}${history}</div>` : ''}
+    ${calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length)}</section>`;
 }
 function homeWorkoutSets(exerciseId, page = 0) {
   const ex = exById(exerciseId);
@@ -553,6 +536,15 @@ function homeSetForm(record, offset, number) {
   editingDrafts.set($('#home-set-form'), {list:'workouts', original:record, offset});
 }
 function workoutPage() {
+  const heading = `<header class="workout-log-heading"><h1>筋トレを記録</h1><div class="workout-heading-tools">${button('history','記録を見る',{class:'button button-light workout-history',icon:'history'})}${button('timer','休憩タイマー',{class:'button button-light',icon:'timer'})}</div></header>`;
+  const modes = [['favorites', 'いつもの3種目'], ['catalog', 'すべての種目']];
+  const tabs = modes.map(([id, label]) => `<button type="button" data-action="workout-view" data-id="${id}" aria-pressed="${(id === 'catalog') === workoutCatalogOpen}">${label}</button>`).join('');
+  const picker = workoutCatalogOpen ? workoutCatalog() : `<section class="favorite-exercises" aria-label="いつもの3種目">
+    <div class="quick-set-grid">${state.settings.favorites.map(id => quickSetCard(exById(id))).join('')}</div>
+    ${button('favorites', state.settings.favorites.length ? '種目を入れ替える' : 'いつもの種目を選ぶ', { class:'text-button', icon:'edit' })}</section>`;
+  return `<div class="workout-log">${heading}<div class="workout-modes" role="group" aria-label="筋トレの入力方法">${tabs}</div>${workoutDraftEntries()}${picker}</div>`;
+}
+function workoutCatalog() {
   const options = PARTS.map(part => `<option value="${part.id}" ${part.id === exercisePart ? 'selected' : ''}>${part.name}</option>`).join('');
   const todaySets = new Map();
   for (const row of summary.todayWorkouts) todaySets.set(row.exerciseId, (todaySets.get(row.exerciseId) || 0) + row.sets);
@@ -569,12 +561,11 @@ function workoutPage() {
     const items = catalog.filter(ex => exerciseGroup(ex) === group.id);
     return `<details class="exercise-group" data-group="${group.id}"><summary data-action="toggle-exercise-group" data-id="${group.id}"><span class="group-icon">${icon(group.icon)}</span><span class="group-title"><strong>${group.name}</strong><small>${group.hint}</small></span><span class="group-count">${items.length}種目</span>${icon('chevron')}</summary><div class="exercise-group-items">${items.map(card).join('')}</div></details>`;
   });
-  return `<div class="workout-log"><header class="workout-log-heading"><h1>筋トレを記録</h1><div class="workout-heading-tools">${button('history','記録を見る',{class:'button button-light workout-history',icon:'history'})}${button('timer','休憩タイマー',{class:'button button-light',icon:'timer'})}</div></header>
-    ${workoutDraftEntries()}<section class="workout-search" aria-label="種目を探す"><form id="exercise-search-form" class="exercise-search-controls" role="search"><label class="search-field">${icon('search')}<input id="exercise-search" type="search" enterkeyhint="search" placeholder="種目を検索" aria-label="種目・部位・器具を検索" value="${esc(exerciseQuery)}"></label><select id="exercise-part" aria-label="部位で絞り込む"><option value="">全部位</option>${options}</select></form>
+  return `<section class="workout-search" aria-label="種目を探す"><form id="exercise-search-form" class="exercise-search-controls" role="search"><label class="search-field">${icon('search')}<input id="exercise-search" type="search" enterkeyhint="search" placeholder="種目を検索" aria-label="種目・部位・器具を検索" value="${esc(exerciseQuery)}"></label><select id="exercise-part" aria-label="部位で絞り込む"><option value="">全部位</option>${options}</select></form>
     <div class="catalog-tools"><div class="exercise-match-count"><p id="exercise-count" class="finder-count" role="status"></p>${button('clear-exercise-search','解除',{class:'text-button clear-exercise-search',label:'検索条件を解除'})}</div><label class="custom-scope" ${state.customExercises.length || customOnly ? '' : 'hidden'}><input id="exercise-custom-only" type="checkbox" ${customOnly ? 'checked' : ''}>自作のみ</label>${button('new-exercise','種目を作成',{class:'button button-light',icon:'plus'})}</div></section>
     ${recent.length ? `<section class="recent-exercises"><h2>最近やった種目</h2><div>${shortcuts.join('')}</div></section>` : ''}
     <div class="exercise-picker">${groups.join('')}</div>
-    <details class="workout-xp-help"><summary>経験値のつき方</summary><p>セット数に応じて部位ごとの経験値が増えます。1部位につき1日60XPまで（食事ボーナス前）。上限に達した後も記録できます。</p></details></div>`;
+    <details class="workout-xp-help"><summary>経験値のつき方</summary><p>セット数に応じて部位ごとの経験値が増えます。1部位につき1日60XPまで（食事ボーナス前）。上限に達した後も記録できます。</p></details>`;
 }
 function foodPage() {
   const foodsById = new Map(state.foods.map(f => [f.id, f]));
@@ -716,7 +707,10 @@ function render() {
   }
   paintCharacters($('#app'));
   rememberCompanionExperience();
-  if (tab === 'workout') filterExercises();
+  if (tab === 'workout') {
+    if (workoutCatalogOpen) filterExercises();
+    else document.querySelectorAll('.favorite-exercises .quick-set-form').forEach(validateQuickSet);
+  }
   if ($('#modal').open) {
     if ($('#workout-form')) updateWorkoutPreview();
     if ($('#workout-sets-form')) updateSetGrowthPreview();
@@ -925,7 +919,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     const raw = JSON.stringify(valid);
     localStorage.setItem(STORAGE_KEY, raw);
     if (allowRecovery) workoutDrafts.clear();
-    if (allowRecovery || (resetContext && !$('#modal[open] .workout-sheet'))) quickSetDrafts.clear();
+    if (allowRecovery || (resetContext && !$('.favorite-exercises'))) quickSetDrafts.clear();
     else if (event?.kind === 'workout') {
       const saved = valid.workouts.find(row => row.id === event.id);
       if (saved) quickSetDrafts.delete(saved.exerciseId);
@@ -950,7 +944,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       try {
         const logged = tab === 'workout' && valid.workouts.find(row => row.id === event.id);
         let inlineGrowth = null;
-        if (logged && selectedExercise === logged.exerciseId) {
+        if (logged && workoutCatalogOpen && selectedExercise === logged.exerciseId) {
           const ex = exById(logged.exerciseId);
           const rows = [...ex.primary, ...ex.secondary].map(id => ({
             id, name: partName(id), primary: ex.primary.includes(id), before: before.parts[id], after: after.parts[id],
@@ -972,14 +966,6 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     if (persistNow) void requestPersistence();
     if (close) closeModal();
     render();
-    const sheet = (event?.kind === 'workout' || resetContext) && $('#modal[open] .workout-sheet');
-    if (sheet) {
-      $('#modal .modal-save-error')?.remove();
-      const selected = document.activeElement?.closest('[data-set-exercise]')?.dataset.setExercise;
-      const exerciseId = valid.workouts.find(row => row.id === event?.id)?.exerciseId || selected;
-      refreshWorkoutSheet(sheet, exerciseId);
-      sheet.querySelector('[data-sheet-message]').textContent = resetContext ? message : '';
-    }
     const gained = Math.round((after.totalXP - before.totalXP) * 10) / 10;
     const leveled = PARTS.filter(p => after.parts[p.id].level > before.parts[p.id].level).map(p => p.name);
     const details = celebrate ? gained > 0 ? ` +${num(gained)}XP${leveled.length ? ` · ${leveled.join('・')}がレベルアップ！` : ''}` : ' 履歴に保存しました。' : '';
@@ -991,7 +977,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       receiptBounds.left < timerBounds.right && receiptBounds.right > timerBounds.left &&
       receiptBounds.top < timerBounds.bottom && receiptBounds.bottom > timerBounds.top;
     const receiptVisible = receiptBounds && receiptBounds.top >= 0 && receiptBounds.bottom <= visibleBottom && !behindTimer;
-    if (sheet || (!preserveContext && feedback && receiptVisible)) { clearTimeout(toastTimer); $('#toast').classList.remove('visible'); }
+    if (!preserveContext && feedback && receiptVisible) { clearTimeout(toastTimer); $('#toast').classList.remove('visible'); }
     else {
       const background = nextFeedback?.backgroundReward, badge = nextFeedback?.badge;
       const art = !background && !badge && nextFeedback?.albumArt;
@@ -1510,11 +1496,13 @@ function partnerNameModal() {
   openModal('パートナーの名前', '呼びたくなる名前を、ひとつ。あとから変更できます。', `<form id="partner-name-form"><label class="field">名前<input name="partnerName" maxlength="12" value="${esc(partnerNameOf(state.settings))}" required autocomplete="off"></label>${formActions('この名前にする')}</form>`);
 }
 function sakuraGuide() {
-  openModal('サクラの使い方ガイド', '', `${sakuraMessage('気になるところから見てね。記録はあとで直せるよ。')}
+  const first = !state.weights.length && !state.workouts.length && !state.meals.length && !state.restDays.length;
+  const line = sakuraHomeLine(todayChecks(state, today()), { first, resting: summary.paused || state.restDays.includes(today()) });
+  openModal('サクラの使い方ガイド', '', `${sakuraMessage(line)}
     <dl class="sakura-guide">
       <dt>体重をつける</dt><dd>下の「体重」を押すと、すぐに測った値を入力できるよ。日付も選べるよ。「グラフ」には体重の推移が出るよ。</dd>
       <dt>食事を残す</dt><dd>「食事」で朝食・昼食などを選んで、食べたものを検索してね。よく食べる組み合わせは「セットを作る」でまとめられるよ。</dd>
-      <dt>筋トレを記録する</dt><dd>「今日」の「筋トレ」で、終えたセットの回数や秒数を入れてね。「すべての種目を探す」では、鍛えたい部位から選べるよ。</dd>
+      <dt>筋トレを記録する</dt><dd>「筋トレ」の「いつもの3種目」で、終えたセットの回数や秒数を入れてね。「すべての種目」では、鍛えたい部位から選べるよ。</dd>
       <dt>育ったところを見る</dt><dd>筋トレを残すと、${esc(partnerNameOf(state.settings))}の鍛えた部位に経験値が入るよ。「グラフ」で、はじめの姿と比べてみてね。</dd>
     </dl>`);
 }
@@ -1718,9 +1706,17 @@ document.addEventListener('click', event => {
   if (recordReaction && !['quick-workout', 'quick-food', 'log-set'].includes(action)) stopRecordCelebration(true);
   const next = clone(state);
   switch (action) {
-    case 'home': case 'tab': { const route = action === 'home' ? 'home' : itemId; if (!tabs.includes(route)) break; closeModal(); if (location.hash.slice(1) === route) showRoute(); else location.hash = route; break; }
+    case 'home': case 'tab': { const route = action === 'home' ? 'home' : itemId; if (!tabs.includes(route)) break; if (route === 'workout') workoutCatalogOpen = false; closeModal(); if (location.hash.slice(1) === route) showRoute(); else location.hash = route; break; }
     case 'weight-entry': target.focus({ preventScroll:true }); weightForm(); break;
-    case 'workout-sheet': workoutSheet(); break;
+    case 'workout-view':
+      workoutCatalogOpen = itemId === 'catalog'; render();
+      document.querySelector(`[data-action="workout-view"][data-id="${itemId}"]`).focus({ preventScroll:true });
+      break;
+    case 'partner-settings': {
+      const row = (action, label, glyph) => button(action, `<span>${label}</span>${icon('chevron')}`, { class:'menu-row', icon:glyph });
+      openModal('相棒の設定', '', `<div class="menu-list">${row('studio-pose', 'ポーズと向き', 'turn')}${row('turn', currentHomePose().back ? '正面を見る' : '後ろ姿を見る', 'turn')}${row('background-picker', '背景を変更', 'landscape')}${row('body-type', '姿と成長を見る', 'sprout')}${row('partner-name', '名前を変更', 'edit')}</div>`);
+      break;
+    }
     case 'calorie-setup': calorieSetupModal(); break;
     case 'enable-offline': enableOffline(); break;
     case 'install-app': showInstallHelp(); break;
@@ -1864,7 +1860,7 @@ document.addEventListener('click', event => {
     case 'more-part-records': if (activePartDetail) partModal(activePartDetail, true); break;
     case 'part-exercises': {
       if (!PARTS.some(part => part.id === itemId)) break;
-      exercisePart = itemId; exerciseQuery = ''; customOnly = false;
+      workoutCatalogOpen = true; exercisePart = itemId; exerciseQuery = ''; customOnly = false;
       openExerciseGroups.clear();
       for (const ex of findExercises('', itemId, state)) openExerciseGroups.add(exerciseGroup(ex));
       closeModal();
@@ -1895,7 +1891,7 @@ document.addEventListener('click', event => {
     case 'weekly-digest': digestOffset = 0; digestBack = false; weeklyDigestModal(); break;
     case 'weekly-digest-week': if (itemId === '0' || itemId === '-1') { digestOffset = Number(itemId); weeklyDigestModal(action); } break;
     case 'weekly-digest-turn': digestBack = !digestBack; weeklyDigestModal(action); break;
-    case 'turn': homeBackOverride = !currentHomePose().back; render(); break;
+    case 'turn': homeBackOverride = !currentHomePose().back; closeModal(); render(); break;
     case 'pose-growth': homeShowingGrowth = !homeShowingGrowth; render(); break;
     case 'show-back': homeBackOverride = true; homeShowingGrowth = true; render(); break;
     case 'journey-compare':
@@ -1916,7 +1912,6 @@ document.addEventListener('click', event => {
     case 'background-select': {
       const background = BACKGROUNDS.find(option => option.id === itemId);
       if (!background || !backgroundAvailable(itemId, currentJourney().journey.days, state.settings)) break;
-      const sheet = target.closest('.workout-sheet'), exerciseId = target.closest('[data-set-exercise]')?.dataset.setExercise;
       if (background.id === preferredBackgroundId(state.settings)) {
         closeModal();
         break;
@@ -1924,9 +1919,7 @@ document.addEventListener('click', event => {
       next.settings.backgroundMode = background.mode;
       if (background.mode === 'journey') next.settings.landscape = background.id;
       if (background.mode === 'souvenir') next.settings.scene = background.id;
-      if (commit(next, `背景を「${background.name}」にしました。`, { close: !sheet })) {
-        if (sheet) refreshWorkoutSheet(sheet, exerciseId);
-      }
+      commit(next, `背景を「${background.name}」にしました。`);
       break;
     }
     case 'part': partModal(itemId); break;
@@ -2083,12 +2076,12 @@ document.addEventListener('click', event => {
     case 'motion': case 'sound': { const key = action === 'motion' ? 'reducedMotion' : 'sound'; next.settings[key] = !next.settings[key]; if (commit(next, '設定を保存しました。', { close: false })) preferencesModal(action); break; }
     case 'undo-record': {
       if (!recordUndoState) break;
-      const exerciseId = target.closest('.exercise-choice')?.dataset.exerciseId;
+      const exerciseId = target.closest('[data-set-exercise]')?.dataset.setExercise;
       const previous = undoRecordWithSettings(recordUndoState, state);
       const message = feedback?.kind === 'edit' ? '訂正を取り消しました。' : '直前の記録を取り消しました。';
-      if (commit(previous, message, { resetContext: true, close: !target.closest('.workout-sheet') })) {
+      if (commit(previous, message, { resetContext: true })) {
         undoState = null; quickTaps.clear(); $('#toast').querySelector('[data-action="undo"]')?.remove();
-        if (exerciseId) document.querySelector(`.exercise-toggle[data-id="${exerciseId}"]`)?.focus({ preventScroll:true });
+        if (exerciseId) document.querySelector(workoutCatalogOpen ? `.exercise-toggle[data-id="${exerciseId}"]` : `.quick-set-form[data-exercise="${exerciseId}"] [type=submit]`)?.focus({ preventScroll:true });
       }
       break;
     }
@@ -2424,7 +2417,6 @@ $('#modal').addEventListener('close', () => {
   if (!$('#modal').open) {
     calendarHistoryDay = null;
     releaseMealPhoto();
-    $('#modal .workout-sheet')?.remove();
   }
   pendingConfirm = null;
   if (captureWorkoutDraft()) render();
@@ -2493,8 +2485,7 @@ function refreshDate() {
   const pagePickerFocused = document.activeElement?.id === 'notebook-page';
   const focusAction = document.activeElement?.dataset.action;
   lastDate = today(); homeTodayExpanded = false; selectedMealSlot = suggestedMealSlot(); feedback = null; undoState = null; activeParts = []; clearComparison(); render();
-  if ($('#modal[open] .workout-sheet')) workoutSheet();
-  else if ($('#modal[open] .set-log-list')) closeModal();
+  if ($('#modal[open] .set-log-list')) closeModal();
   else if ($('#modal').open && $('#meal-reuse-form')) { closeModal(); toast('日付が変わりました。記録する食事を選んでください。'); }
   else if (digestOpen) weeklyDigestModal(['weekly-digest-week', 'weekly-digest-turn'].includes(focusAction) ? focusAction : '');
   else if (conversationOpen) {

@@ -11,20 +11,22 @@ html {
 }
 
 :root {
-  color-scheme: dark;
-  --bg: #171923;
-  --surface: #232432;
-  --line: #514d61;
-  --text: #f4eff1;
-  --text-muted: #c0b6c6;
-  --accent: #d6bee7;
-  --accent-ink: #19171f;
-  --accent-soft: #393246;
-  --brass: #d9bb93;
-  --mint: #bcded3;
-  --lounge-rule: #625663;
-  --danger: #ff9587;
-  --radius: 18px;
+  color-scheme: light;
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --line: #d6dae1;
+  --input-line: #8792a3;
+  --shadow-ink: #171923;
+  --text: #202632;
+  --text-muted: #535e6d;
+  --accent: #293954;
+  --accent-ink: #ffffff;
+  --accent-soft: #e9edf3;
+  --brass: #805d32;
+  --mint: #376457;
+  --lounge-rule: #d4d8df;
+  --danger: #a33339;
+  --radius: 14px;
   /* Match the garment colors shown on the companion. */
   --swatch-sand: #eddbb5;
   --swatch-navy: #3d5069;
@@ -59,10 +61,8 @@ small { font-weight:500; }
 .skip-link { position:fixed; left:20px; top:-60px; padding:10px 20px; background:var(--surface); z-index:100; }
 .skip-link:focus { top:10px; }
 .sidebar { position:fixed; inset:0 auto 0 0; width:222px; padding:36px 22px 26px; border-right:1px solid var(--line); display:flex; flex-direction:column; background:var(--surface); z-index:20; }
-.brand { text-decoration:none; display:flex; align-items:center; gap:10px; font-weight:900; font-size:calc(26 * var(--type-unit)); letter-spacing:.035em; line-height:1.25; }
-.brand small { display:block; font-size:calc(9 * var(--type-unit)); letter-spacing:.26em; margin-top:6px; font-weight:700; }
-.brand-mark { display:flex; align-items:center; justify-content:center; background:var(--accent); width:44px; height:44px; border-radius:14px; color:var(--accent-ink); transform:rotate(-7deg); }
-.brand-mark .icon { width:30px; height:30px; }
+.brand { display:flex; align-items:center; width:fit-content; max-width:100%; min-height:44px; }
+.brand img { display:block; width:170px; max-width:100%; height:auto; }
 .sidebar-tagline { color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-weight:500; letter-spacing:.08em; margin:30px 0 35px 7px; line-height:1.95; }
 .navigation { display:flex; flex-direction:column; gap:10px; }
 .nav-item { display:flex; align-items:center; gap:13px; padding:15px 18px; border-radius:13px; background:transparent; font-weight:700; font-size:calc(14 * var(--type-unit)); text-align:left; color:var(--text-muted); }
@@ -239,7 +239,7 @@ main { margin-left:222px; padding:38px 42px 0; max-width:1490px; outline:none; }
 .meal-set h3 { font-size:calc(13 * var(--type-unit)); overflow-wrap:anywhere; }
 .meal-set p { color:var(--text-muted); font-size:calc(10 * var(--type-unit)); overflow-wrap:anywhere; }
 dialog { color:var(--text); background:var(--surface); padding:0; width:500px; max-width:calc(100vw - 32px); max-height:calc(100dvh - 48px); border:1px solid var(--line); border-radius:23px; box-shadow:0 30px 100px color-mix(in srgb, var(--bg) 20%, transparent); }
-dialog::backdrop { background:color-mix(in srgb, var(--bg) 40%, transparent); backdrop-filter:blur(4px); }
+dialog::backdrop { background:color-mix(in srgb,var(--shadow-ink) 43%,transparent); backdrop-filter:blur(4px); }
 dialog.wide-modal { width:720px; }
 .modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:25px 26px 17px; position:sticky; top:0; background:var(--surface); z-index:2; border-bottom:1px solid var(--line); }
 .modal-header h2 { font-size:calc(21 * var(--type-unit)); }
@@ -249,7 +249,7 @@ dialog.wide-modal { width:720px; }
 .form-row { display:grid; grid-template-columns:1fr 1fr; gap:15px; }
 .field { display:block; font-size:calc(12 * var(--type-unit)); font-weight:700; margin-bottom:18px; }
 .field>input,.field>textarea { margin-top:7px; }
-input:not([type=checkbox]):not([type=range]),textarea { display:block; width:100%; background:var(--surface); border:1px solid var(--line); border-radius:9px; padding:12px; min-height:46px; font-size:calc(14 * var(--type-unit)); color:var(--text); min-width:0; }
+input:not([type=checkbox]):not([type=range]),textarea { display:block; width:100%; background:var(--surface); border:1px solid var(--input-line); border-radius:9px; padding:12px; min-height:46px; font-size:calc(14 * var(--type-unit)); color:var(--text); min-width:0; }
 textarea { resize:vertical; }
 input::placeholder,textarea::placeholder { color:var(--text-muted); }
 input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
@@ -343,9 +343,6 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
 @media (min-width:1600px) { main { margin-right:auto; margin-left:max(222px,calc((100vw - 1268px) / 2)); } }
 @media (max-width:1190px) {
   .sidebar { width:188px; padding:32px 17px 25px; }
-  .brand { font-size:calc(24 * var(--type-unit)); gap:8px; }
-  .brand-mark { width:38px; height:38px; border-radius:12px; }
-  .brand-mark .icon { width:26px; height:26px; }
   main { margin-left:188px; padding:30px 28px 0; }
   .dashboard-grid { gap:20px; grid-template-columns:minmax(275px,.9fr) minmax(340px,1.1fr); }
   .companion-card { padding:18px 19px 13px; }
@@ -370,9 +367,6 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
 }
 @media (max-width:1000px) and (min-width:761px) {
   .sidebar { width:165px; padding:28px 13px; }
-  .brand { font-size:calc(21 * var(--type-unit)); }
-  .brand-mark { width:33px; height:33px; }
-  .brand small { font-size:calc(7 * var(--type-unit)); }
   .nav-item { padding:13px; font-size:calc(12 * var(--type-unit)); }
   main { margin-left:165px; padding:25px 22px 0; }
   h1 { font-size:calc(24 * var(--type-unit)); }
@@ -410,9 +404,6 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
   .nav-item.active:before { content:''; position:absolute; width:24px; height:3px; background:var(--accent); top:0; left:calc(50% - 12px); border-radius:0 0 3px 3px; }
   .nav-arrow { display:none; }
   .mobile-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 9px; }
-  .mobile-header .brand { font-size:min(calc(22 * var(--type-unit)), 26px); gap:8px; min-width:0; }
-  .mobile-header .brand-mark { width:33px; height:33px; border-radius:10px; }
-  .mobile-header .brand-mark .icon { width:24px; height:24px; }
   main { margin:0; padding:14px 20px var(--mobile-bottom-space); max-width:600px; margin-inline:auto; }
   .page-heading { margin-bottom:20px; gap:6px; }
   h1 { font-size:calc(20 * var(--type-unit)); letter-spacing:.01em; text-wrap:balance; }

@@ -60,7 +60,9 @@ export function weightChartSVG(weights, date, range) {
   const latest = samples.at(-1);
   const period = range === 'all' ? '全期間' : `${range}日`;
   const description = `${period}（${start}〜${date}）。最新 ${latest.date}、${latest.kg.toFixed(1)}kg。${latest.count > 1 ? `最新記録日の7日平均 ${latest.average.toFixed(1)}kg。` : ''}`;
-  const reading = `<p class="weight-reading"><span><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time>の実測 <strong>${latest.kg.toFixed(1)}kg</strong></span>${latest.count > 1 ? `<span>7日平均 <b>${latest.average.toFixed(1)}kg</b>（${latest.count}件）</span>` : ''}</p>`;
+  const { diff } = weightTrend(weights, latest.date);
+  const change = diff === null ? '' : diff === 0 ? '先週と同じ' : `先週より ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}kg`;
+  const reading = `<p class="weight-reading"><span><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time>の実測 <strong>${latest.kg.toFixed(1)}kg</strong></span>${latest.count > 1 ? `<span>7日平均 <b>${latest.average.toFixed(1)}kg</b>（${latest.count}件）</span>` : ''}${change ? `<span>7日平均の比較 · ${change}</span>` : ''}</p>`;
   return reading + `<svg xmlns="http://www.w3.org/2000/svg" class="weight-chart" viewBox="0 0 330 ${showYears ? 154 : 134}" role="img" aria-label="${description}">
     <title>${description}</title>
     <g class="chart-axis" stroke="currentColor">${grid}</g>
