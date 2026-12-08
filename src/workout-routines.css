@@ -1,0 +1,63 @@
+.routine-overview, .routine-session { max-width: 840px; }
+.routine-topline, .routine-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.routine-overview h2, .routine-session h2, .routine-favorites-title { margin: 0; font-size: calc(21 * var(--type-unit)); line-height: 1.4; overflow-wrap: anywhere; }
+.routine-topline > button { flex-shrink: 0; min-height: 44px; }
+.routine-empty, .routine-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px; }
+.routine-empty p, .routine-caption, .routine-quiet { color: var(--text-muted); margin: 6px 0 12px; }
+.routine-favorites-title { margin: 20px 0 8px; font-size: calc(17 * var(--type-unit)); }
+.routine-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin: 12px 0 16px; border-block: 1px solid var(--line); padding-block: 6px; }
+.routine-week button { display: grid; place-content: center; gap: 2px; min-height: 52px; padding: 3px 0; border-radius: 10px; background: transparent; color: var(--text-muted); }
+.routine-week span, .routine-card small { font-size: calc(13 * var(--type-unit)); font-weight: 600; }
+.routine-week b { font-size: calc(17 * var(--type-unit)); color: var(--text); }
+.routine-week button[aria-current=date]:not([aria-pressed=true]) b { text-decoration: underline; text-underline-offset: 3px; }
+.routine-week button[aria-pressed=true] { background: var(--accent); }
+.routine-week button[aria-pressed=true], .routine-week button[aria-pressed=true] b { color: var(--accent-ink); }
+.routine-cards { display: grid; gap: 10px; }
+.routine-card { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.routine-card h3 { font-size: calc(20 * var(--type-unit)); line-height: 1.4; margin: 4px 0; }
+.routine-card-body { min-width: 0; overflow-wrap: anywhere; }
+.routine-card-body small, .routine-set-total { color: var(--mint); }
+.routine-card p { color: var(--text-muted); font-size: calc(14 * var(--type-unit)); line-height: 1.55; margin: 0; }
+.routine-actions { flex-shrink: 0; }
+.routine-actions button, .routine-session .text-button { min-height: 44px; }
+.routine-others { margin-top: 14px; }
+.routine-others summary { display: list-item; cursor: pointer; color: var(--accent); padding: 11px 2px; font-weight: 650; }
+.routine-others summary span { font-weight: 500; margin-left: 6px; }
+.routine-caption { margin-top: 0; }
+.routine-order { padding: 0; counter-reset: exercise; margin: 0 0 14px; }
+.routine-order li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); counter-increment: exercise; padding: 4px 0; }
+.routine-order li::before { content: counter(exercise); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.routine-order li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.routine-order li div { display: flex; }
+.routine-order button { background: transparent; color: var(--accent); width: 44px; height: 44px; }
+.routine-order button:disabled { opacity: .3; }
+.routine-days-field { margin: 0 0 14px; padding: 0; border: 0; }
+.routine-days-field legend { margin: 0 0 6px; font-weight: 650; }
+.routine-days-field > div { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
+.routine-days-field label { position: relative; }
+.routine-days-field input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.routine-days-field span { min-height: 44px; display: grid; place-items: center; background: var(--accent-soft); border-radius: 8px; }
+.routine-days-field input:checked + span { background: var(--accent); color: var(--accent-ink); }
+.routine-days-field input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+#routine-form [hidden] { display: none; }
+#routine-form .field small { color: var(--text-muted); font-weight: normal; }
+@media (max-width: 600px) {
+  .routine-card { align-items: flex-start; flex-direction: column; gap: 10px; padding: 14px; }
+  .routine-actions { width: 100%; justify-content: flex-start; gap: 16px; }
+  .routine-actions .button-primary { min-width: 7em; }
+  .routine-topline { flex-wrap: wrap; }
+  .routine-topline .button-light { padding-inline: 10px; font-size: calc(13 * var(--type-unit)); }
+}
+.workout-log-heading { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+@media (max-width: 760px) {
+  .workout-log-heading { grid-template-areas: "logo date" "title tools"; }
+  .workout-log-heading .page-title-row { display: contents; }
+  .workout-log-heading .workout-heading-tools { grid-area: tools; justify-self: end; }
+  .workout-log-heading [data-action=timer] { width: auto; min-height: 44px; padding-inline: 10px; font-size: calc(13 * var(--type-unit)); }
+  .workout-toolbar .workout-modes { display: grid; grid-template-columns: .8fr 1.05fr 1.05fr; }
+}
+.routine-week i { width: 5px; height: 5px; margin: 1px auto 0; border-radius: 50%; }
+.routine-week .has-menu { background: currentColor; }
+@media (max-width: 360px) {
+  .workout-toolbar .workout-modes { grid-template-columns: auto 1fr 1fr; }
+}

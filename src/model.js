@@ -14,7 +14,7 @@ import { bodyTypeOf, validBodyType } from './body-types.js';
 import { studioPoseOf } from './studio-poses.js';
 import { wardrobeOf, validateWardrobe } from './wardrobe.js';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const STORAGE_KEY = 'sodatekin.v1';
 const DAY = 86400000;
 export const clone = value => globalThis.structuredClone ? structuredClone(value) : JSON.parse(JSON.stringify(value));
@@ -28,7 +28,7 @@ export const shiftDate = (date, amount) => new Date((dayNumber(date) + amount) *
 export const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(dayNumber(date)) && shiftDate(date, 0) === date && date >= '2000-01-01' && date <= '2100-12-31';
 export function withinInputWindow(date, now = today()) { return validDate(date) && date <= now && date >= shiftDate(now, -7); }
 export function emptyState() {
-  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { favorites: ['pushup', 'squat', 'plank'], recordsOnly: false, reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', landscape: 'journey-1', inheritedBackground: null, titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
+  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { workoutRoutines: [], favorites: ['pushup', 'squat', 'plank'], recordsOnly: false, reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', landscape: 'journey-1', inheritedBackground: null, titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
 }
 export function uniqueRecords(records) { return [...new Map(records.map(record => [record.id, record])).values()]; }
 export function lastWorkout(state, exerciseId) {
@@ -130,10 +130,35 @@ export function validateWeightKg(kg) {
   assert(bounded(kg, 20, 300) && Number.isInteger(kg * 10), '体重は20〜300kgの範囲で、小数第1位まで入力してください。');
   return kg;
 }
+const validRoutineId = value => typeof value === 'string' && /^routine-[a-zA-Z0-9_-]{1,90}$/.test(value);
+
+function validateWorkoutRoutines(rows, exerciseIds) {
+  assert(Array.isArray(rows) && rows.length <= 500, '筋トレメニューの件数を確認してください。');
+  const ids = new Set();
+  return rows.map(row => {
+    assert(row && validRoutineId(row.id) && !ids.has(row.id), '筋トレメニューのIDが正しくありません。');
+    ids.add(row.id);
+    assert(string(row.name, 60), 'メニュー名は1〜60文字で入力してください。');
+    const exercises = row.exerciseIds;
+    assert(Array.isArray(exercises) && exercises.length > 0 && exercises.length <= exerciseIds.size && new Set(exercises).size === exercises.length && exercises.every(id => exerciseIds.has(id)), 'メニューの種目を確認してください。');
+    const mode = row.schedule?.mode;
+    const schedule = { mode };
+    if (mode === 'weekday') {
+      const days = row.schedule.weekdays;
+      assert(Array.isArray(days) && days.length >= 1 && days.length <= 7 && new Set(days).size === days.length && days.every(d => bounded(d, 0, 6, true)), '曜日を1つ以上選んでください。');
+      schedule.weekdays = [...days];
+    } else if (mode === 'interval') {
+      assert(bounded(row.schedule.restDays, 0, 365, true), '空ける日数は0〜365日の整数で入力してください。');
+      schedule.restDays = row.schedule.restDays;
+    } else assert(mode === 'manual', 'メニューの予定を選び直してください。');
+    return { id: row.id, name: row.name.trim(), exerciseIds: [...exercises], schedule };
+  });
+}
+
 export function validateState(input, currentDate = today()) {
   assert(input && typeof input === 'object' && !Array.isArray(input), 'バックアップの形式を確認してください。');
   const legacyFoodFormat = input.schemaVersion === 1;
-  assert([1, 2, 3, 4, SCHEMA_VERSION].includes(input.schemaVersion), 'このデータ形式のバージョンには対応していません。');
+  assert([1, 2, 3, 4, 5, SCHEMA_VERSION].includes(input.schemaVersion), 'このデータ形式のバージョンには対応していません。');
   assert([1, 2, 3, RULES.version].includes(input.rulesVersion), 'このゲームルールのバージョンには対応していません。');
   for (const key of ['workouts', 'meals', 'restDays', 'restPeriods', 'foods', 'mealSets']) assert(Array.isArray(input[key]) && input[key].length <= 50000, `${key} の形式または件数が正しくありません。`);
   const customExercises = validateCustomExercises(input.schemaVersion < 3 && input.customExercises === undefined ? [] : input.customExercises, { checkStandardName: () => false });
@@ -145,6 +170,7 @@ export function validateState(input, currentDate = today()) {
   const timestamp = r => assert(string(r.createdAt, 50) && Number.isFinite(Date.parse(r.createdAt)), '作成日時が正しくありません。');
   for (const r of input.workouts) {
     recordId(r); dateCheck(r.date); timestamp(r);
+    assert(r.routineId === undefined || validRoutineId(r.routineId), '筋トレ記録のメニューIDが正しくありません。');
     assert(exerciseIds.has(r.exerciseId), '未対応の筋トレ種目が含まれています。');
     assert(bounded(r.count, 1, 86400, true) && bounded(r.sets, 1, 100, true) && (r.weight === null || bounded(r.weight, 0, 2000)) && string(r.memo, 500, false), '筋トレ記録の数値またはメモが正しくありません。');
   }
@@ -197,6 +223,7 @@ export function validateState(input, currentDate = today()) {
   }
   const settings = input.settings;
   assert(settings && Array.isArray(settings.favorites) && settings.favorites.length <= 3 && new Set(settings.favorites).size === settings.favorites.length && settings.favorites.every(i => exerciseIds.has(i)) && typeof settings.reducedMotion === 'boolean' && typeof settings.sound === 'boolean', '設定の形式が正しくありません。');
+  const workoutRoutines = validateWorkoutRoutines(input.schemaVersion < 6 && settings.workoutRoutines === undefined ? [] : settings.workoutRoutines, exerciseIds);
   assert(settings.recordsOnly === undefined || typeof settings.recordsOnly === 'boolean', '表示モードが正しくありません。');
   assert(settings.partnerNamed === undefined || typeof settings.partnerNamed === 'boolean', 'パートナーの名前設定が正しくありません。');
   assert(settings.partnerName === undefined || string(settings.partnerName, 12), 'パートナーの名前は1〜12文字にしてください。');
@@ -246,10 +273,10 @@ export function validateState(input, currentDate = today()) {
   return {
     schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords, collection, customExercises,
     weights: weights.map(({ id, date, kg, createdAt }) => ({ id, date, kg, createdAt })),
-    workouts: input.workouts.map(({ id, exerciseId, date, count, sets, weight, memo, createdAt }) => ({ id, exerciseId, date, count, sets, weight, memo, createdAt })),
+    workouts: input.workouts.map(({ id, exerciseId, date, count, sets, weight, memo, createdAt, routineId }) => ({ id, exerciseId, date, count, sets, weight, memo, createdAt, ...(routineId && { routineId }) })),
     meals: input.meals.map(r => ({ id: r.id, foodId: r.foodId, ...foodValues(r), portions: r.portions ?? 1, date: r.date, ...(r.mealSlot && { mealSlot: r.mealSlot }), createdAt: r.createdAt })),
     foods, mealSets,
     restDays: [...input.restDays], restPeriods: input.restPeriods.map(({ start, end }) => ({ start, end })),
-    settings: { favorites: [...settings.favorites], recordsOnly: settings.recordsOnly ?? false, reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', ...(settings.partnerNamed ? { partnerNamed: true } : {}), weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode, landscape, inheritedBackground, titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
+    settings: { workoutRoutines, favorites: [...settings.favorites], recordsOnly: settings.recordsOnly ?? false, reducedMotion: settings.reducedMotion, sound: settings.sound, partnerName: settings.partnerName?.trim() || '相棒', ...(settings.partnerNamed ? { partnerNamed: true } : {}), weeklyGoal: settings.weeklyGoal ?? null, scene: settings.scene ?? 'garden', backgroundMode, landscape, inheritedBackground, titleBadge: settings.titleBadge ?? false, bodyType: bodyTypeOf(settings.bodyType).id, homePose: studioPoseOf(settings.homePose).id, homePoseBack: settings.homePoseBack === true, maleHomePose: studioPoseOf(settings.maleHomePose, 'studio').id, maleHomePoseBack: settings.maleHomePoseBack === true, wardrobe, storyPin: settings.storyPin ?? null, storyReplies: { ...storyReplies }, profile, dataSafety, insightHistory },
   };
 }

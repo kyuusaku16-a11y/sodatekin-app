@@ -19,6 +19,8 @@ import { ALBUM_ART, albumNextText, albumProgress, albumThumbnail, albumURL } fro
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shortDate = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 const fullDate = date => `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
+const dayWithWeekday = new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric', weekday:'short', timeZone:'Asia/Tokyo' });
+export const calendarDayLabel = day => dayWithWeekday.format(new Date(day + 'T00:00:00Z'));
 const number = n => new Intl.NumberFormat('ja-JP').format(n);
 
 export function dayHistoryScrollOffset(button, headerBottom, dialogBottom, noticeTop = button.top) {
@@ -78,7 +80,7 @@ function calendarSection(state, date, month) {
     const kg = weights.get(day);
     const labels = kinds.map(kind => kind === 'rest' && !rests.has(day) ? '休養モード' : marks[kind][1]);
     if (kg !== undefined) labels.unshift('体重' + kg.toFixed(1) + 'kg');
-    const label = `${fullDate(day)} ${labels.join('・') || (day > date ? 'これから' : '記録なし')}`;
+    const label = `${calendarDayLabel(day)} ${labels.join('・') || (day > date ? 'これから' : '記録なし')}`;
     const current = day === date ? ' aria-current="date"' : '';
     const measurement = kg === undefined ? '' : `<span class="calendar-weight" aria-hidden="true">${kg.toFixed(1)}</span>`;
     const symbols = kinds.length ? `<span class="calendar-marks" aria-hidden="true">${kinds.map(kind => marks[kind][0]).join('')}</span>` : '';
@@ -88,13 +90,15 @@ function calendarSection(state, date, month) {
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
     return `<li${i === 0 ? ` style="grid-column-start:${weekday + 1}"` : ''}>${cell}</li>`;
   }).join('');
-  return `<section class="journey-diet-card"><div class="diet-card-heading"><h2 class="calendar-month-title" aria-label="${year}年${monthNumber}月の続いた日　${days.size}日">${year}年${monthNumber}月<small>続いた日 <strong>${days.size}日</strong></small></h2><div class="month-nav">
-    <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月">‹</button>
-    <button type="button" data-action="calendar-month" data-id="next" aria-label="次月">›</button></div></div>
+  const hasEntries = days.size > 0 || state.restDays.some(day => day >= first && day <= through);
+  return `<section class="journey-diet-card calendar-card"><div class="diet-card-heading"><h2 id="calendar-month-title" class="calendar-month-title" aria-label="${year}年${monthNumber}月の続いた日　${days.size}日"><span class="calendar-year">${year}年</span>${monthNumber}月<small>続いた日 <strong>${days.size}日</strong></small></h2><div class="month-nav" role="group" aria-label="表示する月">
+    <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月" aria-describedby="calendar-month-title">${icon('chevron', 'calendar-prev')}</button>
+    <button type="button" data-action="calendar-month" data-id="current" aria-label="今月に戻る" aria-describedby="calendar-month-title">今月</button>
+    <button type="button" data-action="calendar-month" data-id="next" aria-label="次月" aria-describedby="calendar-month-title">${icon('chevron')}</button></div></div>
     <p class="calendar-key"><span>体重（kg）</span>${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}</p>
     <div class="calendar-weekdays" aria-hidden="true">${[...'日月火水木金土'].map(day => `<span>${day}</span>`).join('')}</div>
     <ol class="record-calendar" aria-label="${year}年${monthNumber}月の記録" aria-describedby="calendar-hint">${cells}</ol>
-    <p class="calendar-hint" id="calendar-hint">記録のある日を選ぶと内訳が開きます。</p></section>`;
+    <p class="calendar-hint" id="calendar-hint">${hasEntries ? '記録のある日を選ぶと内訳が開きます。' : 'この月の記録はまだありません。'}</p></section>`;
 }
 
 // 成功の基準（続いた日）を、責めない言い方で4週間ぶん振り返る。

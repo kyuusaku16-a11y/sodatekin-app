@@ -80,6 +80,8 @@
 
   .calendar-month-title small { display: block; margin-inline-start: 0; }
   .calendar-month-title strong { color: var(--text); }
+  .calendar-card { padding: 14px 8px 10px; }
+  .calendar-card :is(.diet-card-heading,.calendar-key,.calendar-hint) { padding-inline: 4px; }
   .month-nav button { min-width: 44px; }
 
   #modal .modal-header > .icon-button { width: 44px; height: 44px; margin-block: 0; }

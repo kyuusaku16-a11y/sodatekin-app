@@ -1,8 +1,9 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01326-20261208-records-only';
+const CACHE = 'sodatekin-app-v01327-20261208-workout-routines';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
+  './src/workout-routines.js', './src/workout-routines-view.js', './src/workout-routines.css',
   './src/assets/character/manager.webp', './src/xp-label.js', './src/weight-chart.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/today-log.js', './src/home-diet.css', './src/mobile.css', './src/weights.js', './src/diet-summary.js',
   './src/training-notebook.js', './src/training-notebook-view.js', './src/training-notebook.css',
   './src/studio.css', './src/studio-character.js', './src/studio-registration.js', './src/assets/character/studio-f-ink-hd.webp', './src/assets/character/studio-f-portrait.webp', './src/assets/scenes/studio.webp', './src/assets/scenes/background-previews.webp',
