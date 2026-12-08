@@ -4,6 +4,7 @@ import { caloriePreview, calorieSetupFields, profileDraft, profileField } from '
 import { homeLogo, pageTitle, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, refreshWeightEntry } from './home-view.js';
 import { continuedDays, continuedDates, firstRecordOn, todayChecks } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
+import { weightChartSVG } from './weight-chart.js';
 import { xpSummaryLabel } from './xp-label.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
 import { notebookPages } from './training-notebook.js';
@@ -1743,6 +1744,16 @@ document.addEventListener('click', event => {
   event.preventDefault();
   const { action, id: itemId } = target.dataset;
   if (tab === 'menu' && target.closest('.app-menu')) target.focus({ preventScroll:true });
+  if (action === 'chart-range') {
+    const range = itemId === 'all' ? 'all' : Number(itemId);
+    if (range === chartRange) return;
+    chartRange = range;
+    for (const button of target.parentElement.querySelectorAll('[data-action="chart-range"]')) {
+      button.setAttribute('aria-pressed', String(button === target));
+    }
+    $('#weight-chart-content').innerHTML = weightChartSVG(state.weights, today(), chartRange);
+    return;
+  }
   if (action === 'count-up' || action === 'count-down') {
     const input = target.form.elements.count;
     const step = countStep(exById(itemId).unit);
@@ -1960,9 +1971,6 @@ document.addEventListener('click', event => {
       $('#weight-chart-title').focus({ preventScroll: true });
       $('#weight-chart-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
       break;
-    case 'chart-range':
-      chartRange = itemId === 'all' ? 'all' : Number(itemId);
-      render(); break;
     case 'continuity-copy': copyContinuity(); break;
     case 'calendar-month': {
       const current = today().slice(0, 7);

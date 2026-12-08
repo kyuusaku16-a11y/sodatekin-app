@@ -2,6 +2,18 @@ import { dayNumber, shiftDate } from './model.js';
 import { weightTrend } from './diet-summary.js';
 import { latestWeight } from './weights.js';
 
+function weightLevels(min, max) {
+  const low = Math.round(min * 10), high = Math.round(max * 10);
+  if (low === high) return [high + 10, high, high - 10];
+  // Integer tenths keep every tick and point on exactly the same scale.
+  const step = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(value => value * 5 >= high - low);
+  const center = Math.round((low + high) / (2 * step)) * step;
+  const padding = high - low < 20 ? 10 : 0;
+  const bottom = Math.min(center - padding, Math.floor(low / step) * step);
+  const top = Math.max(center + padding, Math.ceil(high / step) * step);
+  return Array.from({ length: 1 + (top - bottom) / step }, (_, i) => top - i * step);
+}
+
 export function weightChartSVG(weights, date, range) {
   const from = range === 'all' ? '' : shiftDate(date, 1 - range);
   const rows = weights.filter(row => row.date >= from && row.date <= date)
@@ -28,32 +40,36 @@ export function weightChartSVG(weights, date, range) {
     const { average, count } = weightTrend(history, row.date);
     min = Math.min(min, row.kg, average);
     max = Math.max(max, row.kg, average);
-    return { ...row, average, count };
+    return { ...row, day:dayNumber(row.date), average, count };
   });
-  // Use tenths of a kg so each labelled gridline is at its exact displayed value.
-  const low = Math.round(min * 10), high = Math.round(max * 10);
-  const middle = Math.round((low + high) / 2), halfRange = Math.max(10, Math.ceil((high - low) / 2));
-  const left = 57, right = 299, top = 14, bottom = 106;
-  const x = day => (span ? left + (right - left) * (dayNumber(day) - firstDay) / span : (left + right) / 2).toFixed(2);
-  const y = kg => (bottom - (bottom - top) * (Math.round(kg * 10) - middle + halfRange) / (2 * halfRange)).toFixed(2);
+  const levels = weightLevels(min, max);
+  const low = levels.at(-1), high = levels[0];
+  const left = 48, right = 303, top = 13, bottom = 139;
+  const dayWidth = (right - left) / Math.max(1, span);
+  const x = day => (span ? left + dayWidth * (day - firstDay) : (left + right) / 2).toFixed(2);
+  const y = kg => (bottom - (bottom - top) * (Math.round(kg * 10) - low) / (high - low)).toFixed(2);
   const segments = [];
   const dots = samples.map((row, i) => {
-    const point = { x:x(row.date), measured:y(row.kg), average:y(row.average) };
-    if (!i || dayNumber(row.date) - dayNumber(samples[i - 1].date) > 7) segments.push([]);
+    const point = { x:x(row.day), measured:y(row.kg), average:y(row.average) };
+    const previousGap = i ? row.day - samples[i - 1].day : Infinity;
+    const nextGap = samples[i + 1] ? samples[i + 1].day - row.day : Infinity;
+    if (previousGap > 7) segments.push([]);
     segments.at(-1).push(point);
-    return `<circle cx="${point.x}" cy="${point.measured}" r="3.2"><title>${row.date} · ${row.kg.toFixed(1)}kg</title></circle>`;
+    const radius = Math.min(2.8, Math.max(0.85, Math.min(previousGap, nextGap) * dayWidth / 3));
+    const marker = i === samples.length - 1 ? 'r="3.9" class="latest-point"' : `r="${radius.toFixed(2)}"`;
+    return `<circle cx="${point.x}" cy="${point.measured}" ${marker}><title>${row.date} · ${row.kg.toFixed(1)}kg</title></circle>`;
   });
   const runs = segments.filter(points => points.length > 1);
   const lines = series => runs.map(points => `<polyline points="${points.map(p => p.x + ',' + p[series]).join(' ')}"/>`).join('');
-  const levels = [middle + halfRange, middle, middle - halfRange].map(tenths => tenths / 10);
-  const grid = levels.map(kg => `<line x1="${left}" x2="${right}" y1="${y(kg)}" y2="${y(kg)}"/>`).join('');
-  const weightLabels = levels.map(kg => `<text x="${left - 9}" y="${y(kg)}" dy=".35em" text-anchor="end">${kg.toFixed(1)}</text>`).join('');
+  const grid = levels.map(level => `<line x1="${left}" x2="${right}" y1="${y(level / 10)}" y2="${y(level / 10)}"/>`).join('');
+  const weightLabels = levels.map(level => `<text x="${left - 6}" y="${y(level / 10)}" dy=".35em" text-anchor="end">${(level / 10).toFixed(1)}</text>`).join('');
   const dates = [start];
-  if (span >= 2) dates.push(shiftDate(start, Math.round(span / 2)));
+  if (span >= 7) dates.push(shiftDate(start, Math.round(span / 3)), shiftDate(start, Math.round(2 * span / 3)));
+  else if (span >= 2) dates.push(shiftDate(start, Math.round(span / 2)));
   if (span) dates.push(date);
   const showYears = start.slice(0, 4) !== date.slice(0, 4);
   const dateTicks = dates.map(day => {
-    const position = x(day), label = Number(day.slice(5, 7)) + '/' + Number(day.slice(8));
+    const position = x(dayNumber(day)), label = Number(day.slice(5, 7)) + '/' + Number(day.slice(8));
     const year = showYears ? `<tspan x="${position}" dy="1.1em">${day.slice(0, 4)}年</tspan>` : '';
     return `<line class="chart-axis" stroke="currentColor" x1="${position}" x2="${position}" y1="${bottom}" y2="${bottom + 4}"/><text x="${position}" y="${bottom + 21}" text-anchor="middle">${label}${year}</text>`;
   }).join('');
@@ -62,13 +78,13 @@ export function weightChartSVG(weights, date, range) {
   const description = `${period}（${start}〜${date}）。最新 ${latest.date}、${latest.kg.toFixed(1)}kg。${latest.count > 1 ? `最新記録日の7日平均 ${latest.average.toFixed(1)}kg。` : ''}`;
   const { diff } = weightTrend(weights, latest.date);
   const change = diff === null ? '' : diff === 0 ? '先週と同じ' : `先週より ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}kg`;
-  const reading = `<p class="weight-reading"><span><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time>の実測 <strong>${latest.kg.toFixed(1)}kg</strong></span>${latest.count > 1 ? `<span>7日平均 <b>${latest.average.toFixed(1)}kg</b>（${latest.count}件）</span>` : ''}${change ? `<span>7日平均の比較 · ${change}</span>` : ''}</p>`;
-  return reading + `<svg xmlns="http://www.w3.org/2000/svg" class="weight-chart" viewBox="0 0 330 ${showYears ? 154 : 134}" role="img" aria-label="${description}">
+  const reading = `<dl class="weight-reading"><div><dt>最新の実測</dt><dd><strong>${latest.kg.toFixed(1)}<small> kg</small></strong><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time></dd></div>${latest.count > 1 || change ? `<div><dt>7日平均 <small>（${latest.count}件）</small></dt><dd><b>${latest.average.toFixed(1)}<small> kg</small></b>${change ? `<span>${change}</span>` : ''}</dd></div>` : ''}</dl>`;
+  const legend = `<p class="chart-key"><span><i class="measured-key" aria-hidden="true"></i>実測（kg）</span>${runs.length ? '<span><i class="average-key" aria-hidden="true"></i>7日平均</span>' : ''}</p>`;
+  return reading + `<div class="weight-plot">${legend}<svg xmlns="http://www.w3.org/2000/svg" class="weight-chart" viewBox="0 0 330 ${showYears ? 187 : 167}" role="img" aria-label="${description}">
     <title>${description}</title>
     <g class="chart-axis" stroke="currentColor">${grid}</g>
     <g class="chart-label" fill="currentColor">${weightLabels}${dateTicks}</g>
-    <g class="chart-measured" fill="none" stroke="currentColor" stroke-width="1.8">${lines('measured')}</g>
-    <g class="chart-average" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 4">${lines('average')}</g>
-    <g class="weight-points" fill="currentColor">${dots.join('')}</g></svg>
-    <p class="chart-key"><span><i class="measured-key" aria-hidden="true"></i>実測（kg）</span>${runs.length ? '<span><i class="average-key" aria-hidden="true"></i>7日平均</span>' : ''}</p>`;
+    <g class="chart-measured" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">${lines('measured')}</g>
+    <g class="chart-average" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="5 3" stroke-linejoin="round">${lines('average')}</g>
+    <g class="weight-points" fill="currentColor">${dots.join('')}</g></svg></div>`;
 }

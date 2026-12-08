@@ -52,9 +52,9 @@ export function journeyPeek(journey) {
 function weightSection(weights, date, range) {
   const hasMeasurement = weights.some(row => row.date <= date);
   const controls = hasMeasurement
-    ? `<div class="chart-period" role="group" aria-label="表示期間">${[30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}">${value === 'all' ? '全期間' : value + '日'}</button>`).join('')}</div>`
+    ? `<div class="chart-period" role="group" aria-label="表示期間">${[30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}" aria-controls="weight-chart-content">${value === 'all' ? '全期間' : value + '日'}</button>`).join('')}</div>`
     : '<button type="button" class="button button-primary" data-action="weight-entry">最初の体重を記録</button>';
-  return `<section class="journey-diet-card" id="weight-chart-panel" aria-labelledby="weight-chart-title"><div class="diet-card-heading"><h2 id="weight-chart-title" tabindex="-1">体重グラフ</h2>${controls}</div>${weightChartSVG(weights, date, range)}</section>`;
+  return `<section class="journey-diet-card" id="weight-chart-panel" aria-labelledby="weight-chart-title"><div class="diet-card-heading"><h2 id="weight-chart-title" tabindex="-1">体重グラフ</h2>${controls}</div><div id="weight-chart-content">${weightChartSVG(weights, date, range)}</div></section>`;
 }
 
 function calendarSection(state, date, month) {
