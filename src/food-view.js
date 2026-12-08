@@ -137,7 +137,7 @@ export function mealSlotField(selected, allowUnassigned = false) {
 export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, entryTools, previous, previousDateLabel, canReuse, button }) {
   const slots = Object.entries(MEAL_SLOTS).map(([key, label]) => {
     const count = meals.filter(meal => meal.mealSlot === key).length;
-    return `<button type="button" data-action="meal-slot" data-id="${key}" aria-pressed="${selected === key}"><strong>${label}</strong><small>${count ? count + '品' : '記録なし'}</small></button>`;
+    return `<button type="button" data-action="meal-slot" data-id="${key}" aria-pressed="${selected === key}"><strong>${label}</strong><small${count ? '' : ' class="empty-slot-count"'}>${count ? count + '品' : '記録なし'}</small></button>`;
   });
   const items = meals.filter(meal => meal.mealSlot === selected);
   const names = items.slice(0, 2).map(meal => meal.name).join('・') + (items.length > 2 ? ` ほか${items.length - 2}品` : '');

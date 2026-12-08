@@ -1,0 +1,103 @@
+/* The logo and date scroll with the rest of the page. */
+.page-title-row {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "title date";
+  align-items: center; gap: 6px 12px; width: 100%;
+}
+.page-title-row h1 { grid-area: title; }
+.page-title-row .brand { display: none; grid-area: logo; }
+.journey-heading { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "title jump date"; align-items: center; gap: 6px 12px; }
+.journey-heading .page-title-row { display: contents; }
+.chart-jump { grid-area: jump; justify-self: start; min-height: 44px; font-size: calc(13 * var(--type-unit)); }
+#weight-chart-panel { scroll-margin-top: 12px; }
+.page-date { grid-area: date; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 12px; }
+.page-date time { order: 0; color: var(--text-muted); font-size: calc(14 * var(--type-unit)); font-variant-numeric: tabular-nums; }
+.today-heading::after { content: none; }
+.view-food .page-heading > div { flex: 1; }
+.calendar-month-title small { display: inline-block; margin-inline-start: 12px; font-size: calc(14 * var(--type-unit)); color: var(--text-muted); font-weight: 500; }
+.nutrition-source { margin-block: 16px; color: var(--text-muted); }
+.nutrition-source summary { width: fit-content; min-height: 44px; align-content: center; cursor: pointer; }
+.nutrition-source p { margin: 0 0 8px; line-height: 1.7; }
+.menu-heading { margin: 0 0 16px; }
+.workout-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.workout-toolbar .workout-modes { margin-bottom: 0; }
+.display-mode-options {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px;
+  margin: 8px 0; padding: 4px; background: var(--accent-soft); border-radius: 12px;
+}
+.display-mode-options button { min-height: 44px; padding: 6px 8px; border-radius: 9px; color: var(--text-muted); font-weight: 600; }
+.display-mode-options button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+@media (min-width: 761px) {
+  .view-home .diet-home.records-home { display: flex; max-width: 760px; }
+}
+
+@media (max-width: 760px) {
+  body { font-size: calc(15 * var(--type-unit)); }
+  main {
+    --page-gutter: clamp(12px, 4vw, 20px);
+    padding: max(8px, env(safe-area-inset-top)) max(var(--page-gutter), env(safe-area-inset-right)) var(--mobile-bottom-space) max(var(--page-gutter), env(safe-area-inset-left));
+  }
+  .page-title-row {
+    grid-template-areas: "logo date" "title title";
+    grid-template-columns: minmax(0,1fr) minmax(0,auto);
+  }
+  .page-title-row .brand { display: flex; width: min(150px,100%); }
+  .journey-heading { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "logo date" "title jump"; }
+  .chart-jump { justify-self: end; }
+  .page-title-row .brand img { width: 100%; }
+  .page-date { flex-direction: column; align-items: flex-end; gap: 0; }
+  .page-date time { color: var(--text); font-weight: 600; }
+  .page-title-row h1 { margin: 0; font-size: calc(24 * var(--type-unit)); line-height: 1.35; }
+  .menu-heading, .view-journey .journey-heading, .workout-log-heading, .view-food .page-heading, .today-heading {
+    margin: 0 0 12px;
+  }
+  .view-food .page-heading p { display: none; }
+  .today-heading .page-title-row { grid-template-areas: "logo date"; }
+  .today-heading h1, .meal-entry-heading, .meal-slots .empty-slot-count {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .view-home .hero-panel .partner-copy { padding: 10px 14px; border-top: 1px solid var(--line); border-bottom: 0; }
+  .view-home .hero-panel .partner-speech { margin: 0; padding: 0; font-size: calc(15 * var(--type-unit)); line-height: 1.65; }
+  .view-home .hero-panel button.partner-speech { min-height: 44px; }
+  .view-home .hero-panel h2.partner-name, .home-log-heading h2 { font-size: calc(19 * var(--type-unit)); }
+  .home-today .record-copy strong, .menu-row > span { font-size: calc(15 * var(--type-unit)); }
+  .page-footer { font-size: calc(12 * var(--type-unit)); padding-top: 12px; }
+  .page-footer .footer-brand { display: none; }
+
+  .workout-toolbar { gap: 8px; margin-bottom: 12px; }
+  .workout-modes { flex: 1 1 auto; }
+  .workout-modes button { flex: 1; padding: 6px 9px; font-size: calc(14 * var(--type-unit)); }
+  .workout-heading-tools .button { min-height: 48px; padding: 6px 10px; font-size: calc(13 * var(--type-unit)); }
+  .favorite-exercises .set-heading strong { font-size: calc(17 * var(--type-unit)); }
+  .quick-set-form:not(.with-weight) .set-reps-field { flex-basis: calc(92px + 5.25ch + 1.5em); }
+  .set-reference, .set-heading button { font-size: calc(13 * var(--type-unit)); }
+  .quick-set-grid { gap: 10px; }
+  .meal-slots button { min-height: 48px; padding: 5px 2px; line-height: 1.35; }
+  .meal-slots strong { font-size: calc(15 * var(--type-unit)); }
+  .meal-entry-body { padding: 12px 14px; }
+  .meal-entry-body .food-search { margin-top: 0; }
+  .food-catalog-bar .text-button, .meal-entry-methods > summary { font-size: calc(14 * var(--type-unit)); }
+
+  .calendar-month-title small { display: block; margin-inline-start: 0; }
+  .calendar-month-title strong { color: var(--text); }
+  .month-nav button { min-width: 44px; }
+
+  #modal .modal-header > .icon-button { width: 44px; height: 44px; margin-block: 0; }
+  #modal .modal-header { align-items: center; }
+  #modal .modal-header p:not(.eyebrow), #modal .field-help { font-size: calc(13 * var(--type-unit)); }
+  #modal :is(.button-primary,.field), #weight-form [data-previous-weight] { font-size: calc(15 * var(--type-unit)); }
+  #weight-form [data-previous-weight] { text-decoration: underline; text-underline-offset: 3px; }
+  #modal:not(.weight-keyboard):has(#weight-form) {
+    inset: auto 0 0; margin: 0 auto; width: min(100%, 500px); max-width: 100%;
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top))); border-radius: 20px 20px 0 0;
+  }
+  #modal:has(#weight-form) .modal-content { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  #weight-form .weight-save { min-height: 50px; }
+}
+
+@media (max-width: 360px) {
+  .workout-modes button { padding-inline: 5px; }
+  .workout-heading-tools [data-action=timer] { width: 48px; padding: 0; gap: 0; font-size: 0; }
+  .workout-heading-tools [data-action=timer] .icon { width: 20px; height: 20px; }
+  .quick-set-form:not(.with-weight) .set-submit { padding-inline: 6px; }
+}

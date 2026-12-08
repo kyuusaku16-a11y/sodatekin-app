@@ -7,8 +7,6 @@
 .view-home .diet-home .partner-speech:only-child { grid-column: 1 / -1; }
 /* Keep the portrait stable while the artwork loads. */
 .view-home .diet-home .partner-scene { min-height:calc(var(--hero-body-height) + 22px); }
-.home-date { order:2; display:flex; flex-wrap:wrap; align-items:baseline; justify-content:flex-end; gap:2px 12px; }
-.studio-heading .home-date time { order:0; }
 .home-readings { display:inline-flex; flex-wrap:wrap; gap:4px; align-items:baseline; color:var(--text-muted); font-size:calc(12 * var(--type-unit)); }
 .home-readings strong { color:var(--text); font-variant-numeric:tabular-nums; }
 .journey-partner-records {
@@ -47,6 +45,7 @@
 .home-log-heading h2 { margin:0; font-size:calc(18 * var(--type-unit)); }
 .home-log-heading h2 small { margin-left:4px; color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-weight:500; }
 .home-log-heading .text-button, .home-today-more summary { min-height:44px; }
+.home-log-heading a { font-size:calc(13 * var(--type-unit)); text-decoration:none; }
 .home-today-more summary { align-content:center; padding-block:9px; color:var(--accent); cursor:pointer; }
 .home-today .record-row { padding:6px 0; }
 .home-today .record-copy > strong { font-size:calc(14 * var(--type-unit)); }
@@ -74,8 +73,6 @@
 .workout-modes button[aria-pressed=true] { background:var(--accent); color:var(--accent-ink); }
 .favorite-exercises > .text-button, #weight-form [data-previous-weight] { min-height:44px; }
 #weight-form [data-previous-weight][hidden],#weight-form [data-weight-status]:empty { display:none; }
-.mobile-home-link { display:inline-flex; align-items:center; gap:7px; min-height:44px; color:var(--text); font-size:calc(14 * var(--type-unit)); font-weight:600; }
-.mobile-home-link .icon { width:19px; height:19px; color:var(--accent); }
 .preference-toggle { width:100%; min-height:48px; gap:14px; text-align:left; background:transparent; color:var(--text); }
 .preference-toggle .switch { flex:none; }
 #weight-form { display:grid; gap:8px; }
@@ -192,6 +189,7 @@
     container-type:inline-size; font-size:calc(13 * var(--type-unit)); line-height:1.25;
   }
   .sidebar .navigation .nav-item > span { font-size:min(1em,24cqi); }
+  .sidebar .navigation .nav-item[data-id="journey"] > span { font-size:min(1em,19.5cqi); }
   .sidebar .nav-item > .icon:first-child { width:23px; height:23px; stroke-width:2; }
   .sidebar .navigation .nav-item.active { color:var(--accent-ink); background:var(--accent); }
   .sidebar .navigation .nav-item.active > .icon:first-child { color:inherit; }

@@ -1,3 +1,4 @@
+import { today } from './model.js';
 import { latestWeight } from './weights.js';
 import { icon } from './character.js';
 import { calorieComparison } from './calorie-view.js';
@@ -5,13 +6,21 @@ import { NUTRIENTS, nutrientText } from './foods.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+export const homeLogo = '<a href="#home" class="brand" data-action="home" aria-label="BODYARC ホームへ"><img src="./src/assets/bodyarc-logo.svg" width="1477" height="266" alt="BODYARC"></a>';
+const headingDate = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'short' });
+
+export function pageTitle(title, day = today(), continued = null) {
+  const date = headingDate.format(new Date(day + 'T00:00:00+09:00'));
+  return `<div class="page-title-row">${homeLogo}<div class="page-date"><time datetime="${day}">${date}</time>${continued ? homeReadings(continued) : ''}</div><h1>${esc(title)}</h1></div>`;
+}
+
 export function sakuraMessage(line) {
   return `<span class="manager-reply"><img src="./src/assets/character/manager.webp" width="368" height="480" alt=""><span><strong>サクラ</strong><small>マネージャー</small><span class="manager-line">${esc(line)}</span></span></span>`;
 }
 
 export function sakuraHomeLine(checks, { first, resting }) {
   if (checks.workoutSets) return 'おつかれさま！ 筋トレの「内訳」で、今日のセットを見返せるよ。';
-  if (checks.weightKg !== null) return '今日の体重、残せたね。「グラフ」でこれまでの変化を見られるよ。';
+  if (checks.weightKg !== null) return '今日の体重、残せたね。「カレンダー」の体重グラフでこれまでの変化を見られるよ。';
   if (checks.mealCount) return '今日の食事、残せたね。量を直したいときは、食品の「編集」を押してね。';
   if (resting) return '今日はゆっくり過ごそう。記録したいものがあれば、いつでも声をかけてね。';
   if (first) return '今日はどれを記録する？ ひとつ選んでね。';

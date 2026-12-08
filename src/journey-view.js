@@ -2,6 +2,7 @@ import { partnerNameOf } from './body-types.js';
 import { exerciseById, exerciseDisplayName, exercisesFor } from './exercise-catalog.js';
 import { isPaused, shiftDate, today } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
+import { pageTitle } from './home-view.js';
 import { weightChartSVG } from './weight-chart.js';
 import { notebookPages } from './training-notebook.js';
 import { notebookShelf } from './training-notebook-view.js';
@@ -39,7 +40,7 @@ export function exerciseHistoryContent(days, id, state) {
   const ex = options.find(option => option.id === id) || options[0];
   if (!ex) return '<p>筋トレを記録すると、種目ごとの実施量がここに残ります。</p>';
   const matches = days.filter(day => day.exerciseId === ex.id);
-  return `<label class="field">種目を選ぶ<select id="history-exercise">${options.map(option => `<option value="${option.id}" ${option.id === ex.id ? 'selected' : ''}>${esc(exerciseDisplayName(option))}</option>`).join('')}</select></label><div class="exercise-day-totals"><p>${esc(exerciseDisplayName(ex))}を記録した${matches.length}日${matches.length > 5 ? 'のうち、直近5日' : ''}</p><ul>${matches.slice(0,5).map(row => `<li><time datetime="${row.date}">${fullDate(row.date)}</time><span><strong>${number(row.volume)}${ex.unit}</strong> · ${number(row.sets)}セット${row.weight !== null ? ` · 最大${number(row.weight)}kg` : ''}</span></li>`).join('')}</ul><p>同じ日のセットを合計しています。食事やゲーム内のXPは含みません。</p></div>`;
+  return `<label class="field">種目を選ぶ<select id="history-exercise">${options.map(option => `<option value="${option.id}" ${option.id === ex.id ? 'selected' : ''}>${esc(exerciseDisplayName(option))}</option>`).join('')}</select></label><div class="exercise-day-totals"><p>${esc(exerciseDisplayName(ex))}を記録した${matches.length}日${matches.length > 5 ? 'のうち、直近5日' : ''}</p><ul>${matches.slice(0,5).map(row => `<li><time datetime="${row.date}">${fullDate(row.date)}</time><span><strong>${number(row.volume)}${ex.unit}</strong> · ${number(row.sets)}セット${row.weight !== null ? ` · 最大${number(row.weight)}kg` : ''}</span></li>`).join('')}</ul><p>同じ日のセットを合計しています。${state?.settings?.recordsOnly ? '' : '食事やゲーム内のXPは含みません。'}</p></div>`;
 }
 export function journeyPeek(journey) {
   const last = journey.memories[0];
@@ -51,7 +52,7 @@ function weightSection(weights, date, range) {
   const controls = hasMeasurement
     ? `<div class="chart-period" role="group" aria-label="表示期間">${[30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}">${value === 'all' ? '全期間' : value + '日'}</button>`).join('')}</div>`
     : '<button type="button" class="button button-primary" data-action="weight-entry">最初の体重を記録</button>';
-  return `<section class="journey-diet-card"><div class="diet-card-heading"><h2>体重グラフ</h2>${controls}</div>${weightChartSVG(weights, date, range)}</section>`;
+  return `<section class="journey-diet-card" id="weight-chart-panel" aria-labelledby="weight-chart-title"><div class="diet-card-heading"><h2 id="weight-chart-title" tabindex="-1">体重グラフ</h2>${controls}</div>${weightChartSVG(weights, date, range)}</section>`;
 }
 
 function calendarSection(state, date, month) {
@@ -87,13 +88,13 @@ function calendarSection(state, date, month) {
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
     return `<li${i === 0 ? ` style="grid-column-start:${weekday + 1}"` : ''}>${cell}</li>`;
   }).join('');
-  return `<section class="journey-diet-card"><div class="diet-card-heading"><h2>${year}年${monthNumber}月の続いた日　${days.size}日</h2><div class="month-nav">
+  return `<section class="journey-diet-card"><div class="diet-card-heading"><h2 class="calendar-month-title" aria-label="${year}年${monthNumber}月の続いた日　${days.size}日">${year}年${monthNumber}月<small>続いた日 <strong>${days.size}日</strong></small></h2><div class="month-nav">
     <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月">‹</button>
     <button type="button" data-action="calendar-month" data-id="next" aria-label="次月">›</button></div></div>
-    <p class="calendar-hint" id="calendar-hint">記録のある日を選ぶと、その日の内訳が開きます。</p>
     <p class="calendar-key"><span>体重（kg）</span>${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}</p>
     <div class="calendar-weekdays" aria-hidden="true">${[...'日月火水木金土'].map(day => `<span>${day}</span>`).join('')}</div>
-    <ol class="record-calendar" aria-label="${year}年${monthNumber}月の記録" aria-describedby="calendar-hint">${cells}</ol></section>`;
+    <ol class="record-calendar" aria-label="${year}年${monthNumber}月の記録" aria-describedby="calendar-hint">${cells}</ol>
+    <p class="calendar-hint" id="calendar-hint">記録のある日を選ぶと内訳が開きます。</p></section>`;
 }
 
 // 成功の基準（続いた日）を、責めない言い方で4週間ぶん振り返る。
@@ -133,7 +134,24 @@ function badgeCollection(badges) {
   return `<section class="memory-badges"><h3>記録のバッジ <small>${badges.length}個</small></h3><ul>${items.join('')}</ul></section>`;
 }
 
+function weeklyPace(week, digest) {
+  const max = Math.max(1, ...week.parts.map(p => p.sets));
+  return `<section class="week-card" aria-labelledby="week-title"><div class="section-heading"><div><h2 id="week-title" tabindex="-1">今週のペース</h2><p>${shortDate(week.start)} — ${shortDate(week.end)}</p></div><button class="text-button" data-action="weekly-goal">${week.goal ? '目標を変更' : '目標を決める'}</button></div>
+      <div class="week-summary"><strong>${week.trainedDays}<small>${week.goal ? ` / ${week.goal}日` : ' 日の筋トレ'}</small></strong><span>${week.goal && week.trainedDays >= week.goal ? '今週の目標、達成！' : week.goal ? '自分で決めたペースで。' : '目標は、決めなくても大丈夫。'}</span></div>
+      <div class="week-days">${week.days.map((d, i) => `<div class="week-day ${d.trained ? 'is-trained' : d.rest ? 'is-rest' : ''} ${d.today ? 'is-today' : ''} ${d.future ? 'is-future' : ''}" aria-label="${fullDate(d.date)} ${d.trained ? `筋トレ${d.sets}セット` : d.rest ? '休養' : d.future ? 'これから' : '記録なし'}${d.trained && d.rest ? '・休養も記録' : ''}"><span>${['月','火','水','木','金','土','日'][i]}</span><b>${d.trained ? icon('check') : d.rest ? icon('moon') : Number(d.date.slice(8))}</b>${d.today ? '<small>今日</small>' : '<small></small>'}</div>`).join('')}</div>
+      <div class="week-legend"><span>${icon('check')}筋トレ</span><span>${icon('moon')}休養</span><span>空白の日も、積み重ねは残ります。</span></div>
+      ${week.sets ? `<details class="weekly-details" data-journey-section="week"><summary>今週の${week.sets}セットを振り返る</summary><div class="part-bars">${week.parts.map(p => `<div class="part-bar"><span>${p.name}</span><div><i style="width:${p.sets / max * 100}%"></i></div><b>${p.sets}</b></div>`).join('')}</div><p>関連する部位ごとのセット数。1種目が複数の部位に含まれます。</p></details>` : '<p class="week-empty">記録した筋トレや休養日が、ここに並びます。</p>'}
+      ${digest ? weeklyDigestEntry(digest) : ''}
+    </section>`;
+}
+
 export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7) } = {}) {
+  const overview = `<header class="journey-heading">${pageTitle('カレンダー', date)}
+    <button type="button" class="text-button chart-jump" data-action="show-weight-chart" aria-controls="weight-chart-panel">体重グラフを見る <span aria-hidden="true">↓</span></button></header>
+    ${calendarSection(state, date, month)}
+    ${weightSection(state.weights, date, range)}
+    ${continuitySection(state, date)}`;
+  if (state.settings.recordsOnly) return overview + exerciseHistoryEntry(trainingDays, state) + weeklyPace(week, null);
   const baseline = comparisonAt(compareBefore && before ? 'before' : 'initial', summary, before);
   const grown = journey.grownParts;
   const topXP = Math.max(0, ...grown.map(p => summary.parts[p.id].xp));
@@ -141,11 +159,7 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
   const growthCaption = leaders.length
     ? `XPが最も多い部位は${leaders.map(p => p.name).join('・')}。累計 ${number(topXP)} XP`
     : '最初の筋トレで、鍛えた部位にXPが届きます。';
-  const max = Math.max(1, ...week.parts.map(p => p.sets));
-  return `<header class="journey-heading"><h1>グラフ</h1></header>
-    ${weightSection(state.weights, date, range)}
-    ${calendarSection(state, date, month)}
-    ${continuitySection(state, date)}
+  return `${overview}
     ${artAlbumCard(journey.days)}
     <section class="comparison-card" aria-labelledby="comparison-title">
       <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(partnerNameOf(state.settings))}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
@@ -159,13 +173,7 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     <details class="partner-archive" data-journey-section="archive"><summary>相棒との記録</summary>
     <div class="archive-links"><button type="button" class="text-button" data-action="companion-talk">相棒と話す</button>
     <button type="button" class="text-button" data-action="weekly-digest">今週の記録</button></div>
-    <section class="week-card" aria-labelledby="week-title"><div class="section-heading"><div><h2 id="week-title" tabindex="-1">今週のペース</h2><p>${shortDate(week.start)} — ${shortDate(week.end)}</p></div><button class="text-button" data-action="weekly-goal">${week.goal ? '目標を変更' : '目標を決める'}</button></div>
-      <div class="week-summary"><strong>${week.trainedDays}<small>${week.goal ? ` / ${week.goal}日` : ' 日の筋トレ'}</small></strong><span>${week.goal && week.trainedDays >= week.goal ? '今週の目標、達成！' : week.goal ? '自分で決めたペースで。' : '目標は、決めなくても大丈夫。'}</span></div>
-      <div class="week-days">${week.days.map((d, i) => `<div class="week-day ${d.trained ? 'is-trained' : d.rest ? 'is-rest' : ''} ${d.today ? 'is-today' : ''} ${d.future ? 'is-future' : ''}" aria-label="${fullDate(d.date)} ${d.trained ? `筋トレ${d.sets}セット` : d.rest ? '休養' : d.future ? 'これから' : '記録なし'}${d.trained && d.rest ? '・休養も記録' : ''}"><span>${['月','火','水','木','金','土','日'][i]}</span><b>${d.trained ? icon('check') : d.rest ? icon('moon') : Number(d.date.slice(8))}</b>${d.today ? '<small>今日</small>' : '<small></small>'}</div>`).join('')}</div>
-      <div class="week-legend"><span>${icon('check')}筋トレ</span><span>${icon('moon')}休養</span><span>空白の日も、積み重ねは残ります。</span></div>
-      ${week.sets ? `<details class="weekly-details" data-journey-section="week"><summary>今週の${week.sets}セットを振り返る</summary><div class="part-bars">${week.parts.map(p => `<div class="part-bar"><span>${p.name}</span><div><i style="width:${p.sets / max * 100}%"></i></div><b>${p.sets}</b></div>`).join('')}</div><p>関連する部位ごとのセット数。1種目が複数の部位に含まれます。</p></details>` : '<p class="week-empty">記録した筋トレや休養日が、ここに並びます。</p>'}
-      ${digest ? weeklyDigestEntry(digest) : ''}
-    </section>
+    ${weeklyPace(week, digest)}
     ${exerciseHistoryEntry(trainingDays, state)}
     ${notebookShelf(notebookPages(trainingDays, state))}
     ${storySection(readStories(state, date))}
