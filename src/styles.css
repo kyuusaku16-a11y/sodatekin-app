@@ -26,6 +26,14 @@ html {
   --brass: #805d32;
   --mint: #376457;
   --lounge-rule: #d4d8df;
+  --medal-ribbon: #9685a8;
+  --medal-ribbon-light: #d3c4e0;
+  --gallery-wall: #39303a;
+  --gallery-surface: #24252e;
+  --gallery-line: #56505b;
+  --gallery-paper: #f6f0e8;
+  --gallery-muted: #c1bac3;
+  --gallery-brass: #dec49a;
   --danger: #a33339;
   --radius: 14px;
   /* Match the garment colors shown on the companion. */

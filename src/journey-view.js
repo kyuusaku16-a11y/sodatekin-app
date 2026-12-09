@@ -14,7 +14,7 @@ import { readStories } from './story.js';
 import { storySection } from './story-view.js';
 import { weeklyDigestEntry } from './weekly-digest-view.js';
 import { continuityReview } from './continuity.js';
-import { ALBUM_ART, albumNextText, albumProgress, albumThumbnail, albumURL } from './album.js';
+import { ALBUM_ART, GALLERY_PATH, albumNextText, albumProgress, albumThumbnail, albumURL } from './album.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shortDate = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
@@ -126,8 +126,8 @@ function artAlbumCard(days) {
     ? `<span class="album-cover earned" style="${albumThumbnail(earned.length - 1)}" role="img" aria-label="${latest.title}"></span>`
     : '<span class="album-cover first" aria-hidden="true"></span>';
   return `<section class="journey-diet-card art-album"><div>${cover}</div><div>
-    <h2>相棒の画集</h2><p class="album-count"><b>${earned.length}</b> / ${ALBUM_ART.length}枚</p>
-    <p>${albumNextText(days, next)}</p><a href="${albumURL()}" target="_blank" rel="noopener">画集を開く ↗</a></div></section>`;
+    <h2>ラウンジのひとこま</h2><p class="album-count">届いた原画 <b>${earned.length}</b> / ${ALBUM_ART.length}枚</p>
+    <p>${albumNextText(days, next)}</p><a href="${latest ? albumURL() : GALLERY_PATH + '?from=calendar#illustrations'}" target="_blank" rel="noopener">${latest ? '届いた原画を見る' : 'ラウンジ原画を見る'} ↗</a></div></section>`;
 }
 
 function badgeCollection(badges) {

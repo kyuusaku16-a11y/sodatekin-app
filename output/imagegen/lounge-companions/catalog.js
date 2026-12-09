@@ -83,3 +83,12 @@ const companions = {
   ]
 };
 const stages = ["はじめ","少し成長","成長中","たくましく","最大"];
+
+const scenes = {
+  female: [
+    ['窓辺のウォームアップ', 'warmup'], ['朝のコーヒー', 'coffee'],
+    ['ひと休み', 'seated'], ['お出迎え', 'welcome'], ['肩のストレッチ', 'stretch'],
+    ['水分補給', 'water'], ['靴ひもを結ぶ', 'laces'], ['振り返る', 'turn'],
+  ],
+  male: [['リストバンドを整える', 'bench'], ['窓辺のストレッチ', 'stretch']],
+};

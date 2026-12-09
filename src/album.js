@@ -54,9 +54,10 @@ export function albumNextText(days, next) {
   return 'あと' + (next.days - days) + '日で「' + next.title + '」';
 }
 
+export const GALLERY_PATH = './output/imagegen/lounge-companions/index.html';
+
 export function albumURL(art) {
-  const path = './output/imagegen/lounge-companions/index.html';
-  return path + (art ? '?art=' + encodeURIComponent(art.id) : '') + '#collection';
+  return GALLERY_PATH + (art ? '?art=' + encodeURIComponent(art.id) : '') + '#collection';
 }
 
 export function albumOriginal(art) {

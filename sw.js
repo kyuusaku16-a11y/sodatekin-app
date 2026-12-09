@@ -1,5 +1,5 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01327-20261208-workout-routines-weight-chart';
+const CACHE = 'sodatekin-app-v01328-20261209-lounge-gallery';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
@@ -70,7 +70,7 @@ const ASSETS = [
   './output/imagegen/lounge-companions/illustrations/album-previews.webp',
   './output/imagegen/lounge-companions/illustrations/female-previews.webp',
   './output/imagegen/lounge-companions/illustrations/male-previews.webp',
-  './src/badges.js', './src/album.js', './src/album-gallery.js',
+  './src/badges.js', './src/album.js', './src/album-gallery.js', './src/lounge-gallery.js', './src/lounge-gallery.css',
   './src/pose-growth.js', './src/pose-anatomy-male.js', './src/pose-anatomy-female.js',
   './src/studio-poses.js', './src/assets/character/poses/pose-thumbnails.webp', './src/assets/character/poses/welcome.webp', './src/assets/character/poses/stretch.webp', './src/assets/character/poses/rest.webp', './src/assets/character/poses/jacket.webp',
   './src/assets/character/poses/welcome-back.webp', './src/assets/character/poses/stretch-back.webp', './src/assets/character/poses/rest-back.webp', './src/assets/character/poses/jacket-back.webp',

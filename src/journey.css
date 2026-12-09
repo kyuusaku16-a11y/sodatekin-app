@@ -198,7 +198,7 @@
 .chart-period, .month-nav { display: flex; gap: 4px; }
 .art-album { display:grid; grid-template-columns:clamp(72px,18vw,105px) 1fr; align-items:center; gap:16px; }
 .album-cover { display:block; aspect-ratio:3/4; border-radius:6px; border:1px solid var(--line); }
-.album-cover.first { background:var(--surface) url('./assets/character/studio-f-portrait.webp') center/cover; }
+.album-cover.first { background:var(--surface) url('../output/imagegen/lounge-companions/illustrations/female-previews.webp') left top / 400% 200%; }
 .album-cover.earned { background-image:url('../output/imagegen/lounge-companions/illustrations/album-previews.webp'); }
 .art-album h2 { font-size:calc(18 * var(--type-unit)); }
 .art-album p { margin:4px 0; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }

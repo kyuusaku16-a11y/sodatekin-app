@@ -1,3 +1,4 @@
+import { GALLERY_PATH } from './album.js';
 import { COMPANION_TYPES, bodyTypeOf } from './body-types.js';
 import { characterSVG } from './character.js';
 import { PARTS } from './rules.js';
@@ -26,7 +27,7 @@ export function studioPoseOptions(parts, selected, back = false, bodyType = 'stu
     <input type="radio" name="homePose" value="${pose.id}" ${pose.id === selected ? 'checked' : ''} required>
     <span class="studio-pose-thumb" aria-hidden="true">${pose.image ? `<span class="studio-pose-swatch" style="--pose-x:${100 * (index - 1) / (count - 1)}%"></span>` : characterSVG(parts, { bodyType, preview: true, back })}</span>
     <span>${pose.name}</span></label>`).join('')}</fieldset>
-    <p class="pose-gallery-link"><a href="./output/imagegen/lounge-companions/index.html?companion=${bodyType === 'studio-f' ? 'female' : 'male'}" target="_blank" rel="noopener">相棒の画集を開く <small>（別タブ）</small></a></p>`;
+    <p class="pose-gallery-link"><a href="${GALLERY_PATH}?companion=${bodyType === 'studio-f' ? 'female' : 'male'}&amp;side=${back ? 'back' : 'front'}#poses" target="_blank" rel="noopener">ラウンジのひとこま・ポーズを見る <small>（別タブ）</small></a></p>`;
 }
 export function poseGrowthStages() {
   const choices = [['current', 'いまの成長'], ...SHAPE_ANCHORS.map((value, i) => [value, SHAPE_NAMES[i]])];

@@ -1,0 +1,224 @@
+// A classic script keeps the public artwork browsable when index.html is opened from disk.
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const base = '../../../src/assets/character/';
+  const localFile = location.protocol === 'file:';
+  const query = new URLSearchParams(location.search);
+  if (!localFile && query.has('art') && !location.hash) {
+    history.replaceState(history.state, '', location.href + '#collection');
+  }
+  let gender = query.get('companion') === 'male' ? 'male' : 'female';
+  let side = query.get('side') === 'back' ? 'back' : 'front';
+  const viewer = $('#viewer');
+  const previous = $('[data-turn="-1"]');
+  const next = $('[data-turn="1"]');
+  let currentCard;
+
+  function makeCard(name, src, preview) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'card';
+    button.dataset.src = src;
+    const caption = document.createElement('strong');
+    caption.textContent = name;
+    button.append(preview, caption);
+    return button;
+  }
+
+  function sceneCard([name, file], index) {
+    const columns = gender === 'female' ? 4 : 2;
+    const rows = Math.ceil(scenes[gender].length / columns);
+    const image = document.createElement('span');
+    image.className = 'art';
+    image.style.backgroundImage = "url('illustrations/" + gender + "-previews.webp')";
+    image.style.backgroundSize = columns * 100 + '% ' + rows * 100 + '%';
+    const y = rows === 1 ? 0 : Math.floor(index / columns) * 100 / (rows - 1);
+    image.style.backgroundPosition = (index % columns) * 100 / (columns - 1) + '% ' + y + '%';
+    return makeCard(name, 'illustrations/' + gender + '-' + file + '.webp', image);
+  }
+
+  function studioCard(name, src, index, atlas = false) {
+    const preview = document.createElement('span');
+    preview.className = 'art thumb';
+    const frame = document.createElement('span');
+    frame.className = 'frame';
+    frame.style.setProperty('--thumb-ratio', atlas ? 200 / 416 : 224 / 288);
+    const count = atlas ? stages.length : companions[gender].length;
+    const image = new Image();
+    image.alt = '';
+    image.src = base + (atlas ? 'growth/' + gender + '-stage-thumbnails.webp'
+      : 'poses/' + (gender === 'male' ? 'male/' : '') + 'pose-thumbnails.webp');
+    image.style.width = count * 100 + '%';
+    image.style.height = '200%';
+    image.style.left = -index * 100 + '%';
+    image.style.top = side === 'back' ? '-100%' : '0';
+    frame.append(image);
+    preview.append(frame);
+    const card = makeCard(name, src, preview);
+    card.dataset.detail = (gender === 'female' ? '女性' : '男性') + '・' + (side === 'back' ? '後ろ姿' : '正面');
+    if (atlas) card.dataset.atlas = side;
+    return card;
+  }
+
+  function renderShelves() {
+    for (const button of document.querySelectorAll('[data-gender], [data-side]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.gender === gender || button.dataset.side === side));
+    }
+    $('#scenes').replaceChildren(...scenes[gender].map(sceneCard));
+    $('#poses').replaceChildren(...companions[gender].map((pose, i) => studioCard(pose.name, pose[side], i)));
+    $('#growth').replaceChildren(...stages.map((name, i) => {
+      const file = gender === 'female' && i === 0 ? 'studio-f-ink-hd.webp' : 'growth/' + gender + '-' + (i + 1) + '.webp';
+      return studioCard((i + 1) + '・' + name, base + file, i, true);
+    }));
+  }
+
+  function showSection() {
+    const hash = location.hash.slice(1);
+    const section = ['studio', 'growth', 'poses'].includes(hash) ? 'studio' : hash === 'collection' ? 'collection' : 'illustrations';
+    for (const panel of document.querySelectorAll('[data-section]')) panel.hidden = panel.dataset.section !== section;
+    for (const link of document.querySelectorAll('nav a')) {
+      if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+  }
+
+  function showCard(card) {
+    currentCard = card;
+    const shelf = card.closest('[data-shelf]');
+    const cards = Array.from(shelf.children);
+    const index = cards.indexOf(card);
+    const title = (card.querySelector('strong') || card).textContent;
+    const detail = card.dataset.detail || card.querySelector('small')?.textContent;
+    $('#shelf-name').textContent = shelf.dataset.shelf + (detail ? ' · ' + detail : '');
+    $('#position').textContent = (index + 1) + ' / ' + cards.length;
+    $('#title').textContent = title;
+    const original = $('#original');
+    original.href = card.dataset.src;
+    original.textContent = card.dataset.atlas ? '前後の元画像を開く ↗' : '元画像を開く ↗';
+    const image = new Image();
+    image.alt = title;
+    image.src = card.dataset.src;
+    if (card.dataset.atlas) {
+      const frame = document.createElement('span');
+      frame.className = card.dataset.atlas === 'back' ? 'atlas rear' : 'atlas';
+      frame.append(image);
+      $('#large').replaceChildren(frame);
+    } else {
+      $('#large').replaceChildren(image);
+    }
+    const focus = document.activeElement;
+    previous.disabled = index === 0;
+    next.disabled = index === cards.length - 1;
+    if (!viewer.open) viewer.showModal();
+    else if (focus === previous && previous.disabled || focus === next && next.disabled) {
+      (cards.length === 1 ? $('.dismiss') : previous.disabled ? next : previous).focus({ preventScroll: true });
+    }
+  }
+
+  function openCard(card, turn = false) {
+    const entry = { shelf: card.closest('[data-shelf]').id, src: card.dataset.src };
+    const url = new URL(location.href);
+    if (!localFile && card.dataset.art) url.searchParams.set('art', card.dataset.art);
+    if (turn) history.replaceState({ loungeArt: entry }, '', url);
+    else history.pushState({ loungeArt: entry }, '', url);
+    showCard(card);
+  }
+
+  function turnPage(step) {
+    const target = step < 0 ? currentCard.previousElementSibling : currentCard.nextElementSibling;
+    if (target) openCard(target, true);
+  }
+
+  function closeViewer() {
+    if (viewer.open) history.back();
+  }
+
+  function syncView() {
+    const params = new URLSearchParams(location.search);
+    const selectedGender = params.get('companion') === 'male' ? 'male' : 'female';
+    const selectedSide = params.get('side') === 'back' ? 'back' : 'front';
+    if (!localFile && (selectedGender !== gender || selectedSide !== side)) {
+      gender = selectedGender;
+      side = selectedSide;
+      renderShelves();
+    }
+    showSection();
+    const entry = history.state?.loungeArt;
+    const shelf = entry && document.getElementById(entry.shelf);
+    const card = shelf && !shelf.closest('[hidden]') && Array.from(shelf.children).find(item => item.dataset.src === entry.src);
+    if (card) {
+      showCard(card);
+    } else if (viewer.open) {
+      viewer.close();
+      const target = currentCard.isConnected ? currentCard : $('#album-heading');
+      if (!target.closest('[hidden]')) target.focus();
+      currentCard = null;
+    }
+  }
+
+  document.addEventListener('click', event => {
+    const card = event.target.closest('button[data-src]');
+    if (card) return openCard(card);
+    const filter = event.target.closest('button[data-gender], button[data-side]');
+    if (!filter) return;
+    gender = filter.dataset.gender || gender;
+    side = filter.dataset.side || side;
+    if (!localFile) {
+      const url = new URL(location.href);
+      url.searchParams.set('companion', gender);
+      url.searchParams.set('side', side);
+      history.replaceState(null, '', url);
+    }
+    renderShelves();
+  });
+  previous.addEventListener('click', () => turnPage(-1));
+  next.addEventListener('click', () => turnPage(1));
+  $('.dismiss').addEventListener('click', closeViewer);
+  viewer.addEventListener('cancel', event => { event.preventDefault(); closeViewer(); });
+  viewer.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      turnPage(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  });
+  viewer.addEventListener('click', event => {
+    if (event.target !== viewer) return;
+    const box = viewer.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeViewer();
+  });
+  window.addEventListener('popstate', syncView);
+  window.addEventListener('hashchange', showSection);
+  renderShelves();
+  syncView();
+
+  const appURL = localFile ? 'http://127.0.0.1:5212/' : '../../../';
+  $('#app-link').href = appURL + (query.get('from') === 'calendar' || location.hash === '#collection' ? '#journey' : '');
+  if (localFile) {
+    const local = document.createElement('a');
+    local.href = appURL + 'output/imagegen/lounge-companions/index.html#collection';
+    local.textContent = 'アプリの記録でコレクションを開く';
+    $('#album-status').replaceChildren(local);
+  } else {
+    import('./album-gallery.js').then(({ loadAlbum }) => {
+      loadAlbum(() => {
+        const entry = history.state?.loungeArt;
+        if (entry?.shelf !== 'album-cards') return;
+        const card = Array.from($('#album-cards').children).find(item => item.dataset.src === entry.src);
+        if (card) showCard(card);
+        else history.back();
+      });
+      // A reward link can be opened in a fresh tab. Give it a real shelf to go back to.
+      const url = new URL(location.href);
+      if (url.hash !== '#collection' || !url.searchParams.has('art') || history.state?.loungeArt) return;
+      const requested = url.searchParams.get('art');
+      const replacement = { 'stage-peace': 'window-ribbon', rainwalk: 'monochrome-duet' };
+      const card = Array.from($('#album-cards').children).find(item => item.dataset.art === (replacement[requested] ?? requested));
+      url.searchParams.delete('art');
+      history.replaceState(null, '', url);
+      if (card) openCard(card);
+    }).catch(() => {
+      $('#album-status').textContent = '記録で集めた原画を読み込めませんでした。画面を再読み込みしてください。';
+    });
+  }
+})();

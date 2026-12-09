@@ -1,148 +1,79 @@
 <!doctype html>
 <html lang="ja">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f3f4f6"><title>相棒の画集 | BODYARC</title>
-<style>
-* {box-sizing:border-box}
-:root {color-scheme:light;--bg:#f3f4f6;--surface:#fff;--text:#202632;--muted:#535e6d;--line:#d6dae1;--accent:#293954}
-body {margin:0;background:var(--bg);color:var(--text);font:100%/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif}
-main {margin:auto;width:min(1120px,calc(100% - 32px));padding:34px 0 50px}
-header {display:flex;align-items:baseline;gap:20px;justify-content:space-between;flex-wrap:wrap}
-h1,h2 {font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:500;margin:0}
-h1 {font-size:clamp(2rem,5vw,3.8rem)} h2 {font-size:clamp(1.35rem,3vw,2rem);margin:28px 0 12px}
-a {color:var(--accent);text-underline-offset:.25em} a:focus-visible,button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
-nav {display:flex;gap:18px;flex-wrap:wrap} nav a,footer a {display:inline-flex;min-height:44px;align-items:center}
-.controls {display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin:19px 0 6px;padding:14px 0;border-block:1px solid var(--line)}
-.controls div {display:inline-flex;gap:3px}.controls button,.dismiss {min-height:44px;padding:8px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}
-.controls button[aria-pressed="true"] {border-color:var(--accent);background:var(--accent);color:var(--surface)}
-.grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.grid.poses {grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr))}
-.card {padding:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;cursor:zoom-in;text-align:center}
-.card.illustration {text-decoration:none}.card.illustration .art {aspect-ratio:3/4}.card:hover {border-color:var(--accent)}
-.art {position:relative;display:block;width:100%;aspect-ratio:1000 / 1380;overflow:hidden;background:radial-gradient(ellipse at 49% 34%,#9a8892,#5b5563 84%)}
-.art img {display:block;width:100%;height:100%;object-fit:contain}
-.art.atlas img {position:absolute;inset:0;width:100%;height:200%;object-fit:fill}
-.art.atlas.rear img {top:-100%}
-.art.thumb {display:grid;place-items:center;container-type:size}
-.frame {display:block;position:relative;overflow:hidden;width:min(100cqw,calc(100cqh * var(--thumb-ratio)));aspect-ratio:var(--thumb-ratio)}
-.frame img {position:absolute;object-fit:fill}
-.card strong {display:block;font-size:.87rem;font-weight:500;padding:9px 3px;min-height:42px}
-footer {display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:30px;padding-top:12px;border-top:1px solid var(--line)}
-dialog {width:min(680px,calc(100vw - 16px));padding:0;max-height:96dvh;overflow:auto;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:12px}
-dialog::backdrop {background:rgba(10,11,15,.85)} .dialog-bar {display:flex;padding:4px 12px;align-items:center;justify-content:space-between;gap:6px}
-.dialog-bar span {font-size:.9rem;flex:1}.dialog-bar a {display:inline-flex;align-items:center;min-height:44px;font-size:.82rem}.dismiss {color:var(--text)}
-#large {background:#655f6b} #large .art {width:auto;height:min(78dvh,830px);max-width:100%;margin:auto}
-@media(max-width:640px){.grid,.grid.poses{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}main{width:calc(100% - 20px);padding-top:20px}.controls{gap:5px}.controls button{padding:6px 10px}header,nav{gap:6px 14px}.card strong{font-size:.76rem}h2{margin-top:20px}#large .art{height:auto;max-height:78dvh;width:min(100%,56.5dvh)}}
-#collection {margin:20px 0 26px;border-block-start:1px solid var(--line);scroll-margin-top:12px}
-#collection p {color:var(--muted);max-width:48em;margin:0 0 12px;font-size:.92rem}
-#album-status {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;margin:8px 0 15px}
-#album-status b {font-size:1.18rem;color:var(--accent);font-variant-numeric:tabular-nums}
-#album-status span {font-size:.9rem}
-#album-cards .card small {display:block;color:var(--accent);margin-top:6px;font-size:.72rem}
-#album-cards .card strong {padding-top:2px}
-#large .album-original {width:100%;max-height:78dvh;object-fit:contain;display:block}
-.album-turns:not([hidden]) {display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 10px;border-top:1px solid var(--line)}
-.album-turns button {min-height:44px;padding:5px 9px;background:transparent;color:var(--accent);font:inherit;border:0;cursor:pointer}
-.album-turns button:disabled {color:var(--muted);opacity:.45;cursor:default}
-.album-turns output {font-size:.86rem;white-space:nowrap}
-</style>
-<main>
-<header><h1>相棒の画集</h1><nav aria-label="ほかの表示"><a href="#collection">記録で集めた原画</a><a href="#studio">成長とポーズ</a><a href="#illustrations">ラウンジ原画</a><a id="app-link" href="../../../">アプリを開く</a></nav></header>
-<div class="controls" id="studio">
-<div role="group" aria-label="相棒"><button type="button" data-gender="female" aria-pressed="true">女性</button><button type="button" data-gender="male" aria-pressed="false">男性</button></div>
-<div role="group" aria-label="向き"><button type="button" data-side="front" aria-pressed="true">正面</button><button type="button" data-side="back" aria-pressed="false">後ろ姿</button></div>
-</div>
-<section><h2>筋肉の成長</h2><div class="grid" id="growth"></div></section>
-<section><h2>ホームのポーズ</h2><div class="grid poses" id="poses"></div></section>
-<section id="collection" aria-labelledby="album-heading">
-<h2 id="album-heading" tabindex="-1">記録で集めた原画</h2>
-<p>体重・食事・筋トレのどれかを記録すると、相棒の原画が少しずつ届きます。休んだ日を挟んでも続きから集められます。</p>
-<div id="album-status" role="status">記録を読み込み中…</div>
-<div class="grid poses" id="album-cards"></div>
-</section>
-<section id="illustrations"><h2>ラウンジ原画</h2><div class="grid poses" id="scenes"></div></section>
-<footer><a href="pose-growth.webp">ポーズの成長見本を並べる</a><a href="growth-front.webp">男女の成長を並べる（正面）</a><a href="growth-rear.webp">男女の成長を並べる（後ろ姿）</a><a href="home-preview.webp">ホームで見比べる</a></footer>
-</main>
-<dialog id="viewer" aria-labelledby="title"><div class="dialog-bar"><span id="title"></span><a id="original" target="_blank" rel="noopener">原画を開く</a><button type="button" class="dismiss">閉じる</button></div>
-<div class="album-turns" hidden><button type="button" data-turn="-1">‹ 前の原画</button><output aria-label="獲得済み原画の表示位置"></output><button type="button" data-turn="1">次の原画 ›</button></div><div id="large"></div></dialog>
-<script src="catalog.js"></script>
-<script>
-const base='../../../src/assets/character/';
-if(location.protocol==='file:')document.getElementById('app-link').href='http://127.0.0.1:5212/';
-const requested=new URLSearchParams(location.search);
-let gender=requested.get('companion')==='male'?'male':'female';
-let side=requested.get('side')==='back'?'back':'front';
-const viewer=document.getElementById('viewer'), large=document.getElementById('large');
-function art(src,atlas=false) {
-  const box=document.createElement('span');box.className='art'+(atlas?' atlas':'')+(side==='back'?' rear':'');
-  const img=new Image();img.alt='';img.decoding='async';img.src=src;box.append(img);return box;
-}
-function thumbnail(index,atlas){
-  const box=document.createElement('span');box.className='art thumb';
-  const frame=document.createElement('span');frame.className='frame';
-  frame.style.setProperty('--thumb-ratio',atlas?200/416:224/288);
-  const count=atlas?stages.length:companions[gender].length;
-  const img=new Image();img.alt='';img.src=base+(atlas?'growth/'+gender+'-stage-thumbnails.webp':'poses/'+(gender==='male'?'male/':'')+'pose-thumbnails.webp');
-  img.style.cssText='width:'+count*100+'%;height:200%;left:'+(-index*100)+'%;top:'+(side==='back'?-100:0)+'%';
-  frame.append(img);box.append(frame);return box;
-}
-function card(label,src,index,atlas=false) {
-  const b=document.createElement('button');b.type='button';b.className='card';
-  const caption=document.createElement('strong');caption.textContent=label;
-  b.setAttribute('aria-label',label+'を拡大');
-  b.append(thumbnail(index,atlas),caption);
-  b.addEventListener('click',()=>{
-    document.getElementById('title').textContent=(gender==='female'?'女性':'男性')+' · '+label+' · '+(side==='front'?'正面':'後ろ姿');
-    const original=document.getElementById('original');original.href=src;
-    original.textContent=atlas?'前後の原画を開く ↗':'原画を開く ↗';
-    large.replaceChildren(art(src,atlas));viewer.showModal();
-  });return b;
-}
-const scenes = {
-  female:[
-    ['窓辺のウォームアップ','warmup'],['朝のコーヒー','coffee'],
-    ['ひと休み','seated'],['お出迎え','welcome'],['肩のストレッチ','stretch'],
-    ['水分補給','water'],['靴ひもを結ぶ','laces'],['振り返る','turn'],
-  ],
-  male:[['リストバンドを整える','male-bench'],['窓辺のストレッチ','male-stretch']],
-};
-function sceneCard([name,file],index){
-  const a=document.createElement('a');a.className='card illustration';
-  a.href='illustrations/'+(gender==='female'?'female-':'')+file+'.webp';
-  const image=document.createElement('span');image.className='art';
-  const columns=gender==='female'?4:2;
-  const rows=Math.ceil(scenes[gender].length/columns);
-  const x=(index%columns)*100/(columns-1);
-  const y=rows===1?0:Math.floor(index/columns)*100/(rows-1);
-  image.style.backgroundImage="url('illustrations/"+gender+"-previews.webp')";
-  image.style.backgroundPosition=x+"% "+y+"%";
-  image.style.backgroundSize=columns*100+"% "+rows*100+"%";
-  const label=document.createElement('strong');label.textContent=name;a.append(image,label);return a;
-}
-function render(){
-  for(const b of document.querySelectorAll('[data-gender],[data-side]')) b.setAttribute('aria-pressed',String(b.dataset.gender===gender || b.dataset.side===side));
-  document.getElementById('growth').replaceChildren(...stages.map((label,i)=>card((i+1)+' · '+label,base+(gender==='female'&&i===0?'studio-f-ink-hd.webp':'growth/'+gender+'-'+(i+1)+'.webp'),i,true)));
-  document.getElementById('scenes').replaceChildren(...scenes[gender].map(sceneCard));
-  document.getElementById('poses').replaceChildren(...companions[gender].map((pose,i)=>card(pose.name,pose[side],i)));
-}
-document.querySelector('.controls').addEventListener('click',event=>{
-  const b=event.target.closest('button');if(!b)return;
-  gender=b.dataset.gender || gender;side=b.dataset.side || side;
-  if(location.protocol==='http:'||location.protocol==='https:'){
-    const next=new URL(location.href);
-    next.searchParams.set('companion',gender);next.searchParams.set('side',side);
-    history.replaceState(null,'',next);
-  }
-  render();
-});
-document.querySelector('.dismiss').addEventListener('click',()=>viewer.close());
-viewer.addEventListener('click',event=>{if(event.target===viewer){const r=viewer.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)viewer.close();}});
-render();
-if(location.protocol==='file:'){
-  const local=document.createElement('a');local.href='http://127.0.0.1:5212/output/imagegen/lounge-companions/index.html#collection';
-  local.textContent='アプリの記録で画集を開く';document.getElementById('album-status').replaceChildren(local);
-} else {
-  import('../../../src/album-gallery.js').catch(()=>{document.getElementById('album-status').textContent='画集を読み込めませんでした。画面を再読み込みしてください。';});
-}
-</script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#181922">
+  <title>ラウンジのひとこま | BODYARC</title>
+  <link rel="icon" href="../../../src/assets/app-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../src/lounge-gallery.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a id="app-link" href="../../../"><img src="../../../src/assets/app-icon.svg" alt="">BODYARC に戻る</a>
+      <h1>ラウンジのひとこま</h1>
+      <nav aria-label="ギャラリーの展示">
+        <a href="#illustrations">ラウンジ原画</a>
+        <a href="#collection">記録で集めた原画</a>
+        <a href="#studio">成長とポーズ</a>
+      </nav>
+    </header>
+
+    <section data-section="illustrations" aria-labelledby="scenes-heading">
+      <div class="section-heading"><h2 id="scenes-heading">ラウンジ原画</h2>
+        <div class="choices" role="group" aria-label="ラウンジ原画の相棒">
+          <button type="button" data-gender="female">女性</button><button type="button" data-gender="male">男性</button>
+        </div>
+      </div>
+      <div class="grid" id="scenes" data-shelf="ラウンジ原画"></div>
+    </section>
+
+    <section data-section="collection" aria-labelledby="album-heading" hidden>
+      <div class="section-heading"><h2 id="album-heading" tabindex="-1">記録で集めた原画</h2></div>
+      <p class="album-intro">体重・食事・筋トレを記録した日に応じて、サクラの原画が届きます。休みを挟んでも続きから集められます。</p>
+      <div id="album-status" role="status">記録を読み込み中…</div>
+      <div class="grid" id="album-cards" data-shelf="記録で集めた原画"></div>
+    </section>
+
+    <section data-section="studio" aria-labelledby="studio-heading" hidden>
+      <div class="section-heading"><h2 id="studio-heading">成長とポーズ</h2>
+        <div class="filters">
+          <div class="choices" role="group" aria-label="見本の相棒">
+            <button type="button" data-gender="female">女性</button><button type="button" data-gender="male">男性</button>
+          </div>
+          <div class="choices" role="group" aria-label="向き">
+            <button type="button" data-side="front">正面</button><button type="button" data-side="back">後ろ姿</button>
+          </div>
+        </div>
+      </div>
+      <h3>筋肉の成長</h3><div class="grid studio-grid" id="growth" data-shelf="筋肉の成長"></div>
+      <h3>ホームのポーズ</h3><div class="grid studio-grid" id="poses" data-shelf="ホームのポーズ"></div>
+      <h3>見比べる</h3><div id="sheets" data-shelf="見比べる">
+        <button type="button" data-src="pose-growth.webp">ポーズの成長見本</button>
+        <button type="button" data-src="growth-front.webp">男女の成長（正面）</button>
+        <button type="button" data-src="growth-rear.webp">男女の成長（後ろ姿）</button>
+        <button type="button" data-src="home-preview.webp">ホームの姿</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="viewer" aria-labelledby="title">
+    <div class="viewer-bar">
+      <button type="button" class="dismiss" autofocus><span aria-hidden="true">‹</span> 一覧に戻る</button>
+      <a id="original" target="_blank" rel="noopener">元画像を開く ↗</a>
+    </div>
+    <div id="large"></div>
+    <div class="viewer-caption" aria-live="polite" aria-atomic="true">
+      <div class="caption-meta"><span id="shelf-name"></span><span id="position"></span></div>
+      <h2 id="title"></h2>
+    </div>
+    <div class="album-turns">
+      <button type="button" data-turn="-1"><span aria-hidden="true">‹</span> 前の作品</button>
+      <button type="button" data-turn="1">次の作品 <span aria-hidden="true">›</span></button>
+    </div>
+  </dialog>
+  <script src="catalog.js"></script>
+  <script src="../../../src/lounge-gallery.js"></script>
+</body>
 </html>
