@@ -1,3 +1,5 @@
+import { dailyPraise, dailyPraiseLine, earnedDayBadges } from './day-badges.js';
+import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-view.js';
 import { routineOverview, routineSession, routineEditor, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
 import { effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
@@ -25,7 +27,7 @@ import { partShape, clampShape, SHAPE_ANCHORS, SHAPE_NAMES } from './character-m
 import { recordFeedback, recentFeedback, companionVoice } from './companion.js';
 import { journeyOf, weekOf, newestHistoryFirst } from './journey.js';
 import { continuityReview, continuityText } from './continuity.js';
-import { journeyPage, exerciseHistoryContent, dayHistoryScrollOffset, calendarDayLabel } from './journey-view.js';
+import { badgeCollection, journeyPage, exerciseHistoryContent, dayHistoryScrollOffset, calendarDayLabel, calendarTrainingDetails } from './journey-view.js';
 import { createRestTimer } from './timer-view.js';
 import { offlineState, watchOffline, enableOffline, installApp, updateOffline, checkOfflineUpdate } from './offline.js';
 import { APP_VERSION } from './version.js';
@@ -204,7 +206,7 @@ function header() {
 function menuPage() {
   const row = (action, label, symbol) => button(action, `<span>${label}</span>${icon('chevron')}`, { class:'menu-row', icon:symbol });
   return `<header class="menu-heading">${pageTitle('メニュー')}</header><div class="app-menu">
-    <section><h2>記録と使い方</h2><div class="menu-list">${row('history', '記録の履歴', 'history')}${row('sakura-guide', state.settings.recordsOnly ? '使い方ガイド' : 'サクラの使い方ガイド', 'guide')}</div></section>
+    <section><h2>記録と使い方</h2><div class="menu-list">${row('history', '記録の履歴', 'history')}${row('my-badges', 'マイバッジ', 'star')}${row('sakura-guide', state.settings.recordsOnly ? '使い方ガイド' : 'サクラの使い方ガイド', 'guide')}</div></section>
     <section><h2>設定</h2><div class="menu-list">${row('preferences', '表示・音・休養', 'settings')}${row('settings', 'バックアップとオフライン', 'download')}${row('profile', 'プロフィール・目標カロリー', 'edit')}${state.settings.recordsOnly ? '' : row('body-type', 'パートナーの姿と成長', 'sprout') + row('background-picker', '背景を変更', 'landscape')}</div></section></div>`;
 }
 function pageHeading(title, subtitle) {
@@ -297,6 +299,24 @@ function receiptXP(result) {
 function albumReceipt(art) {
   return art && !state.settings.recordsOnly ? `<a class="album-receipt" href="${albumURL(art)}" target="_blank" rel="noopener">届いた原画「${art.title}」を見る ↗</a>` : '';
 }
+function dailyPraiseNote(praise) {
+  return praise && !praise.milestone ? `<small class="day-praise">${dailyPraiseLine(praise.days)}</small>` : '';
+}
+function myBadgesModal() {
+  const dates = continuedDates(state, today());
+  openModal('マイバッジ', '', dayBadgeShelf(earnedDayBadges(dates), dates.length) + badgeCollection(currentJourney().journey.badges));
+}
+const dayAward = $('#day-award');
+function showDayAward(badge) {
+  dayAward.innerHTML = dayAwardContent(badge);
+  dayAward.showModal();
+  if (badge.kind && $('#toast').classList.contains('visible')) {
+    clearTimeout(toastTimer);
+    dayAward.addEventListener('close', () => {
+      toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 15000);
+    }, { once:true });
+  }
+}
 function rewardReceipt(result) {
   if (state.settings.recordsOnly) return '';
   const background = result?.backgroundReward;
@@ -325,7 +345,7 @@ function feedbackPanel() {
   const title = `<div class="receipt-title">${icon('check')}<strong>${esc(result.label)}</strong></div>`;
   if (result.current) {
     const gain = receiptXP(result);
-    return `<div class="record-receipt record-confirmation current-receipt ${result.totalXP > 0 ? 'receipt-growth' : ''}"><div class="receipt-heading"><div role="status">${title}<p class="receipt-detail">${detail}</p>${gain ? `<p class="receipt-xp">${esc(gain)}</p>` : ''}</div>${actions}</div>${result.date !== today() ? managerReply(result) : ''}${rewardReceipt(result)}${result.notebookExerciseId ? button('notebook', `${esc(exById(result.notebookExerciseId).name)}${result.notebookBookmark ? 'の3日目にしおりを挟みました' : 'の最初の一行を読み返す'} ›`, { id:result.notebookExerciseId, class:'text-button notebook-receipt' }) : ''}<details class="receipt-breakdown" ${receiptExpanded ? 'open' : ''}><summary>記録の内訳</summary>${breakdown}${result.badge ? albumReceipt(result.albumArt) : ''}</details></div>`;
+    return `<div class="record-receipt record-confirmation current-receipt ${result.totalXP > 0 ? 'receipt-growth' : ''}"><div class="receipt-heading"><div role="status">${title}<p class="receipt-detail">${detail}</p>${dailyPraiseNote(result.praise)}${gain ? `<p class="receipt-xp">${esc(gain)}</p>` : ''}</div>${actions}</div>${result.date !== today() ? managerReply(result) : ''}${rewardReceipt(result)}${result.notebookExerciseId ? button('notebook', `${esc(exById(result.notebookExerciseId).name)}${result.notebookBookmark ? 'の3日目にしおりを挟みました' : 'の最初の一行を読み返す'} ›`, { id:result.notebookExerciseId, class:'text-button notebook-receipt' }) : ''}<details class="receipt-breakdown" ${receiptExpanded ? 'open' : ''}><summary>記録の内訳</summary>${breakdown}${result.badge ? albumReceipt(result.albumArt) : ''}</details></div>`;
   }
   // 記録直後と同じ1行（例：今日 +20XP（胸10・肩5・腕5））で見せる。減ったXPを含むときは従来の内訳のまま。
   const gainsOnly = result.changes.length > 0 && result.changes.every(p => p.xp > 0);
@@ -360,7 +380,7 @@ function workoutListReceipt(ex, record) {
   const undoLabel = justEdited ? '訂正を取り消す' : '取り消す';
   const undo = (justSaved || justEdited) && recordUndoState ? button('undo-record', undoLabel, { class:'inline-undo', label:`${ex.name}の${justEdited ? '訂正' : '直前の記録'}を取り消す` }) : '';
   const notebook = showGrowth && feedback.notebookExerciseId ? button('notebook', '相棒のノートを開く ›', { id:ex.id, class:'inline-notebook' }) : '';
-  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${icon('check')} ${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${showGrowth ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div>${justSaved ? managerReply(feedback) : ''}<div class="inline-set-tools">${edit}${undo}${notebook}</div>${justSaved ? rewardReceipt(feedback) : ''}</div>`;
+  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${icon('check')} ${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${showGrowth ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div>${justSaved ? dailyPraiseNote(feedback.praise) + managerReply(feedback) : ''}<div class="inline-set-tools">${edit}${undo}${notebook}</div>${justSaved ? rewardReceipt(feedback) : ''}</div>`;
 }
 function oneSetGrowthView(ex) {
   return growthPreviewView(ex, workoutGrowth(state, summary, ex), summary.parts, {
@@ -499,12 +519,14 @@ function homeToday(weightResult) {
   const previous = all.some(r => r.date === yesterday) ? button('calendar-day', '昨日を見る', { id:yesterday, class:'text-button', icon:'history' }) : '';
   const history = all.length ? button('history', '記録の履歴', { class:'text-button log-history', icon:'history' }) : '';
   const undo = weightResult?.current && recordUndoState ? button('undo-record', '取り消す', { class:'text-button', label:'直前の記録を取り消す' }) : '';
+  const { lastDate, days } = currentJourney().journey;
   const weightStatus = state.settings.recordsOnly && weightResult ? `体重 ${weightResult.detail} を` : '体重を';
   const reward = rewardReceipt(weightResult) + (weightResult?.badge ? albumReceipt(weightResult.albumArt) : '');
   return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録${groups.length ? ` <small>${groups.length}項目</small>` : ''}</h2><a href="#journey" class="text-button">${icon('calendar')}カレンダー</a></div>
     ${groups.length ? homeRecordList(groups.slice(0,3)) : '<p class="daily-empty"><span class="mobile-nav-hint">下のバー</span><span class="desktop-nav-hint">左のメニュー</span>から記録できます。</p>'}${more}
-    ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${esc(weightStatus)}${weightResult.kind === 'edit' ? '更新しました' : '保存しました'}</span>${undo}</div>` : ''}
-    ${reward}${previous || history ? `<div class="home-history-links">${previous}${history}</div>` : ''}
+    ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${esc(weightStatus)}${weightResult.kind === 'edit' ? '更新しました' : '保存しました'}${dailyPraiseNote(weightResult.praise)}</span>${undo}</div>` : ''}
+    ${reward}${lastDate === date ? dayRecordWords(days) : ''}
+    ${previous || history ? `<div class="home-history-links">${previous}${history}</div>` : ''}
     ${calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length)}</section>`;
 }
 function homeWorkoutSets(exerciseId, page = 0) {
@@ -759,18 +781,18 @@ async function copyContinuity() {
   }
 }
 let toastOrigin = null;
-function toast(message, undo = false, undoLabel = '取り消す', result = null) {
+function toast(message, undo = false, undoLabel = '取り消す', result = null, praise = null) {
   toastOrigin = tab;
   $('#toast').hidden = false;
   clearTimeout(toastTimer);
-  $('#toast').innerHTML = `${icon('check')}<span>${esc(message)}${managerReply(result)}</span>${undo ? button('undo', esc(undoLabel), { class: 'toast-undo' }) : ''}${button('dismiss-toast', icon('close'), { class: 'toast-close', label: '通知を閉じる' })}`;
+  $('#toast').innerHTML = `${icon('check')}<span>${esc(message)}${dailyPraiseNote(praise)}${managerReply(result)}</span>${undo ? button('undo', esc(undoLabel), { class: 'toast-undo' }) : ''}${button('dismiss-toast', icon('close'), { class: 'toast-close', label: '通知を閉じる' })}`;
   $('#toast').classList.add('visible');
   toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), undo ? 15000 : 6500);
 }
 
 function rememberCompanionExperience() {
   const insight = displayedVoice?.insight;
-  if (recordReaction || !displayedVoice || storageError || document.visibilityState !== 'visible' || ($('#modal').open && !$('#modal .home-voice-full'))) return;
+  if (dayAward.open || recordReaction || !displayedVoice || storageError || document.visibilityState !== 'visible' || ($('#modal').open && !$('#modal .home-voice-full'))) return;
   const speech = $('#modal[open] .home-voice-full') || $('.partner-speech');
   if (!speech || speech.matches('.partner-speech-expand') || getComputedStyle(speech).visibility !== 'visible') return;
   const bounds = speech.getBoundingClientRect();
@@ -811,7 +833,7 @@ async function showInstallHelp() {
   } catch { toast('追加できませんでした。ブラウザの共有メニューからお試しください。'); }
 }
 function maybeBackupReminder() {
-  if (storageError || document.visibilityState !== 'visible' || $('#modal').open || $('#toast').classList.contains('visible') || !shouldRemindBackup(state)) return;
+  if (storageError || document.visibilityState !== 'visible' || dayAward.open || $('#modal').open || $('#toast').classList.contains('visible') || !shouldRemindBackup(state)) return;
   if (!saveSafety({ backupReminderShown: true, backupReminderAt: new Date().toISOString() })) return;
   toast('積み重ねた記録を、ファイルにも残しませんか。しばらくバックアップを書き出していません。');
   clearTimeout(toastTimer);
@@ -918,28 +940,32 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       return saveFailure(storageError || (draft ? '別の画面の変更を反映しました。入力内容は残っています。記録が重複しないか確認して、もう一度保存してください。' : '別の画面で記録が更新されました。内容を確認してもう一度操作してください。'));
     }
     const valid = validateState(next);
+    if (allowRecovery && state.settings.praisedOn === today()) valid.settings.praisedOn = today();
     valid.collection = mergeCollections(state.collection, valid.collection);
     const persistNow = needsPersistence(valid, event);
     if (persistNow) valid.settings.dataSafety.persistRequested = true;
     const before = derive(state), after = derive(valid);
-    let reaction = null;
-    try {
-      reaction = celebrate && !valid.settings.recordsOnly && document.visibilityState === 'visible' ? recordCelebration(state, valid, event, today(), { beforeSummary: before, afterSummary: after }) : null;
-    } catch { /* A cosmetic failure cannot block a valid record. */ }
     const preserveContext = !event && !allowRecovery && !resetContext && settingsOnlyChange(state, valid);
     const nextFeedback = event ? recordFeedback(state, valid, event, today(), { random: valid.settings.recordsOnly ? null : Math.random }) : null;
     if (nextFeedback?.rareDraw) valid.collection = mergeCollections(valid.collection, { heard: [], rareDays: [nextFeedback.rareDraw] });
     const snapshot = captureComparison(state, valid, event, before, after);
-    if (!valid.settings.recordsOnly && nextFeedback && ['weight', 'meal', 'workout'].includes(event.kind)) {
-      const previousDays = currentJourney().journey.days;
+    if (nextFeedback && ['weight', 'meal', 'workout'].includes(event.kind)) {
+      const previous = currentJourney().journey;
       const dates = continuedDates(valid, today());
-      nextFeedback.backgroundReward = newlyAvailableBackground(valid.settings, previousDays, dates.length);
-      const beforeBadges = currentJourney().journey.badges;
-      nextFeedback.badge = earnedBadges(valid, today()).find(badge => !beforeBadges.some(before => before.id === badge.id));
-      const latest = albumProgress(dates.length).latest;
-      if (latest && latest.days > previousDays) nextFeedback.albumArt = latest;
-      if (previousDays < 14 && dates.length >= 14) nextFeedback.twoWeekFirst = firstRecordOn(valid, dates[0]);
+      nextFeedback.praise = dailyPraise(previous, dates, nextFeedback, today(), state.settings.praisedOn);
+      if (nextFeedback.praise) valid.settings.praisedOn = nextFeedback.date;
+      if (!valid.settings.recordsOnly) {
+        nextFeedback.backgroundReward = newlyAvailableBackground(valid.settings, previous.days, dates.length);
+        nextFeedback.badge = earnedBadges(valid, today()).find(badge => !previous.badges.some(before => before.id === badge.id));
+        const latest = albumProgress(dates.length).latest;
+        if (latest && latest.days > previous.days) nextFeedback.albumArt = latest;
+        if (previous.days < 14 && dates.length >= 14) nextFeedback.twoWeekFirst = firstRecordOn(valid, dates[0]);
+      }
     }
+    let reaction = null;
+    try {
+      reaction = celebrate && !nextFeedback?.praise?.milestone && !valid.settings.recordsOnly && document.visibilityState === 'visible' ? recordCelebration(state, valid, event, today(), { beforeSummary: before, afterSummary: after }) : null;
+    } catch { /* A cosmetic failure cannot block a valid record. */ }
     const raw = JSON.stringify(valid);
     localStorage.setItem(STORAGE_KEY, raw);
     if (allowRecovery) workoutDrafts.clear();
@@ -1005,7 +1031,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     else {
       const background = nextFeedback?.backgroundReward, badge = nextFeedback?.badge;
       const art = !background && !badge && nextFeedback?.albumArt;
-      toast(message + details + (art ? ' 原画が1枚届きました。' : ''), undoable, preserveContext ? '設定を戻す' : '取り消す', tab === 'home' && nextFeedback?.date === today() ? null : nextFeedback);
+      toast(message + details + (art ? ' 原画が1枚届きました。' : ''), undoable, preserveContext ? '設定を戻す' : '取り消す', tab === 'home' && nextFeedback?.date === today() ? null : nextFeedback, nextFeedback?.praise);
       if (!valid.settings.recordsOnly && !preserveContext && feedback) {
         const link = background ? button('background-reward', `新しい背景「${background.name}」を使う`, { id:background.id, class:'toast-undo' })
           : badge ? button('journey-peek', `バッジ「${badge.name}」を見る`, { id:'memories', class:'toast-undo' })
@@ -1015,6 +1041,11 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
         $('#toast').insertAdjacentHTML('beforeend', link);
       }
     }
+    if (nextFeedback?.praise?.milestone) queueMicrotask(() => {
+      if (feedback !== nextFeedback || nextFeedback.date !== today()) return;
+      restoreModalFocus();
+      showDayAward(nextFeedback.praise);
+    });
     if (celebrate) sound();
     if (!preserveContext && !recordReaction && activeParts.length) animationTimer = setTimeout(() => { activeParts = []; if (tab === 'home') render(); }, 1600);
     return true;
@@ -1041,7 +1072,7 @@ function openModal(title, subtitle, content, wide = false) {
 function closeModal() { releaseMealPhoto(); captureWorkoutDraft(); if ($('#modal').open) $('#modal').close(); pendingConfirm = null; }
 function restoreModalFocus() {
   // A close event can arrive after the next dialog has already opened.
-  if ($('#modal').open) return;
+  if ($('#modal').open || dayAward.open) return;
   const origin = modalOrigin; modalOrigin = null;
   if (!origin || origin.hash !== location.hash) return;
   const visible = element => element?.isConnected && element.getClientRects().length && !element.disabled;
@@ -1443,11 +1474,14 @@ function filterExercises(openSingle = false) {
 function historyResults() {
   const {query,kind,from,to} = calendarHistoryDay ? {query:'', kind:'', from:calendarHistoryDay, to:calendarHistoryDay} : historyFilters;
   if (from && to && from > to) return '<p class="history-empty" role="status">開始日は終了日より前にしてください。</p>';
-  const records = allRecords().filter(r => (!kind || r.kind === kind) && (!from || r.date >= from) && (!to || r.date <= to) && matchesQuery(`${r.kind === 'workout' ? exById(r.exerciseId).name : r.kind === 'rest' ? '休養' : r.name} ${r.memo || ''} ${r.date}`,query));
+  const future = calendarHistoryDay && calendarHistoryDay > today();
+  const records = future ? [] : allRecords().filter(r => (!kind || r.kind === kind) && (!from || r.date >= from) && (!to || r.date <= to) && matchesQuery(`${r.kind === 'workout' ? exById(r.exerciseId).name : r.kind === 'rest' ? '休養' : r.name} ${r.memo || ''} ${r.date}`,query));
   if (calendarHistoryDay) {
-    if (!records.length) return '<p class="history-empty">この日の記録はありません。</p>';
+    const training = calendarTrainingDetails(state, calendarHistoryDay, today());
+    if (!records.length) return training.plans || `<p class="history-empty">この日の${future ? '予定' : '記録'}はありません。</p>`;
     const more = records.length > historyLimit ? button('more-history', 'さらに30件を見る', { class:'button button-light history-more' }) : '';
-    return recordsList(records.slice(0, historyLimit)) + more;
+    const dayNumber = continuedDates(state, today()).indexOf(calendarHistoryDay) + 1;
+    return training.recorded + recordsList(records.slice(0, historyLimit)) + more + training.plans + dayRecordWords(dayNumber);
   }
   const groups = new Map();
   records.slice(0,historyLimit).forEach(r=>{ if(!groups.has(r.date)) groups.set(r.date,[]); groups.get(r.date).push(r); });
@@ -1460,7 +1494,8 @@ function updateHistory() {
 function historyModal(day = null) {
   calendarHistoryDay = day;
   if (day) {
-    openModal(calendarDayLabel(day) + 'の記録', '', '<div id="history-results" class="day-history" tabindex="-1"></div>', true);
+    const suffix = day > today() ? 'の予定' : day === today() ? '' : 'の記録';
+    openModal(calendarDayLabel(day) + suffix, '', '<div id="history-results" class="day-history" tabindex="-1"></div>', true);
     updateHistory();
     return;
   }
@@ -1775,6 +1810,12 @@ document.addEventListener('click', event => {
       break;
     }
     case 'weight-entry': target.focus({ preventScroll:true }); weightForm(); break;
+    case 'my-badges': myBadgesModal(); break;
+    case 'day-badge': {
+      const badge = earnedDayBadges(continuedDates(state, today())).find(row => row.days === Number(itemId));
+      if (badge) showDayAward(badge);
+      break;
+    }
     case 'routine-day':
       routineDate = itemId; selectedRoutineId = ''; render();
       $(`[data-action="routine-day"][data-id="${itemId}"]`)?.focus({ preventScroll:true }); break;
@@ -2195,6 +2236,7 @@ document.addEventListener('click', event => {
     case 'undo': {
       if (!undoState) break;
       const previous = clone(undoState);
+      if (state.settings.praisedOn) previous.settings.praisedOn = state.settings.praisedOn;
       previous.settings.dataSafety = clone(state.settings.dataSafety);
       previous.settings.insightHistory = clone(state.settings.insightHistory);
       if (commit(previous, '直前の操作を取り消しました。', { resetContext: !undoWasSettings })) { undoState = null; quickTaps.clear(); $('#toast').querySelector('[data-action="undo"]')?.remove(); }
@@ -2541,6 +2583,12 @@ document.addEventListener('change', async event => {
   } catch (error) { if (input.isConnected && $('#modal').open) backupMessage(`復元できませんでした。${error instanceof SyntaxError ? 'JSON形式のファイルを選んでください。' : error.message}`); }
   finally { input.value = ''; input.disabled = false; }
 });
+dayAward.addEventListener('click', event => {
+  if (event.target.closest('.day-award-close')) { dayAward.close(); return; }
+  if (event.target !== dayAward) return;
+  const rect = dayAward.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dayAward.close();
+});
 $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const rect = $('#modal').getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeModal(); } });
 $('#modal').addEventListener('cancel', event => {
   const back = event.currentTarget.querySelector('[data-action="history-back"], [data-action="history-delete-back"]');
@@ -2572,6 +2620,7 @@ window.addEventListener('storage', event => {
       render();
       return;
     }
+    if (dayAward.open) dayAward.close();
     undoState = null; feedback = null; activeParts = []; clearComparison(); storageError = '';
     if (!draft) closeModal();
     render();
@@ -2590,6 +2639,7 @@ window.addEventListener('storage', event => {
   }
 });
 function showRoute() {
+  if (dayAward.open) dayAward.close();
   stopRecordCelebration();
   if (tab !== 'food') selectedMealSlot = suggestedMealSlot();
   tab = tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
@@ -2612,6 +2662,7 @@ function showRoute() {
 window.addEventListener('hashchange', showRoute);
 function refreshDate() {
   if (today() === lastDate) return;
+  if (dayAward.open) dayAward.close();
   const digestOpen = $('#modal').open && !!$('#modal .weekly-digest');
   const conversationOpen = $('#modal').open && !!$('#modal .companion-conversation');
   const partOpen = $('#modal').open && !!$('#modal .part-detail') && activePartDetail;

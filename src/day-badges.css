@@ -1,0 +1,163 @@
+#day-award {
+  --card-inset: clamp(20px, 5.5vw, 28px);
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 16px 60px color-mix(in srgb, var(--shadow-ink) 18%, transparent);
+}
+#day-award::backdrop { background: color-mix(in srgb, var(--shadow-ink) 40%, transparent); backdrop-filter: blur(2px); }
+
+.day-medal {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1.28em;
+  flex: none;
+  font-size: 48px;
+}
+.day-medal-ribbon {
+  position: absolute;
+  inset: 0 25% auto;
+  height: 24%;
+}
+.day-medal-ribbon::before, .day-medal-ribbon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.day-medal-ribbon::before {
+  background: var(--medal-ribbon);
+  clip-path: polygon(0 0, 41% 0, 72% 100%, 39% 100%);
+}
+.day-medal-ribbon::after {
+  background: linear-gradient(115deg, var(--medal-ribbon), var(--medal-ribbon-light));
+  clip-path: polygon(59% 0, 100% 0, 61% 100%, 28% 100%);
+}
+.day-medal-loop {
+  position: absolute;
+  top: 20%;
+  left: 43%;
+  width: 14%;
+  height: 9%;
+  border: .022em solid var(--medal-rim);
+  border-radius: .03em;
+}
+.day-medal-face {
+  position: absolute;
+  inset: auto 0 0;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--medal-rim);
+  background: linear-gradient(135deg, var(--surface) 8%, color-mix(in srgb, var(--medal-silver) 72%, var(--surface)) 49%, var(--calendar-recorded) 78%, var(--medal-silver));
+  box-shadow: inset 0 1px 1px var(--surface), inset 0 -2px 1px var(--medal-rim), 0 3px 6px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
+  color: var(--medal-ink);
+}
+.day-medal-face::before {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border: 1px solid color-mix(in srgb, var(--medal-rim) 80%, var(--medal-silver));
+  border-radius: inherit;
+}
+.day-medal-value {
+  font: 500 .53em/.96 Baskerville, "Times New Roman", serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -.045em;
+  padding-right: .045em;
+}
+.day-medal-value[data-digits="3"] { font-size: .43em; }
+.day-medal-value[data-digits="4"] { font-size: .34em; }
+.day-medal-unit {
+  font: 600 max(.085em, 9px)/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: .21em;
+  padding-left: .21em;
+  margin-top: .4em;
+}
+.day-award-close {
+  position: absolute; right: 8px; top: 8px; width: 44px; height: 44px;
+  display: grid; place-items: center; background: transparent; color: var(--text-muted); border-radius: 50%;
+}
+.day-award-close .icon { width: 19px; height: 19px; }
+.day-quote {
+  margin: 0;
+  padding: 50px 0 16px;
+}
+.day-quote blockquote, .day-quote .day-words-text {
+  margin: 0;
+  padding-inline: var(--card-inset);
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif CJK JP", serif;
+  font-size: calc(21 * var(--type-unit));
+  font-weight: 600;
+  line-height: 1.8;
+  line-break: strict;
+  color: var(--text);
+}
+.day-quote blockquote span { position: relative; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.day-quote blockquote span::before, .record-day-words blockquote span::before { content: "「"; }
+.day-quote blockquote span::after, .record-day-words blockquote span::after { content: "」"; }
+.day-quote figcaption {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 10px var(--card-inset) 0;
+  font-size: calc(14 * var(--type-unit)); color: var(--text); font-weight: 600;
+}
+.day-quote a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--text-muted); font-size: calc(12 * var(--type-unit)); font-weight: 400;
+  text-decoration-color: var(--input-line); text-underline-offset: 3px;
+}
+.day-award-record {
+  display: flex; align-items: center; gap: 14px; padding: 13px var(--card-inset);
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--calendar-recorded) 58%, var(--surface));
+}
+.day-award-record h2 { margin: 0; font-size: calc(17 * var(--type-unit)); line-height: 1.5; }
+.day-award-record time { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
+
+.day-praise { display: block; margin-top: 4px; color: var(--accent); font-weight: 650; font-size: calc(13 * var(--type-unit)); line-height: 1.55; }
+.day-badge-shelf h3 { margin: 0; }
+.day-badge-shelf p { margin: 4px 0 14px; color: var(--text-muted); }
+.day-badge-shelf p strong { color: var(--text); }
+.day-badge-shelf ul { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); list-style: none; padding: 0; margin: 14px 0; gap: 10px; }
+.day-badge-shelf li button {
+  width: 100%; display: grid; justify-items: center; gap: 10px; padding: 14px 4px 9px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.day-badge-shelf .day-medal { font-size: 78px; }
+.day-badge-shelf time, .day-badge-next { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
+.weight-confirmation:has(.day-praise) .text-button { flex-shrink: 0; white-space: nowrap; }
+
+.record-day-words {
+  margin: 12px 0 0;
+  padding: 4px 0 4px 12px;
+  border-inline-start: 2px solid var(--medal-rim);
+}
+.record-day-words blockquote, .record-day-words .day-words-text {
+  margin: 0;
+  font-size: calc(14 * var(--type-unit));
+  line-height: 1.7;
+  color: var(--text);
+}
+.record-day-words figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: calc(12 * var(--type-unit));
+  color: var(--text-muted);
+}
+.record-day-words a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .2em;
+  color: var(--accent);
+  text-underline-offset: 3px;
+}

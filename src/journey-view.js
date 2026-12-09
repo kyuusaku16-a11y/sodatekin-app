@@ -7,7 +7,8 @@ import { weightChartSVG } from './weight-chart.js';
 import { notebookPages } from './training-notebook.js';
 import { notebookShelf } from './training-notebook-view.js';
 import { comparisonAt } from './comparison.js';
-import { RULES } from './rules.js';
+import { RULES, PARTS } from './rules.js';
+import { calendarWorkouts } from './workout-routines.js';
 import { characterSVG, icon } from './character.js';
 import { collectionSection } from './collection-view.js';
 import { readStories } from './story.js';
@@ -57,6 +58,33 @@ function weightSection(weights, date, range) {
   return `<section class="journey-diet-card" id="weight-chart-panel" aria-labelledby="weight-chart-title"><div class="diet-card-heading"><h2 id="weight-chart-title" tabindex="-1">体重グラフ</h2>${controls}</div><div id="weight-chart-content">${weightChartSVG(weights, date, range)}</div></section>`;
 }
 
+const shortPart = { chest:'胸', back:'背中', shoulders:'肩', arms:'腕', abs:'腹', glutes:'尻', thighs:'脚', calves:'脚' };
+const partNames = ids => [...ids].map(id => PARTS.find(p => p.id === id).name).join('・');
+
+function calendarPartLabel(training) {
+  if (!training) return '';
+  const planned = !training.recorded.size;
+  const names = [...new Set([...(planned ? training.planned : training.recorded)].map(id => shortPart[id]))];
+  const pair = names.length === 2 && names.every(name => name.length === 1);
+  const extra = names.length > 1 ? `<small class="part-extra">+${names.length - 1}</small>` : '';
+  const first = names[0] === '背中' && names.length > 1 ? '背<span class="part-name-end">中</span>' : names[0];
+  return `<span class="calendar-parts${planned ? ' planned-parts' : ''}${pair ? ' part-pair' : ''}" aria-hidden="true">${first}${extra}${pair ? `<span class="part-second">･${names[1]}</span>` : ''}</span>`;
+}
+
+export function calendarTrainingDetails(state, day, today) {
+  const training = calendarWorkouts(state, day, day, today).get(day);
+  if (!training) return { recorded:'', plans:'' };
+  const recorded = training.recorded.size ? `<p class="calendar-actual-parts"><strong>記録した部位</strong> ${partNames(training.recorded)}</p>` : '';
+  const plans = training.routines.map(routine => {
+    const exercises = routine.exerciseIds.map(id => exerciseById(state, id));
+    const parts = partNames(new Set(exercises.flatMap(ex => ex.primary)));
+    return `<div class="calendar-routine"><h3>${esc(routine.name)}</h3><p>${parts}</p>
+      <ol>${exercises.map(ex => `<li>${esc(exerciseDisplayName(ex))}</li>`).join('')}</ol></div>`;
+  }).join('');
+  const heading = day === today ? '<p class="calendar-plan-heading">予定のメニュー</p>' : '';
+  return { recorded, plans: plans ? `<section class="calendar-plans" aria-label="予定のメニュー">${heading}${plans}</section>` : '' };
+}
+
 function calendarSection(state, date, month) {
   const first = month + '-01';
   const [year, monthNumber] = month.split('-').map(Number);
@@ -65,9 +93,9 @@ function calendarSection(state, date, month) {
   const days = recordKindsByDate(state, first, through);
   const weights = new Map(state.weights.filter(row => row.date >= first && row.date <= through).map(row => [row.date, row.kg]));
   const rests = new Set(state.restDays);
+  const trainingDays = calendarWorkouts(state, first, last, date);
   const marks = {
     meal: [icon('meal', 'calendar-mark-meal'), '食事'],
-    workout: [icon('dumbbell', 'calendar-mark-workout'), '筋トレ'],
     rest: [icon('moon', 'calendar-mark-rest'), '休養'],
   };
   const weekday = new Date(first + 'T00:00:00Z').getUTCDay();
@@ -75,30 +103,34 @@ function calendarSection(state, date, month) {
     const day = shiftDate(first, i);
     const kinds = Object.keys(marks).filter(kind => days.get(day)?.has(kind));
     if (day <= date && (rests.has(day) || isPaused(state, day))) kinds.push('rest');
+    const training = trainingDays.get(day);
     const continued = days.has(day);
     const recorded = continued || (day <= date && rests.has(day));
     const kg = weights.get(day);
     const labels = kinds.map(kind => kind === 'rest' && !rests.has(day) ? '休養モード' : marks[kind][1]);
+    if (training?.recorded.size) labels.push('筋トレ ' + partNames(training.recorded));
+    if (training?.planned.size) labels.push('予定 ' + partNames(training.planned));
     if (kg !== undefined) labels.unshift('体重' + kg.toFixed(1) + 'kg');
     const label = `${calendarDayLabel(day)} ${labels.join('・') || (day > date ? 'これから' : '記録なし')}`;
     const current = day === date ? ' aria-current="date"' : '';
     const measurement = kg === undefined ? '' : `<span class="calendar-weight" aria-hidden="true">${kg.toFixed(1)}</span>`;
     const symbols = kinds.length ? `<span class="calendar-marks" aria-hidden="true">${kinds.map(kind => marks[kind][0]).join('')}</span>` : '';
-    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${measurement}${symbols}`;
-    const cell = recorded
-      ? `<button type="button" class="calendar-date ${continued ? 'calendar-continued' : 'calendar-rest'}" data-action="calendar-day" data-id="${day}" aria-label="${label}の記録を開く"${current}>${face}</button>`
+    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${measurement}${symbols}${calendarPartLabel(training)}`;
+    const cell = recorded || training?.routines.length
+      ? `<button type="button" class="calendar-date ${continued ? 'calendar-continued' : recorded ? 'calendar-rest' : 'calendar-planned'}" data-action="calendar-day" data-id="${day}" aria-label="${label}${training?.routines.length ? 'の内訳を開く' : 'の記録を開く'}"${current}>${face}</button>`
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
     return `<li${i === 0 ? ` style="grid-column-start:${weekday + 1}"` : ''}>${cell}</li>`;
   }).join('');
   const hasEntries = days.size > 0 || state.restDays.some(day => day >= first && day <= through);
+  const hasPlans = [...trainingDays.values()].some(day => day.routines.length);
   return `<section class="journey-diet-card calendar-card"><div class="diet-card-heading"><h2 id="calendar-month-title" class="calendar-month-title" aria-label="${year}年${monthNumber}月の続いた日　${days.size}日"><span class="calendar-year">${year}年</span>${monthNumber}月<small>続いた日 <strong>${days.size}日</strong></small></h2><div class="month-nav" role="group" aria-label="表示する月">
     <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月" aria-describedby="calendar-month-title">${icon('chevron', 'calendar-prev')}</button>
     <button type="button" data-action="calendar-month" data-id="current" aria-label="今月に戻る" aria-describedby="calendar-month-title">今月</button>
     <button type="button" data-action="calendar-month" data-id="next" aria-label="次月" aria-describedby="calendar-month-title">${icon('chevron')}</button></div></div>
-    <p class="calendar-key"><span>体重（kg）</span>${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}</p>
+    <p class="calendar-key"><span>体重（kg）</span>${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}${hasPlans ? '<span><i class="calendar-plan-dot" aria-hidden="true"></i>筋トレ予定</span>' : ''}</p>
     <div class="calendar-weekdays" aria-hidden="true">${[...'日月火水木金土'].map(day => `<span>${day}</span>`).join('')}</div>
     <ol class="record-calendar" aria-label="${year}年${monthNumber}月の記録" aria-describedby="calendar-hint">${cells}</ol>
-    <p class="calendar-hint" id="calendar-hint">${hasEntries ? '記録のある日を選ぶと内訳が開きます。' : 'この月の記録はまだありません。'}</p></section>`;
+    <p class="calendar-hint" id="calendar-hint">${hasPlans ? '記録や予定のある日を選ぶと内訳が開きます。' : hasEntries ? '記録のある日を選ぶと内訳が開きます。' : 'この月の記録はまだありません。'}</p></section>`;
 }
 
 // 成功の基準（続いた日）を、責めない言い方で4週間ぶん振り返る。
@@ -130,7 +162,7 @@ function artAlbumCard(days) {
     <p>${albumNextText(days, next)}</p><a href="${latest ? albumURL() : GALLERY_PATH + '?from=calendar#illustrations'}" target="_blank" rel="noopener">${latest ? '届いた原画を見る' : 'ラウンジ原画を見る'} ↗</a></div></section>`;
 }
 
-function badgeCollection(badges) {
+export function badgeCollection(badges) {
   if (!badges.length) return '';
   const items = badges.map(badge => `<li class="earned-badge" data-badge="${badge.id}">
     <span class="badge-emblem">${icon(badge.icon)}</span><div><strong>${badge.name}</strong><span>${badge.detail}</span>

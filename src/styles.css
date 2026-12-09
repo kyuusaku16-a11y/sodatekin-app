@@ -23,11 +23,14 @@ html {
   --accent-ink: #ffffff;
   --accent-soft: #e9edf3;
   --calendar-recorded: #f1eef6;
+  --medal-ribbon: #9685a8;
+  --medal-ribbon-light: #d3c4e0;
+  --medal-silver: #d2ccd9;
+  --medal-rim: #b4abba;
+  --medal-ink: #3e364a;
   --brass: #805d32;
   --mint: #376457;
   --lounge-rule: #d4d8df;
-  --medal-ribbon: #9685a8;
-  --medal-ribbon-light: #d3c4e0;
   --gallery-wall: #39303a;
   --gallery-surface: #24252e;
   --gallery-line: #56505b;
