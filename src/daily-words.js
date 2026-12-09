@@ -1,6 +1,6 @@
 // 第三者の文章を表示するのは、掲載根拠を確認した excerpts のみ。
 const hitomi = { author: '人見絹枝', source: '青空文庫『世界記録と私』', url: 'https://www.aozora.gr.jp/cards/001809/files/56844_65461.html' };
-const kano = { author: '嘉納治五郎', source: '講道館で由来を読む', url: 'https://www.kodokan.org/history/' };
+const kano = { author: '嘉納治五郎', source: '講道館「講道館柔道の歴史」', url: 'https://www.kodokan.org/history/' };
 const musashi = { author: '宮本武蔵', source: '国立国会図書館『五輪の書』水の巻', url: 'https://dl.ndl.go.jp/pid/1071527/1/23' };
 const excerpts = {
   3: { ...kano, text: '精力善用' },

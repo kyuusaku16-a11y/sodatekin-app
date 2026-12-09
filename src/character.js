@@ -39,6 +39,8 @@ export function icon(name, className = '') {
     moon: '<path d="M20 14A8.5 8.5 0 0 1 10 4a9 9 0 1 0 10 10Z"/>',
     star: '<path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/>',
+    share: '<path d="M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/>',
+    copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
     download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
     upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
     edit: '<path d="m14 4 6 6M4 16 16 4a2 2 0 0 1 4 4L8 20H4Z"/>',

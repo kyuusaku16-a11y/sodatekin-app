@@ -1,6 +1,7 @@
 import { DAY_MILESTONES } from './journey.js';
 import { icon } from './character.js';
 import { wordsForDay } from './daily-words.js';
+import { dayShareContent, socialShareLinks } from './day-share.js';
 
 const formattedDate = date => date.replace(/^(\d+)-(\d+)-(\d+)$/, (_, y, m, d) => `${y}年${Number(m)}月${Number(d)}日`);
 
@@ -24,16 +25,26 @@ export function dayRecordWords(days, inAward = false) {
   const reading = entry.reading
     ? `<a class="day-words-reading" href="${entry.reading.url}" target="_blank" rel="noopener noreferrer">関連記事 · ${entry.reading.source} <span aria-hidden="true">↗</span></a>`
     : '';
+  const share = inAward ? '' : `<button class="record-share-open" type="button" data-action="share-day" data-id="${days}" aria-label="通算${days}日目の記録をシェア">${icon('share')}</button>`;
   return `<figure class="${inAward ? 'day-quote' : 'record-day-words'}">${words}
-    <figcaption><span${creditId}>${entry.author}</span>${link}${reading}</figcaption></figure>`;
+    <figcaption><span${creditId}>${entry.author}</span>${link}${reading}</figcaption>${share}</figure>`;
 }
 
 export function dayAwardContent({ days, date }) {
   return `<button type="button" class="day-award-close" aria-label="バッジを閉じる" autofocus>${icon('close')}</button>
-    ${dayRecordWords(days, true)}
-    <footer class="day-award-record">
+    <header class="day-award-hero">
       ${dayMedal(days)}
-      <div><h2 id="day-award-title">通算${days}日</h2><time datetime="${date}">${formattedDate(date)} 獲得</time></div>
+      <div><h2 id="day-award-title">通算${days}日</h2>
+        <time datetime="${date}">${formattedDate(date)} 獲得</time></div>
+    </header>
+    ${dayRecordWords(days, true)}
+    <footer class="day-award-sharing">
+      <span id="day-award-share-label">シェア</span>
+      <div role="group" aria-labelledby="day-award-share-label">
+        ${socialShareLinks(dayShareContent(days))}
+        <button type="button" data-action="share-day" data-id="${days}" aria-label="その他の共有方法と画像の保存" aria-haspopup="dialog">
+          <span class="share-tool-mark">${icon('share')}</span>その他</button>
+      </div>
     </footer>`;
 }
 

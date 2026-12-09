@@ -1,4 +1,5 @@
 import { dailyPraise, dailyPraiseLine, earnedDayBadges } from './day-badges.js';
+import { openDayShare } from './day-share.js';
 import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-view.js';
 import { routineOverview, routineSession, routineEditor, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
 import { effectiveTarget } from './calorie-target.js';
@@ -306,7 +307,7 @@ function myBadgesModal() {
   const dates = continuedDates(state, today());
   openModal('マイバッジ', '', dayBadgeShelf(earnedDayBadges(dates), dates.length) + badgeCollection(currentJourney().journey.badges));
 }
-const dayAward = $('#day-award');
+const dayAward = $('#day-award'), shareDialog = $('#day-share');
 function showDayAward(badge) {
   dayAward.innerHTML = dayAwardContent(badge);
   dayAward.showModal();
@@ -792,7 +793,7 @@ function toast(message, undo = false, undoLabel = '取り消す', result = null,
 
 function rememberCompanionExperience() {
   const insight = displayedVoice?.insight;
-  if (dayAward.open || recordReaction || !displayedVoice || storageError || document.visibilityState !== 'visible' || ($('#modal').open && !$('#modal .home-voice-full'))) return;
+  if (shareDialog.open || dayAward.open || recordReaction || !displayedVoice || storageError || document.visibilityState !== 'visible' || ($('#modal').open && !$('#modal .home-voice-full'))) return;
   const speech = $('#modal[open] .home-voice-full') || $('.partner-speech');
   if (!speech || speech.matches('.partner-speech-expand') || getComputedStyle(speech).visibility !== 'visible') return;
   const bounds = speech.getBoundingClientRect();
@@ -833,7 +834,7 @@ async function showInstallHelp() {
   } catch { toast('追加できませんでした。ブラウザの共有メニューからお試しください。'); }
 }
 function maybeBackupReminder() {
-  if (storageError || document.visibilityState !== 'visible' || dayAward.open || $('#modal').open || $('#toast').classList.contains('visible') || !shouldRemindBackup(state)) return;
+  if (storageError || document.visibilityState !== 'visible' || shareDialog.open || dayAward.open || $('#modal').open || $('#toast').classList.contains('visible') || !shouldRemindBackup(state)) return;
   if (!saveSafety({ backupReminderShown: true, backupReminderAt: new Date().toISOString() })) return;
   toast('積み重ねた記録を、ファイルにも残しませんか。しばらくバックアップを書き出していません。');
   clearTimeout(toastTimer);
@@ -1072,7 +1073,7 @@ function openModal(title, subtitle, content, wide = false) {
 function closeModal() { releaseMealPhoto(); captureWorkoutDraft(); if ($('#modal').open) $('#modal').close(); pendingConfirm = null; }
 function restoreModalFocus() {
   // A close event can arrive after the next dialog has already opened.
-  if ($('#modal').open || dayAward.open) return;
+  if (shareDialog.open || $('#modal').open || dayAward.open) return;
   const origin = modalOrigin; modalOrigin = null;
   if (!origin || origin.hash !== location.hash) return;
   const visible = element => element?.isConnected && element.getClientRects().length && !element.disabled;
@@ -1779,6 +1780,7 @@ document.addEventListener('click', event => {
   event.preventDefault();
   const { action, id: itemId } = target.dataset;
   if (tab === 'menu' && target.closest('.app-menu')) target.focus({ preventScroll:true });
+  if (action === 'share-day') { openDayShare(shareDialog, Number(itemId)); return; }
   if (action === 'chart-range') {
     const range = itemId === 'all' ? 'all' : Number(itemId);
     if (range === chartRange) return;
@@ -2583,6 +2585,11 @@ document.addEventListener('change', async event => {
   } catch (error) { if (input.isConnected && $('#modal').open) backupMessage(`復元できませんでした。${error instanceof SyntaxError ? 'JSON形式のファイルを選んでください。' : error.message}`); }
   finally { input.value = ''; input.disabled = false; }
 });
+shareDialog.addEventListener('click', event => {
+  if (event.target !== shareDialog) return;
+  const rect = shareDialog.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) shareDialog.close();
+});
 dayAward.addEventListener('click', event => {
   if (event.target.closest('.day-award-close')) { dayAward.close(); return; }
   if (event.target !== dayAward) return;
@@ -2620,6 +2627,7 @@ window.addEventListener('storage', event => {
       render();
       return;
     }
+    if (shareDialog.open) shareDialog.close();
     if (dayAward.open) dayAward.close();
     undoState = null; feedback = null; activeParts = []; clearComparison(); storageError = '';
     if (!draft) closeModal();
@@ -2639,6 +2647,7 @@ window.addEventListener('storage', event => {
   }
 });
 function showRoute() {
+  if (shareDialog.open) shareDialog.close();
   if (dayAward.open) dayAward.close();
   stopRecordCelebration();
   if (tab !== 'food') selectedMealSlot = suggestedMealSlot();
@@ -2662,6 +2671,7 @@ function showRoute() {
 window.addEventListener('hashchange', showRoute);
 function refreshDate() {
   if (today() === lastDate) return;
+  if (shareDialog.open) shareDialog.close();
   if (dayAward.open) dayAward.close();
   const digestOpen = $('#modal').open && !!$('#modal .weekly-digest');
   const conversationOpen = $('#modal').open && !!$('#modal .companion-conversation');

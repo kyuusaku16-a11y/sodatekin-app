@@ -84,18 +84,33 @@
 }
 .day-award-close {
   position: absolute; right: 8px; top: 8px; width: 44px; height: 44px;
+  z-index: 1;
   display: grid; place-items: center; background: transparent; color: var(--text-muted); border-radius: 50%;
 }
 .day-award-close .icon { width: 19px; height: 19px; }
+.day-award-hero {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: clamp(18px, 4dvh, 34px) var(--card-inset) 18px;
+  background: radial-gradient(ellipse at 48% 38%, var(--surface), var(--calendar-recorded) 78%);
+}
+.day-award-hero .day-medal { font-size: clamp(112px, min(42vw, 21dvh), 172px); }
+.day-award-hero h2 {
+  margin: 0;
+  font-size: calc(22 * var(--type-unit));
+  line-height: 1.4;
+}
 .day-quote {
   margin: 0;
-  padding: 50px 0 16px;
+  padding: 18px 0 8px;
 }
 .day-quote blockquote, .day-quote .day-words-text {
   margin: 0;
   padding-inline: var(--card-inset);
   font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif CJK JP", serif;
-  font-size: calc(21 * var(--type-unit));
+  font-size: calc(18 * var(--type-unit));
   font-weight: 600;
   line-height: 1.8;
   line-break: strict;
@@ -105,7 +120,7 @@
 .day-quote blockquote span::before, .record-day-words blockquote span::before { content: "「"; }
 .day-quote blockquote span::after, .record-day-words blockquote span::after { content: "」"; }
 .day-quote figcaption {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 10px var(--card-inset) 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: 4px var(--card-inset) 0;
   font-size: calc(14 * var(--type-unit)); color: var(--text); font-weight: 600;
 }
 .day-quote a {
@@ -113,13 +128,22 @@
   color: var(--text-muted); font-size: calc(12 * var(--type-unit)); font-weight: 400;
   text-decoration-color: var(--input-line); text-underline-offset: 3px;
 }
-.day-award-record {
-  display: flex; align-items: center; gap: 14px; padding: 13px var(--card-inset);
+.day-award-hero time { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
+.day-award-sharing {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
+  margin-inline: var(--card-inset); padding-block: 7px;
   border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--calendar-recorded) 58%, var(--surface));
 }
-.day-award-record h2 { margin: 0; font-size: calc(17 * var(--type-unit)); line-height: 1.5; }
-.day-award-record time { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
+.day-award-sharing > span { font-size: calc(13 * var(--type-unit)); color: var(--text-muted); }
+.day-award-sharing > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.day-award-sharing :is(a, button) {
+  display: grid; justify-items: center; align-content: center; gap: 3px;
+  min-width: 44px; min-height: 44px; padding: 3px 4px;
+  border-radius: 8px; color: var(--text); text-decoration: none;
+  font-size: calc(12 * var(--type-unit)); line-height: 1.45; font-weight: 600;
+}
+.day-award-sharing :is(.share-x-mark, .share-line-mark, .share-tool-mark) { width: 32px; height: 32px; }
+.day-award-sharing .share-x-mark img { width: 16px; height: auto; }
 
 .day-praise { display: block; margin-top: 4px; color: var(--accent); font-weight: 650; font-size: calc(13 * var(--type-unit)); line-height: 1.55; }
 .day-badge-shelf h3 { margin: 0; }
@@ -130,7 +154,7 @@
   width: 100%; display: grid; justify-items: center; gap: 10px; padding: 14px 4px 9px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
-.day-badge-shelf .day-medal { font-size: 78px; }
+.day-badge-shelf .day-medal { font-size: clamp(86px, 24vw, 104px); }
 .day-badge-shelf time, .day-badge-next { color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
 .weight-confirmation:has(.day-praise) .text-button { flex-shrink: 0; white-space: nowrap; }
 
@@ -163,3 +187,94 @@
 }
 
 .day-words-reading { flex-basis: 100%; }
+
+.badge-image-actions .icon { width: 18px; height: 18px; flex: none; }
+#day-share {
+  width: min(386px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 28px);
+  padding: 0 20px 18px;
+  border-radius: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#day-share [hidden] { display: none; }
+.badge-share-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+}
+.badge-share-heading h2 { font-size: calc(18 * var(--type-unit)); }
+.badge-share-heading .day-award-close { position: static; flex: none; }
+.badge-share-preview {
+  width: min(100%, clamp(164px, 42dvh, 300px));
+  aspect-ratio: 1;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--calendar-recorded);
+}
+.badge-share-preview img { display: block; width: 100%; height: auto; }
+.badge-share-milestone .badge-share-preview { width: min(100%, 55dvh); }
+.badge-share-preview span { padding: 12px; text-align: center; color: var(--text-muted); }
+.badge-image-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px; }
+.badge-image-actions .button { flex: 1 1 auto; }
+.badge-text-actions { margin: 0; padding: 0; min-width: 0; border: 0; }
+.badge-text-actions legend { padding: 0; color: var(--text-muted); font-size: calc(12 * var(--type-unit)); font-weight: 600; }
+.badge-text-actions > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.badge-text-actions a, .badge-text-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  background: transparent;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  padding: 6px 2px;
+  color: var(--text);
+  border-radius: 8px;
+  font-size: calc(14 * var(--type-unit));
+  font-weight: 650;
+  text-decoration: none;
+}
+.share-x-mark, .share-tool-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.share-x-mark { background: var(--share-x-bg); }
+.share-tool-mark { background: var(--accent-soft); color: var(--accent); }
+.share-tool-mark .icon { width: 20px; height: 20px; }
+:is(.day-award-sharing, .badge-text-actions) :is(a,button):hover { background: var(--accent-soft); }
+.badge-share-status:not(:empty) { margin: 8px 0 0; font-size: calc(13 * var(--type-unit)); }
+.badge-share-copy { width: 100%; min-height: 88px; margin-top: 8px; }
+
+.record-day-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 4px;
+}
+.record-day-words > :is(p, blockquote, figcaption) { grid-column: 1; }
+.record-share-open {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--accent);
+  border-radius: 10px;
+}
+.record-share-open .icon { width: 18px; height: 18px; }
