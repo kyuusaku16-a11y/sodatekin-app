@@ -161,3 +161,5 @@
   color: var(--accent);
   text-underline-offset: 3px;
 }
+
+.day-words-reading { flex-basis: 100%; }

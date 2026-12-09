@@ -21,8 +21,11 @@ export function dayRecordWords(days, inAward = false) {
     ? `<blockquote cite="${entry.url}"${wordsId}><span>${entry.text}</span></blockquote>`
     : `<p class="day-words-text"${wordsId}>${entry.text}</p>`;
   const link = entry.url ? `<a href="${entry.url}" target="_blank" rel="noopener noreferrer">${entry.source} <span aria-hidden="true">↗</span></a>` : '';
+  const reading = entry.reading
+    ? `<a class="day-words-reading" href="${entry.reading.url}" target="_blank" rel="noopener noreferrer">関連記事 · ${entry.reading.source} <span aria-hidden="true">↗</span></a>`
+    : '';
   return `<figure class="${inAward ? 'day-quote' : 'record-day-words'}">${words}
-    <figcaption><span${creditId}>${entry.author}</span>${link}</figcaption></figure>`;
+    <figcaption><span${creditId}>${entry.author}</span>${link}${reading}</figcaption></figure>`;
 }
 
 export function dayAwardContent({ days, date }) {
