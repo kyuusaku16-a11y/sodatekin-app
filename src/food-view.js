@@ -127,6 +127,13 @@ export function dailyNutrition(nutrition, mealCount, target) {
   return comparison + (mealCount ? nutritionGrid(nutrition, NUTRIENTS.filter(({ key }) => key !== 'kcal')) : '');
 }
 
+export function loggedServingText(meal, includeProtein = false) {
+  const { kcal, protein } = mealNutrition([meal]);
+  const values = [portionLabel(meal.amount, meal.portions), kcal.value === null ? 'カロリー未入力' : nutrientText(kcal, 'kcal')];
+  if (includeProtein) values.push('たんぱく質 ' + nutrientText(protein, 'protein'));
+  return values.filter(Boolean).join(' · ');
+}
+
 export function mealSlotField(selected, allowUnassigned = false) {
   const options = Object.entries(MEAL_SLOTS);
   if (allowUnassigned) options.push(['', '未分類']);
@@ -140,7 +147,11 @@ export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, e
     return `<button type="button" data-action="meal-slot" data-id="${key}" aria-pressed="${selected === key}"><strong>${label}</strong><small${count ? '' : ' class="empty-slot-count"'}>${count ? count + '品' : '記録なし'}</small></button>`;
   });
   const items = meals.filter(meal => meal.mealSlot === selected);
-  const names = items.slice(0, 2).map(meal => meal.name).join('・') + (items.length > 2 ? ` ほか${items.length - 2}品` : '');
+  const latest = items[0];
+  const logged = latest ? `<div class="meal-recent">
+    <div class="meal-recent-heading"><strong>${mealSlotLabel(selected)}の直近の記録</strong>${button('meal-log', `${items.length}品の内訳`, { id:selected, class:'text-button', label:mealSlotLabel(selected) + 'の内訳を見る' })}</div>
+    <div class="meal-recent-row"><div><strong>${esc(latest.name)}</strong><small>${esc(loggedServingText(latest))}</small></div>
+    ${button('edit-record', '編集', { id:latest.id, class:'text-button', label:latest.name + 'の記録を編集' })}</div></div>` : '';
   let repeat = '';
   if (previous) {
     const descriptions = previous.meals.map(m => esc(m.name) + ' ' + esc(portionLabel(m.amount, m.portions)));
@@ -156,9 +167,8 @@ export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, e
   const history = canReuse ? button(previous ? 'pick-meal-history' : 'meal-reuse', previous ? '別の履歴から選ぶ' : '履歴から使う', { class: 'text-button meal-history-link' }) : '';
   const reuse = repeat || history ? `<div id="meal-entry-reuse">${repeat}${history}</div>` : '';
   return `<section class="meal-entry"><div class="meal-slots" role="group" aria-label="記録する食事">${slots.join('')}</div>
-    <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2></div>${search}
+    <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2></div>${logged}${search}
     ${catalogOpen ? catalog + reuse : reuse + catalog}
-    ${items.length ? button('meal-log', esc(names) + ' ›', { id: selected, class: 'text-button meal-log-link', label: mealSlotLabel(selected) + 'の内訳を見る ' + names }) + nutritionGrid(mealNutrition(items)) : ''}
     ${entryTools}</div></section>`;
 }
 
@@ -207,7 +217,7 @@ export function foodResults(...args) {
 }
 export function foodSearchResults(foods, meals, query, extraRows, button, group = '') {
   const { name: term, grams, invalid } = foodSearchQuantity(query);
-  if (invalid) return { label:'重さを確認', html:'<p class="gentle-empty" role="status">食べた重さは0.1〜1000g、小数1桁までで入力してください。</p>' };
+  if (invalid) return { label:'重さを確認', html:'<p class="gentle-empty" role="status" data-invalid-weight>食べた重さは0.1〜1000g、小数1桁までで入力してください。</p>' };
   const words = foodSearchWords(term);
   const allMatches = foods.filter(f => matchesWords(f, words));
   let matches = group ? allMatches.filter(f => foodGroup(f) === group) : allMatches;

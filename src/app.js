@@ -23,7 +23,7 @@ import { findIngredients } from './ingredients.js';
 import { mountIngredientPicker } from './ingredient-picker.js';
 import { matchingFood, registerAndRecordFood } from './food-entry.js';
 import { foodSearchQuantity } from './food-search.js';
-import { FOOD_PAGE_SIZE, foodRecipeView, updateRecipePortion, singlePortionField, mountMeasuredPortion, foodGroup, foodFilters, foodMatches, foodSearchResults, dailyNutrition, nutritionFields, foodFormValues, foodSetRows, portionField, portionPreview, mealEntryCard, mealSlotField, mountMealReuse } from './food-view.js';
+import { FOOD_PAGE_SIZE, foodRecipeView, updateRecipePortion, singlePortionField, mountMeasuredPortion, foodGroup, foodFilters, foodMatches, foodSearchResults, dailyNutrition, loggedServingText, nutritionGrid, nutritionFields, foodFormValues, foodSetRows, portionField, portionPreview, mealEntryCard, mealSlotField, mountMealReuse } from './food-view.js';
 import { characterSVG, datedScaleIcon, icon, paintCharacters } from './character.js';
 import { partShape, clampShape, SHAPE_ANCHORS, SHAPE_NAMES } from './character-mesh.js';
 import { recordFeedback, recentFeedback, companionVoice } from './companion.js';
@@ -468,14 +468,14 @@ function recordText(r, inMealGroup = false) {
   }
   if (r.kind === 'rest') return { title:'休養日の記録', detail:'ゆっくり整える日。' };
   if (r.kind === 'weight') return { title:r.name, detail:'' };
-  return { title:r.name, detail:(inMealGroup ? '' : mealSlotLabel(r.mealSlot) + ' · ') + mealDetail([r]) };
+  return { title:r.name, detail:inMealGroup ? loggedServingText(r, true) : mealSlotLabel(r.mealSlot) + ' · ' + mealDetail([r]) };
 }
 function recordsList(records, inMealGroup = false) {
   if (!records.length) return `<div class="empty-state">${icon('sprout')}<p>まだ、まっさらな1ページ。</p><span>記録すると、ここに積み重なっていきます。</span></div>`;
   return `<div class="record-list">${records.map(r => {
     const { title, detail } = recordText(r, inMealGroup);
     return `<div class="record-row" data-kind="${esc(r.kind)}">${recordGlyph(r.kind)}
-      <div class="record-copy"><strong>${esc(title)}</strong><span>${detail ? esc(detail) + ' · ' : ''}<span class="record-date">${labelDate(r.date)}</span></span>${r.kind === 'workout' ? bestBadge(currentBests()[r.id], exById(r.exerciseId).unit) : ''}${r.memo ? `<p class="record-memo">${esc(r.memo)}</p>` : ''}</div>
+      <div class="record-copy"><strong>${esc(title)}</strong><span>${esc(detail)}${inMealGroup ? '' : `${detail ? ' · ' : ''}<span class="record-date">${labelDate(r.date)}</span>`}</span>${r.kind === 'workout' ? bestBadge(currentBests()[r.id], exById(r.exerciseId).unit) : ''}${r.memo ? `<p class="record-memo">${esc(r.memo)}</p>` : ''}</div>
       <div class="record-actions">${r.kind !== 'rest' ? button('edit-record', icon('edit'), { id:r.id, class:'icon-button', label:`${title}の記録を編集` }) : ''}${button('delete-record', icon('trash'), { id:r.id, class:'icon-button', label:'この記録を削除' })}</div></div>`;
   }).join('')}</div>`;
 }
@@ -604,6 +604,8 @@ function workoutCatalog() {
     ${state.settings.recordsOnly ? '' : '<details class="workout-xp-help"><summary>経験値のつき方</summary><p>セット数に応じて部位ごとの経験値が増えます。1部位につき1日60XPまで（食事ボーナス前）。上限に達した後も記録できます。</p></details>'}`;
 }
 function foodPage() {
+  const diaryOpen = $('#today-meals')?.open;
+  const todaysMeals = [...summary.todayMeals].sort(newestHistoryFirst);
   const foodsById = new Map(state.foods.map(f => [f.id, f]));
   const sets = state.mealSets.map(set => {
     const items = set.foodIds.map((id, index) => {
@@ -618,28 +620,28 @@ function foodPage() {
     return `<article class="routine-meal"><div class="routine-heading"><h3>${esc(set.name)}</h3>${edit}</div>${actions}</article>`;
   }).join('');
   const diary = [...Object.keys(MEAL_SLOTS), undefined].map(slot => {
-    const meals = summary.todayMeals.filter(r => r.mealSlot === slot);
+    const meals = todaysMeals.filter(r => r.mealSlot === slot);
     if (!meals.length) return '';
-    const rows = meals.sort(newestHistoryFirst).map(r => ({ ...r, kind: 'food' }));
-    return `<section class="meal-log-group" id="meal-log-${slot || 'unassigned'}" tabindex="-1"><h3>${mealSlotLabel(slot)} <small>${meals.length}品</small></h3>${recordsList(rows, true)}</section>`;
+    const rows = meals.map(r => ({ ...r, kind: 'food' }));
+    return `<section class="meal-log-group" id="meal-log-${slot || 'unassigned'}" tabindex="-1"><h3>${mealSlotLabel(slot)} <small>${meals.length}品</small></h3>${nutritionGrid(mealNutrition(meals))}${recordsList(rows, true)}</section>`;
   }).join('');
   const previous = previousMeal(state.meals, lastDate, selectedMealSlot);
   const results = currentFoodResults();
-  const search = `<label class="food-search">${icon('search')}<input type="search" id="food-search" aria-label="料理名・食品名で検索" aria-controls="food-results" placeholder="食品名・料理名で検索" value="${esc(foodQuery)}"></label>`;
+  const search = `<div class="meal-search-actions"><label class="food-search">${icon('search')}<input type="search" id="food-search" aria-label="料理名・食品名で検索" aria-controls="food-results" placeholder="料理・食品を検索" value="${esc(foodQuery)}"></label>
+    ${button('quick-meal-entry', '名前だけで記録', { class:'button button-light meal-name-entry' })}</div>`;
   const catalog = `<div id="food-catalog"><div class="food-catalog-bar"><button type="button" class="text-button" data-action="food-browse" aria-expanded="${foodBrowseOpen}" aria-controls="food-results"><span id="food-result-count" aria-live="polite">${results.label}</span></button>${foodFilters(state.foods, foodCategory)}</div>
     <div id="food-results" aria-label="料理・食品の候補" role="region"${foodBrowseOpen ? '' : ' hidden'}>${results.html}</div></div>`;
-  const entryTools = `<details class="meal-entry-methods"><summary>ほかの入力方法</summary><div class="food-entry-tools">
+  const entryTools = `<details class="meal-entry-methods"><summary>写真・包装表示・食材から入力</summary><div class="food-entry-tools">
     ${button('meal-photo', '写真から記録 <small class="photo-trial">試験中</small>', { class: 'text-button', icon: 'camera' })}
-    ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span>
-    ${button('quick-meal-entry', '食品名だけで記録', { class: 'text-button' })}</div></details>`;
+    ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span></div></details>`;
   const canReuse = state.meals.some(meal => meal.date !== lastDate || meal.mealSlot !== selectedMealSlot);
   return `${pageHeading('食事を記録', '食べたものと量から、栄養を自動で集計します。')}
-    ${mealEntryCard({ meals: summary.todayMeals, selected: selectedMealSlot, search, catalog, catalogOpen: foodBrowseOpen, entryTools, previous, previousDateLabel: previous && labelDate(previous.date), canReuse, button })}
-    <section class="food-summary"><div class="food-summary-heading"><h2>今日の記録分</h2>${summary.todayMeals.length ? button('today-meals', `${summary.todayMeals.length}件の内訳 ↓`, { class: 'text-button' }) : '<small>未記録</small>'}</div>${dailyNutrition(summary.nutrition, summary.todayMeals.length, currentCalorieTarget())}</section>
+    ${mealEntryCard({ meals: todaysMeals, selected: selectedMealSlot, search, catalog, catalogOpen: foodBrowseOpen, entryTools, previous, previousDateLabel: previous && labelDate(previous.date), canReuse, button })}
+    <section class="food-summary"><div class="food-summary-heading"><h2>今日の記録分</h2>${todaysMeals.length ? '' : '<small>未記録</small>'}</div>${dailyNutrition(summary.nutrition, todaysMeals.length, currentCalorieTarget())}
+      ${diary ? `<details class="food-diary" id="today-meals"${diaryOpen ? ' open' : ''}><summary>記録した${todaysMeals.length}品の内訳</summary>${diary}</details>` : ''}</section>
     <section class="food-section food-start"><div class="section-heading"><h2>いつもの食事</h2></div>
       ${sets || '<p class="gentle-empty">よく食べる組み合わせをセットにすると、1タップで記録できます。</p>'}
       ${button('new-set', 'セットを作る', { class: 'text-button', icon: 'plus' })}</section>
-    ${diary ? `<section class="food-section" id="today-meals" tabindex="-1">${sectionTitle('', '今日の食事')}${diary}</section>` : ''}
     <details class="nutrition-source"><summary>栄養値の目安と出典</summary><p>栄養値は目安です。市販品は商品表示に合わせて編集できます。一般食品の出典は文部科学省「日本食品標準成分表（八訂）増補2023年」です。料理の値は成分表からの推定です。『外食』は一般的な外食の盛り、『家庭の量』は家庭料理の量の目安です。市販品は包装の表示を登録すると正確です。</p></details>`;
 }
 function openMealReuse() {
@@ -2146,7 +2148,7 @@ document.addEventListener('click', event => {
     case 'meal-slot': if (Object.hasOwn(MEAL_SLOTS, itemId)) { selectedMealSlot = itemId; render(); } break;
     case 'meal-log': {
       const group = document.getElementById('meal-log-' + itemId);
-      if (group) { group.focus({ preventScroll: true }); group.scrollIntoView({ block: 'start' }); }
+      if (group) { $('#today-meals').open = true; group.focus({ preventScroll: true }); group.scrollIntoView({ block: 'start' }); }
       break;
     }
     case 'repeat-meal': {
@@ -2172,7 +2174,6 @@ document.addEventListener('click', event => {
     }
     case 'collapse-foods': extraFoodRows = 0; updateFoodResults(); $('#food-search').focus(); break;
     case 'weighed-food': portionForm(itemId, 'food', foodSearchQuantity(foodQuery).grams); break;
-    case 'today-meals': $('#today-meals').focus({ preventScroll: true }); $('#today-meals').scrollIntoView({ block: 'start' }); break;
     case 'portion-food': portionForm(itemId, 'food'); break;
     case 'portion-set': portionForm(itemId, 'set'); break;
     case 'meal-photo': openMealPhoto(); break;

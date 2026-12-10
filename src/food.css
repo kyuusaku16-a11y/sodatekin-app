@@ -7,7 +7,17 @@
 .meal-slots small { font-size: calc(12 * var(--type-unit)); }
 .meal-entry-body { padding: 14px 16px; }
 .meal-entry-body h2 { font-size: calc(18 * var(--type-unit)); margin: 0; }
-.meal-log-link { display: block; max-width: 100%; min-height: 44px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.meal-search-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.meal-search-actions .food-search { flex: 1 1 10em; min-width: 0; }
+.meal-name-entry { min-height: 44px; font-size: calc(14 * var(--type-unit)); }
+.meal-entry-body:has(#food-results:not([hidden]) :is([data-action="quick-meal-entry"], [data-invalid-weight])) .meal-name-entry { display: none; }
+.meal-recent { padding: 0 12px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-soft); }
+.meal-recent-heading, .meal-recent-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.meal-recent-heading { color: var(--text-muted); font-size: calc(13 * var(--type-unit)); }
+.meal-recent-row { border-top: 1px solid var(--line); padding-block: 4px; }
+.meal-recent-row > div { min-width: 0; overflow-wrap: anywhere; }
+.meal-recent-row small { display: block; color: var(--text-muted); font-size: calc(13 * var(--type-unit)); }
+.meal-recent .text-button { min-width: 44px; min-height: 44px; flex-shrink: 0; }
 .meal-log-group { scroll-margin-top: 12px; margin-top: 16px; }
 .meal-log-group h3 { font-size: calc(16 * var(--type-unit)); }
 .meal-log-group h3 small { color: var(--text-muted); font-weight: normal; margin-left: 4px; }
@@ -37,8 +47,10 @@
 .food-summary { background: var(--surface); margin: 16px 0 22px; }
 .food-summary h2, .routine-heading h3, .portion-total-label { font-size: calc(16 * var(--type-unit)); }
 .food-summary-heading { display: flex; align-items: center; justify-content: space-between; }
-.food-summary-heading .text-button { min-height: 44px; }
-#today-meals { scroll-margin-top: 12px; }
+.food-diary { margin-top: 12px; border-top: 1px solid var(--line); }
+.food-diary > summary { min-height: 44px; align-content: center; color: var(--accent); cursor: pointer; }
+.food-diary .record-list { margin-top: 8px; }
+.food-diary .record-actions .icon-button { width: 44px; min-height: 44px; }
 .food-summary-heading small { color: var(--text-muted); font-size: calc(13 * var(--type-unit)); margin-left: 6px; }
 .nutrient-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; margin: 8px 0 0; }
 .nutrient-grid dt, .food-result-name small, .routine-meal p { color: var(--text-muted); font-size: calc(13 * var(--type-unit)); }
