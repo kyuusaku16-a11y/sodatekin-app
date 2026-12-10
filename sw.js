@@ -1,8 +1,9 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01335-20261210-workout-entry';
+const CACHE = 'sodatekin-app-v01336-20261210-menu';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
+  './src/menu-view.js',
   './src/daily-words.js', './src/day-badges.js', './src/day-badges-view.js', './src/day-share.js', './src/day-badges.css',
   './src/assets/share/x-logo.svg', './src/assets/share/line-round.png',
   './src/workout-routines.js', './src/workout-routines-view.js', './src/workout-routines.css',

@@ -17,7 +17,17 @@
 .nutrition-source { margin-block: 16px; color: var(--text-muted); }
 .nutrition-source summary { width: fit-content; min-height: 44px; align-content: center; cursor: pointer; }
 .nutrition-source p { margin: 0 0 8px; line-height: 1.7; }
-.menu-heading { margin: 0 0 16px; }
+.menu-heading {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"title guide date";
+  align-items:center; gap:6px 16px; margin:0 0 16px;
+}
+.menu-heading .page-title-row { display:contents; }
+.menu-guide {
+  grid-area:guide; justify-self:start; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:44px; padding:6px 10px; border-radius:10px; background:transparent;
+  font-size:calc(13 * var(--type-unit)); font-weight:600; color:var(--accent);
+}
+.menu-guide .icon { flex:none; width:17px; height:17px; }
 .workout-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
 .workout-toolbar .workout-modes { margin-bottom: 0; }
 .display-mode-options {
@@ -41,6 +51,8 @@
     grid-template-columns: minmax(0,1fr) minmax(0,auto);
   }
   .page-title-row .brand { display: flex; width: min(150px,100%); }
+  .menu-heading { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"logo date" "title guide"; gap:4px 8px; }
+  .menu-guide { justify-self:end; }
   .journey-heading { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "logo date" "title jump"; }
   .chart-jump { justify-self: end; }
   .page-title-row .brand img { width: 100%; }

@@ -1,3 +1,4 @@
+import { menuPage as menuView } from './menu-view.js';
 import { dailyPraise, dailyPraiseLine, earnedDayBadges } from './day-badges.js';
 import { openDayShare } from './day-share.js';
 import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-view.js';
@@ -211,10 +212,8 @@ function header() {
     <div class="sidebar-bottom"><div class="local-note"><span class="status-dot"></span>このブラウザに保存中</div><span class="version">${state.settings.recordsOnly ? '' : '相棒との、小さな積み重ね。<br>'}個人用プロトタイプ · v${APP_VERSION}</span></div></aside>`;
 }
 function menuPage() {
-  const row = (action, label, symbol) => button(action, `<span>${label}</span>${icon('chevron')}`, { class:'menu-row', icon:symbol });
-  return `<header class="menu-heading">${pageTitle('メニュー')}</header><div class="app-menu">
-    <section><h2>記録と使い方</h2><div class="menu-list">${row('history', '記録の履歴', 'history')}${row('my-badges', 'マイバッジ', 'star')}${row('sakura-guide', state.settings.recordsOnly ? '使い方ガイド' : 'サクラの使い方ガイド', 'guide')}</div></section>
-    <section><h2>設定</h2><div class="menu-list">${row('preferences', '表示・音・休養', 'settings')}${row('settings', 'バックアップとオフライン', 'download')}${row('profile', 'プロフィール・目標カロリー', 'edit')}${state.settings.recordsOnly ? '' : row('body-type', 'パートナーの姿と成長', 'sprout') + row('background-picker', '背景を変更', 'landscape')}</div></section></div>`;
+  return menuView({ settings: state.settings, days: continuedDates(state, today()).length,
+    target: currentCalorieTarget(), paused: summary.paused, storageError, esc });
 }
 function pageHeading(title, subtitle) {
   return `<header class="page-heading"><div>${pageTitle(title)}<p>${subtitle}</p></div>${button('history', '記録を見る', { class: 'button button-light history-button', icon: 'history' })}</header>`;
@@ -873,6 +872,7 @@ function exportBackup() {
     const exported = clone(state); Object.assign(exported.settings.dataSafety, patch);
     download(serializeBackup(exported), `BODYARC-backup-${today()}.json`);
     const saved = saveSafety(patch);
+    if (saved && tab === 'menu') render();
     if ($('#modal[open] #import-file')) backupModal();
     backupMessage(saved ? '書き出しを開始しました。ファイルが保存されたことを確認してください。' : '書き出しを開始しましたが、最終日時を保存できませんでした。保存したファイルをご確認ください。', !saved);
   } catch { backupMessage('書き出しを開始できませんでした。もう一度お試しください。'); }
@@ -1545,6 +1545,12 @@ function historyModal(day = null) {
     updateHistory();
     return;
   }
+  if (![state.weights, state.meals, state.workouts, state.restDays].some(rows => rows.length)) {
+    const message = storageError ? '保存データを読み込めませんでした。「バックアップとオフライン」で確認できます。'
+      : '体重・食事・筋トレを記録すると、ここで見返したり編集したりできます。';
+    openModal('記録の履歴', '', `<div id="history-results" tabindex="-1" class="history-empty">${message}</div>`);
+    return;
+  }
   openModal('記録の履歴', state.settings.recordsOnly ? '' : '編集や削除をすると、経験値と思い出も計算し直します。', `<div class="history-summary"><span>体重 <b>${state.weights.length}</b> 件</span><span>筋トレ <b>${state.workouts.length}</b> 件</span><span>食事 <b>${state.meals.length}</b> 件</span><span>続いた日 <b>${currentJourney().journey.days}</b> 日</span></div><div class="history-filters"><label class="search-field">${icon('search')}<input type="search" id="history-search" aria-label="記録を検索" placeholder="体重・種目・食品・メモで検索" value="${esc(historyFilters.query)}"></label><div class="history-filter-row"><label>種類<select id="history-kind">${[['','すべて'],['weight','体重'],['food','食事'],['workout','筋トレ'],['rest','休養']].map(([id,name])=>`<option value="${id}" ${historyFilters.kind===id?'selected':''}>${name}</option>`).join('')}</select></label><label>開始日<input id="history-from" type="date" value="${historyFilters.from}" max="${today()}"></label><label>終了日<input id="history-to" type="date" value="${historyFilters.to}" max="${today()}"></label></div>${button('clear-history','検索条件をリセット',{class:'text-button'})}</div><div id="history-results"></div>`, true);
   updateHistory();
 }
@@ -1676,8 +1682,10 @@ function revealBodyPreview(target) {
 function profileModal() {
   const profile = state.settings.profile;
   const hasValues = Object.values(profile).some(value => value !== null);
-  openModal('あなたのプロフィール', 'どの項目も任意です。', `<form id="profile-form" class="profile-form">
-    <div class="form-row">${PROFILE_FIELDS.map(field => profileField(field, profile)).join('')}</div>
+  const targetField = PROFILE_FIELDS.find(field => field.key === 'calorieTarget');
+  openModal('目標カロリー・プロフィール', 'どの項目も任意です。', `<form id="profile-form" class="profile-form">
+    ${profileField(targetField, profile)}
+    <div class="form-row">${PROFILE_FIELDS.filter(field => field !== targetField).map(field => profileField(field, profile)).join('')}</div>
     ${caloriePreviewPanel(profile)}
     <p class="profile-note">プロフィールはこのブラウザとJSONバックアップに保存されます。日ごとの測定値は「体重」から記録できます。</p>
     ${formActions('保存する')}${hasValues ? button('clear-profile', '保存したプロフィールを消去', { class: 'text-button profile-clear' }) : ''}</form>`);
@@ -1824,7 +1832,7 @@ document.addEventListener('click', event => {
   if (!target) return;
   event.preventDefault();
   const { action, id: itemId } = target.dataset;
-  if (tab === 'menu' && target.closest('.app-menu')) target.focus({ preventScroll:true });
+  if (tab === 'menu' && target.closest('.app-menu, .menu-heading')) target.focus({ preventScroll:true });
   if (action === 'share-day') { openDayShare(shareDialog, Number(itemId)); return; }
   if (action === 'chart-range') {
     const range = itemId === 'all' ? 'all' : Number(itemId);
