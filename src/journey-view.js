@@ -61,10 +61,9 @@ function weightSection(weights, date, range) {
 const shortPart = { chest:'胸', back:'背中', shoulders:'肩', arms:'腕', abs:'腹', glutes:'尻', thighs:'脚', calves:'脚' };
 const partNames = ids => [...ids].map(id => PARTS.find(p => p.id === id).name).join('・');
 
-function calendarPartLabel(training) {
-  if (!training) return '';
-  const planned = !training.recorded.size;
-  const names = [...new Set([...(planned ? training.planned : training.recorded)].map(id => shortPart[id]))];
+function calendarPartLabel(parts, planned = false) {
+  if (!parts?.size) return '';
+  const names = [...new Set([...parts].map(id => shortPart[id]))];
   const pair = names.length === 2 && names.every(name => name.length === 1);
   const extra = names.length > 1 ? `<small class="part-extra">+${names.length - 1}</small>` : '';
   const first = names[0] === '背中' && names.length > 1 ? '背<span class="part-name-end">中</span>' : names[0];
@@ -85,7 +84,9 @@ export function calendarTrainingDetails(state, day, today) {
   return { recorded, plans: plans ? `<section class="calendar-plans" aria-label="予定のメニュー">${heading}${plans}</section>` : '' };
 }
 
-function calendarSection(state, date, month) {
+const calendarViews = { all:'すべて', workout:'筋トレ', weight:'体重' };
+
+function calendarSection(state, date, month, view) {
   const first = month + '-01';
   const [year, monthNumber] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
@@ -98,39 +99,60 @@ function calendarSection(state, date, month) {
     meal: [icon('meal', 'calendar-mark-meal'), '食事'],
     rest: [icon('moon', 'calendar-mark-rest'), '休養'],
   };
+  const visibleMarks = new Set();
   const weekday = new Date(first + 'T00:00:00Z').getUTCDay();
-  const cells = Array.from({ length: Number(last.slice(8)) }, (_, i) => {
+  const monthLength = Number(last.slice(8));
+  const cells = Array.from({ length: monthLength }, (_, i) => {
     const day = shiftDate(first, i);
-    const kinds = Object.keys(marks).filter(kind => days.get(day)?.has(kind));
-    if (day <= date && (rests.has(day) || isPaused(state, day))) kinds.push('rest');
-    const training = trainingDays.get(day);
-    const continued = days.has(day);
-    const recorded = continued || (day <= date && rests.has(day));
-    const kg = weights.get(day);
+    const kinds = [];
+    if (view === 'all' && days.get(day)?.has('meal')) kinds.push('meal');
+    if (view === 'all' && day <= date && (rests.has(day) || isPaused(state, day))) kinds.push('rest');
+    for (const kind of kinds) visibleMarks.add(kind);
+    const training = view === 'weight' ? null : trainingDays.get(day);
+    const kg = view === 'workout' ? undefined : weights.get(day);
+    const continued = view === 'all' ? days.has(day) : kg !== undefined || !!training?.recorded.size;
+    const recorded = continued || (view === 'all' && day <= date && rests.has(day));
     const labels = kinds.map(kind => kind === 'rest' && !rests.has(day) ? '休養モード' : marks[kind][1]);
     if (training?.recorded.size) labels.push('筋トレ ' + partNames(training.recorded));
     if (training?.planned.size) labels.push('予定 ' + partNames(training.planned));
     if (kg !== undefined) labels.unshift('体重' + kg.toFixed(1) + 'kg');
-    const label = `${calendarDayLabel(day)} ${labels.join('・') || (day > date ? 'これから' : '記録なし')}`;
+    const emptyLabel = day > date ? 'これから' : view === 'all' ? '記録なし' : calendarViews[view] + 'の記録なし';
+    const label = `${calendarDayLabel(day)} ${labels.join('・') || emptyLabel}`;
     const current = day === date ? ' aria-current="date"' : '';
     const measurement = kg === undefined ? '' : `<span class="calendar-weight" aria-hidden="true">${kg.toFixed(1)}</span>`;
     const symbols = kinds.length ? `<span class="calendar-marks" aria-hidden="true">${kinds.map(kind => marks[kind][0]).join('')}</span>` : '';
-    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${measurement}${symbols}${calendarPartLabel(training)}`;
+    const actual = calendarPartLabel(training?.recorded);
+    const sameParts = actual && training.recorded.size === training.planned.size && [...training.planned].every(id => training.recorded.has(id));
+    const plan = !actual || (view === 'workout' && !sameParts) ? calendarPartLabel(training?.planned, true) : '';
+    const planCaption = plan && view === 'workout' ? '<small class="calendar-plan-caption" aria-hidden="true">予定</small>' : '';
+    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${symbols}${actual}${plan}${planCaption}${measurement}`;
     const cell = recorded || training?.routines.length
       ? `<button type="button" class="calendar-date ${continued ? 'calendar-continued' : recorded ? 'calendar-rest' : 'calendar-planned'}" data-action="calendar-day" data-id="${day}" aria-label="${label}${training?.routines.length ? 'の内訳を開く' : 'の記録を開く'}"${current}>${face}</button>`
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
-    return `<li${i === 0 ? ` style="grid-column-start:${weekday + 1}"` : ''}>${cell}</li>`;
+    return `<li>${cell}</li>`;
   }).join('');
-  const hasEntries = days.size > 0 || state.restDays.some(day => day >= first && day <= through);
-  const hasPlans = [...trainingDays.values()].some(day => day.routines.length);
-  return `<section class="journey-diet-card calendar-card"><div class="diet-card-heading"><h2 id="calendar-month-title" class="calendar-month-title" aria-label="${year}年${monthNumber}月の続いた日　${days.size}日"><span class="calendar-year">${year}年</span>${monthNumber}月<small>続いた日 <strong>${days.size}日</strong></small></h2><div class="month-nav" role="group" aria-label="表示する月">
+  const padding = '<li aria-hidden="true" role="presentation"></li>';
+  const hasWorkouts = view !== 'weight' && [...trainingDays.values()].some(day => day.recorded.size);
+  const hasPlans = view !== 'weight' && [...trainingDays.values()].some(day => day.routines.length);
+  const hasWeights = view !== 'workout' && weights.size > 0;
+  const hasEntries = hasWeights || hasWorkouts || (view === 'all' && (days.size > 0 || state.restDays.some(day => day >= first && day <= through)));
+  const emptyHint = view === 'workout' ? 'この月の筋トレの記録・予定はありません。' : view === 'weight' ? 'この月の体重の記録はありません。' : 'この月の記録はまだありません。';
+  const legend = [
+    hasWorkouts && '<span><i class="part-key" aria-hidden="true"></i>実施部位</span>',
+    hasPlans && '<span><i class="part-key planned-key" aria-hidden="true"></i>予定部位</span>',
+    hasWeights && '<span>体重（kg）</span>',
+    ...Object.entries(marks).filter(([kind]) => visibleMarks.has(kind)).map(([, [mark, label]]) => `<span>${mark} ${label}</span>`),
+  ].filter(Boolean).join('');
+  return `<section class="journey-diet-card calendar-card" aria-labelledby="calendar-month-title"><div class="diet-card-heading"><h2 id="calendar-month-title" class="calendar-month-title" aria-label="${year}年${monthNumber}月の続いた日　${days.size}日"><span class="calendar-year">${year}年</span><span class="calendar-month-value">${monthNumber}<span>月</span></span><small>続いた日 <strong>${days.size}日</strong></small></h2><div class="month-nav" role="group" aria-label="表示する月">
     <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月" aria-describedby="calendar-month-title">${icon('chevron', 'calendar-prev')}</button>
     <button type="button" data-action="calendar-month" data-id="current" aria-label="今月に戻る" aria-describedby="calendar-month-title">今月</button>
     <button type="button" data-action="calendar-month" data-id="next" aria-label="次月" aria-describedby="calendar-month-title">${icon('chevron')}</button></div></div>
-    <p class="calendar-key"><span>体重（kg）</span>${Object.values(marks).map(([mark, label]) => `<span>${mark} ${label}</span>`).join('')}${hasPlans ? '<span><i class="calendar-plan-dot" aria-hidden="true"></i>筋トレ予定</span>' : ''}</p>
+    <div class="calendar-toolbar"><div class="calendar-views" role="group" aria-label="カレンダーの表示">${Object.entries(calendarViews).map(([key, title]) => `<button type="button" data-action="calendar-view" data-id="${key}" aria-pressed="${key === view}" aria-controls="calendar-grid">${title}</button>`).join('')}</div>
+    <button type="button" class="text-button chart-jump" data-action="show-weight-chart" aria-controls="weight-chart-panel">体重グラフ <span aria-hidden="true">↓</span></button></div>
     <div class="calendar-weekdays" aria-hidden="true">${[...'日月火水木金土'].map(day => `<span>${day}</span>`).join('')}</div>
-    <ol class="record-calendar" aria-label="${year}年${monthNumber}月の記録" aria-describedby="calendar-hint">${cells}</ol>
-    <p class="calendar-hint" id="calendar-hint">${hasPlans ? '記録や予定のある日を選ぶと内訳が開きます。' : hasEntries ? '記録のある日を選ぶと内訳が開きます。' : 'この月の記録はまだありません。'}</p></section>`;
+    <ol class="record-calendar" id="calendar-grid" aria-label="${year}年${monthNumber}月の記録（${calendarViews[view]}）" aria-describedby="calendar-hint">${padding.repeat(weekday)}${cells}${padding.repeat((7 - (weekday + monthLength) % 7) % 7)}</ol>
+    ${legend ? `<p class="calendar-key">${legend}</p>` : ''}
+    <p class="${hasPlans || hasEntries ? 'sr-only' : 'calendar-hint'}" id="calendar-hint">${hasPlans ? '記録や予定のある日を選ぶと内訳が開きます。' : hasEntries ? '記録のある日を選ぶと内訳が開きます。' : emptyHint}</p></section>`;
 }
 
 // 成功の基準（続いた日）を、責めない言い方で4週間ぶん振り返る。
@@ -181,10 +203,9 @@ function weeklyPace(week, digest) {
     </section>`;
 }
 
-export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7) } = {}) {
-  const overview = `<header class="journey-heading">${pageTitle('カレンダー', date)}
-    <button type="button" class="text-button chart-jump" data-action="show-weight-chart" aria-controls="weight-chart-panel">体重グラフを見る <span aria-hidden="true">↓</span></button></header>
-    ${calendarSection(state, date, month)}
+export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7), calendarView = 'all' } = {}) {
+  const overview = `<header class="journey-heading">${pageTitle('カレンダー', date)}</header>
+    ${calendarSection(state, date, month, calendarView)}
     ${weightSection(state.weights, date, range)}
     ${continuitySection(state, date)}`;
   if (state.settings.recordsOnly) return overview + exerciseHistoryEntry(trainingDays, state) + weeklyPace(week, null);

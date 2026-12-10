@@ -731,7 +731,7 @@ function openIngredientPicker() {
   });
 }
 let openJourneySections = [];
-let chartRange = 30, calendarMonth = null, journeyDestination = null;
+let chartRange = 30, calendarMonth = null, calendarView = 'all', journeyDestination = null;
 let renderedRecordsOnly = state.settings.recordsOnly;
 function render() {
   if (renderedRecordsOnly !== state.settings.recordsOnly) {
@@ -752,7 +752,7 @@ function render() {
   if ($('.view-journey')) openJourneySections = [...document.querySelectorAll('[data-journey-section][open]')].map(el => el.dataset.journeySection);
   const focusedShelf = active?.matches('[data-journey-section] > summary') && active.parentNode.dataset.journeySection;
   const restoreFocus = active?.closest('#app') && active.dataset.action ? { action: active.dataset.action, id: active.dataset.id } : null;
-  $('#app').innerHTML = `${header()}<main id="main" class="view-${tab}" tabindex="-1">${storageError ? `<div class="error-banner" role="alert">${esc(storageError)}</div>` : ''}${tab === 'home' ? home() : tab === 'workout' ? workoutPage() : tab === 'journey' ? journeyPage(state, summary, currentJourney().journey, currentJourney().week, comparisonBack, memoryLimit, state.settings.recordsOnly ? null : currentDigest(), recentExerciseDays(), { partGrid: state.settings.recordsOnly ? '' : partGrid(), before: recordComparison, compareBefore, date: currentJourney().date, range: chartRange, month: calendarMonth || today().slice(0, 7) }) : tab === 'menu' ? menuPage() : foodPage()}<footer class="page-footer"><span class="footer-brand">BODYARC</span><span>記録はこのブラウザに保存されます。</span></footer></main>`;
+  $('#app').innerHTML = `${header()}<main id="main" class="view-${tab}" tabindex="-1">${storageError ? `<div class="error-banner" role="alert">${esc(storageError)}</div>` : ''}${tab === 'home' ? home() : tab === 'workout' ? workoutPage() : tab === 'journey' ? journeyPage(state, summary, currentJourney().journey, currentJourney().week, comparisonBack, memoryLimit, state.settings.recordsOnly ? null : currentDigest(), recentExerciseDays(), { partGrid: state.settings.recordsOnly ? '' : partGrid(), before: recordComparison, compareBefore, date: currentJourney().date, range: chartRange, month: calendarMonth || today().slice(0, 7), calendarView }) : tab === 'menu' ? menuPage() : foodPage()}<footer class="page-footer"><span class="footer-brand">BODYARC</span><span>記録はこのブラウザに保存されます。</span></footer></main>`;
   if (tab === 'journey') {
     for (const shelf of document.querySelectorAll('[data-journey-section]')) {
       shelf.open = openJourneySections.includes(shelf.dataset.journeySection);
@@ -2068,6 +2068,9 @@ document.addEventListener('click', event => {
       $('#weight-chart-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
       break;
     case 'continuity-copy': copyContinuity(); break;
+    case 'calendar-view':
+      calendarView = itemId;
+      render(); break;
     case 'calendar-month': {
       const current = today().slice(0, 7);
       const first = (calendarMonth || current) + '-01';

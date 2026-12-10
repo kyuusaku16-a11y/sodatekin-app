@@ -5,15 +5,11 @@
 }
 .page-title-row h1 { grid-area: title; }
 .page-title-row .brand { display: none; grid-area: logo; }
-.journey-heading { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "title jump date"; align-items: center; gap: 6px 12px; }
-.journey-heading .page-title-row { display: contents; }
-.chart-jump { grid-area: jump; justify-self: start; min-height: 44px; font-size: calc(13 * var(--type-unit)); }
 #weight-chart-panel { scroll-margin-top: 12px; }
 .page-date { grid-area: date; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 12px; }
 .page-date time { order: 0; color: var(--text-muted); font-size: calc(14 * var(--type-unit)); font-variant-numeric: tabular-nums; }
 .today-heading::after { content: none; }
 .view-food .page-heading > div { flex: 1; }
-.calendar-month-title small { display: inline-block; margin-inline-start: 12px; font-size: calc(14 * var(--type-unit)); color: var(--text-muted); font-weight: 500; }
 .nutrition-source { margin-block: 16px; color: var(--text-muted); }
 .nutrition-source summary { width: fit-content; min-height: 44px; align-content: center; cursor: pointer; }
 .nutrition-source p { margin: 0 0 8px; line-height: 1.7; }
@@ -53,8 +49,6 @@
   .page-title-row .brand { display: flex; width: min(150px,100%); }
   .menu-heading { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"logo date" "title guide"; gap:4px 8px; }
   .menu-guide { justify-self:end; }
-  .journey-heading { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "logo date" "title jump"; }
-  .chart-jump { justify-self: end; }
   .page-title-row .brand img { width: 100%; }
   .page-date { flex-direction: column; align-items: flex-end; gap: 0; }
   .page-date time { color: var(--text); font-weight: 600; }
@@ -63,8 +57,8 @@
     margin: 0 0 12px;
   }
   .view-food .page-heading p { display: none; }
-  .today-heading .page-title-row { grid-template-areas: "logo date"; }
-  .today-heading h1, .meal-entry-heading, .meal-slots .empty-slot-count {
+  .today-heading .page-title-row, .journey-heading .page-title-row { grid-template-areas: "logo date"; }
+  .today-heading h1, .journey-heading h1, .meal-entry-heading, .meal-slots .empty-slot-count {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
@@ -90,11 +84,8 @@
   .meal-entry-body .food-search { margin-top: 0; }
   .food-catalog-bar .text-button, .meal-entry-methods > summary { font-size: calc(14 * var(--type-unit)); }
 
-  .calendar-month-title small { display: block; margin-inline-start: 0; }
-  .calendar-month-title strong { color: var(--text); }
-  .calendar-card { padding: 14px 8px 10px; }
-  .calendar-card :is(.diet-card-heading,.calendar-key,.calendar-hint) { padding-inline: 4px; }
-  .month-nav button { min-width: 44px; }
+  .calendar-card { margin-inline:calc(0px - var(--page-gutter)); padding:16px var(--page-gutter) 12px; border-inline:0; border-radius:0; }
+  .calendar-card .diet-card-heading { gap:4px; }
 
   #modal .modal-header > .icon-button { width: 44px; height: 44px; margin-block: 0; }
   #modal .modal-header { align-items: center; }
