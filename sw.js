@@ -1,12 +1,12 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01331-20261210-award-share-row';
+const CACHE = 'sodatekin-app-v01333-20261210-weight-tab';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
   './src/daily-words.js', './src/day-badges.js', './src/day-badges-view.js', './src/day-share.js', './src/day-badges.css',
   './src/assets/share/x-logo.svg', './src/assets/share/line-round.png',
   './src/workout-routines.js', './src/workout-routines-view.js', './src/workout-routines.css',
-  './src/assets/character/manager.webp', './src/xp-label.js', './src/weight-chart.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/today-log.js', './src/home-diet.css', './src/mobile.css', './src/weights.js', './src/diet-summary.js',
+  './src/assets/character/manager.webp', './src/xp-label.js', './src/weight-chart.js', './src/weight-entry-view.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/today-log.js', './src/home-diet.css', './src/mobile.css', './src/weights.js', './src/diet-summary.js',
   './src/training-notebook.js', './src/training-notebook-view.js', './src/training-notebook.css',
   './src/studio.css', './src/studio-character.js', './src/studio-registration.js', './src/assets/character/studio-f-ink-hd.webp', './src/assets/character/studio-f-portrait.webp', './src/assets/scenes/studio.webp', './src/assets/scenes/background-previews.webp',
   './src/assets/scenes/rain-arcade.webp', './src/assets/scenes/glass-atelier.webp', './src/assets/scenes/moon-observatory.webp',

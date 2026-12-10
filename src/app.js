@@ -4,9 +4,10 @@ import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-vie
 import { routineOverview, routineSession, routineEditor, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
 import { effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
-import { homeLogo, pageTitle, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, refreshWeightEntry } from './home-view.js';
+import { homeLogo, pageTitle, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard } from './home-view.js';
 import { continuedDays, continuedDates, firstRecordOn, todayChecks } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
+import { refreshWeightEntry, weightReview } from './weight-entry-view.js';
 import { weightChartSVG } from './weight-chart.js';
 import { xpSummaryLabel } from './xp-label.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
@@ -734,6 +735,8 @@ function render() {
     $('#toast').replaceChildren();
     journeyDestination = null;
   }
+  const weightPanel = $('#modal[open] #weight-review:not([hidden])');
+  if (weightPanel) weightPanel.innerHTML = weightReview(state.weights, today());
   displayedVoice = null;
   summary = derive(state);
   document.documentElement.classList.toggle('reduce-motion', state.settings.reducedMotion);
@@ -1156,20 +1159,54 @@ window.visualViewport?.addEventListener('scroll', fitWeightDialog);
 function weightForm(record = null) {
   const date = record?.date ?? today();
   const kg = record?.kg ?? '';
-  openModal(record ? '体重の記録を編集' : '体重を記録', '', `<form id="weight-form">
-    <label class="weight-value"><input type="text" name="kg" aria-label="体重（kg）" inputmode="decimal" enterkeyhint="done" autocomplete="off" autofocus required value="${esc(kg)}"><span aria-hidden="true">kg</span></label>
-    ${record ? '' : '<button type="button" data-previous-weight class="text-button" hidden></button>'}
+  const modeButtons = record ? '' : `<div class="weight-modes" role="group" aria-label="体重の表示">
+    <button type="button" aria-controls="weight-form" aria-pressed="true">記録する</button>
+    <button type="button" aria-controls="weight-review" aria-pressed="false">推移・履歴</button></div>`;
+  openModal(record ? '体重の記録を編集' : '体重', '', `<form id="weight-form">
     ${dateFields(date, record?.date, '記録日')}
-    ${record ? formActions('変更を保存') : `<p data-weight-status class="field-help" role="status"></p>${errorField()}
-      <button type="submit" class="button button-primary weight-save">体重を記録する</button>`}</form>`);
+    <div class="weight-field-heading"><label for="measured-kg">測った体重</label>${record ? '' : '<span data-weight-status id="weight-saved-value" role="status"></span><button type="button" data-previous-weight class="text-button" hidden></button>'}</div>
+    <div class="weight-value"><input id="measured-kg" type="text" name="kg" aria-label="測った体重（kg）" aria-describedby="weight-error${record ? '' : ' weight-saved-value'}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="例 62.4" autofocus required value="${esc(kg)}"><span aria-hidden="true">kg</span></div>
+    ${record ? formActions('変更を保存') : `${errorField()}
+      <button type="submit" class="button button-primary weight-save">体重を記録</button>`}</form>
+    ${record ? '' : '<section id="weight-review" aria-label="体重の推移と最近の記録" hidden></section>'}`);
   const form = $('#weight-form');
+  const error = form.querySelector('.form-error');
+  error.id = 'weight-error';
+  const clearInputError = () => {
+    if (form.elements.kg.hasAttribute('aria-invalid')) {
+      form.elements.kg.removeAttribute('aria-invalid');
+      error.textContent = '';
+    }
+  };
+  form.elements.kg.addEventListener('input', clearInputError);
   if (record) editingDrafts.set(form, { list: 'weights', original: record });
   else {
     refreshWeightEntry(form, state);
-    const changeDay = () => { if (form.dataset.entryDate !== form.elements.date.value) refreshWeightEntry(form, state); };
+    const review = $('#weight-review');
+    $('#modal .modal-header .icon-button').insertAdjacentHTML('beforebegin', modeButtons);
+    const modes = $('#modal .weight-modes');
+    modes.addEventListener('click', event => {
+      const choice = event.target.closest('button');
+      if (!choice) return;
+      const reviewing = choice.getAttribute('aria-controls') === review.id;
+      for (const button of modes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button === choice));
+      if (reviewing) review.innerHTML = weightReview(state.weights, today());
+      review.hidden = !reviewing;
+      form.hidden = reviewing;
+      if (reviewing) choice.focus({ preventScroll: true });
+      else form.elements.kg.focus();
+      $('#modal').scrollTop = 0;
+      fitWeightDialog();
+    });
+    const changeDay = () => {
+      if (form.dataset.entryDate === form.elements.date.value) return;
+      clearInputError();
+      refreshWeightEntry(form, state);
+    };
     form.elements.date.addEventListener('input', changeDay);
     form.elements.date.addEventListener('change', changeDay);
     form.querySelector('[data-previous-weight]').addEventListener('click', event => {
+      clearInputError();
       form.elements.kg.value = event.currentTarget.value;
       form.elements.kg.focus();
       form.elements.kg.select();
@@ -2283,7 +2320,15 @@ document.addEventListener('submit', event => {
       else next.settings.workoutRoutines.push(row);
       commit(next, 'メニューを保存しました。');
     } else if (form.id === 'weight-form') {
-      const kg = parseWeightText(data.get('kg')), date = data.get('date');
+      const date = data.get('date');
+      let kg;
+      try { kg = parseWeightText(data.get('kg')); }
+      catch (error) {
+        form.querySelector('.form-error').textContent = error.message;
+        form.elements.kg.setAttribute('aria-invalid', 'true');
+        form.elements.kg.focus();
+        return;
+      }
       const original = editingDrafts.get(form)?.original;
       if (!withinInputWindow(date) && date !== original?.date) return formError(form, '記録日は今日から7日前までを選んでください。');
       if (original) {

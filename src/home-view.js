@@ -1,5 +1,4 @@
 import { today } from './model.js';
-import { latestWeight } from './weights.js';
 import { icon } from './character.js';
 import { calorieComparison } from './calorie-view.js';
 import { NUTRIENTS, nutrientText } from './foods.js';
@@ -32,27 +31,6 @@ export function homeReadings(days) {
   if (days.thisMonth) continued = `今月の続いた日<strong>${esc(days.thisMonth)}日</strong>`;
   else if (days.lastMonth) continued = `今月はこれから<small>先月 ${esc(days.lastMonth)}日</small>`;
   return continued ? `<div class="home-readings">${continued}</div>` : '';
-}
-
-export function refreshWeightEntry(form, state) {
-  const date = form.elements.date.value;
-  const field = form.elements.kg;
-  const typed = field.value !== field.defaultValue ? field.value : null;
-  const saved = state.weights.find(row => row.date === date);
-  const previous = !saved && date ? latestWeight(state, date) : null;
-  form.dataset.entryDate = date;
-  form.dataset.weightId = saved?.id ?? '';
-  form.dataset.savedKg = String(saved?.kg ?? '');
-  field.defaultValue = form.dataset.savedKg;
-  field.value = typed ?? field.defaultValue;
-  form.querySelector('[data-weight-status]').textContent = saved ? `この日の保存値：${saved.kg}kg` : '';
-  const reuse = form.querySelector('[data-previous-weight]');
-  reuse.hidden = !previous;
-  if (previous) {
-    reuse.value = previous.kg;
-    reuse.textContent = `前回と同じ ${previous.kg}kg を入力（${Number(previous.date.slice(5, 7))}/${Number(previous.date.slice(8))}）`;
-  }
-  form.querySelector('[type=submit]').textContent = saved ? 'この日の体重を更新' : '体重を記録する';
 }
 
 export function recordGlyph(kind) {
