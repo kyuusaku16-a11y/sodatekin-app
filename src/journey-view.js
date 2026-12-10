@@ -1,6 +1,6 @@
 import { partnerNameOf } from './body-types.js';
 import { exerciseById, exerciseDisplayName, exercisesFor } from './exercise-catalog.js';
-import { isPaused, shiftDate, today } from './model.js';
+import { dayNumber, isPaused, shiftDate, today } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
 import { pageTitle } from './home-view.js';
 import { weightChartSVG } from './weight-chart.js';
@@ -38,12 +38,46 @@ function exerciseHistoryEntry(days, state) {
   const amounts = prior ? `前回 ${number(prior.volume)}${ex.unit} → 直近 ${lastAmount}` : `${shortDate(last.date)} · 合計 ${lastAmount}`;
   return `<button type="button" class="exercise-history-entry" data-action="exercise-history" data-id="${ex.id}"><span><small>種目別の記録 · 1日合計</small><strong>${esc(exerciseDisplayName(ex))}</strong><span>${amounts}</span></span>${icon('chevron')}</button>`;
 }
+function exerciseTrend(recent, key, unit) {
+  const rows = [...recent].reverse();
+  const values = rows.map(row => row[key]).filter(value => value != null);
+  if (!values.length) return '<p class="chart-empty">この期間は重量の入力がありません。</p>';
+  const low = Math.min(...values), high = Math.max(...values);
+  const start = dayNumber(rows[0].date), end = dayNumber(rows.at(-1).date);
+  const x = row => end === start ? 177 : 54 + 246 * (dayNumber(row.date) - start) / (end - start);
+  const y = value => high === low ? 53 : 89 - 72 * (value - low) / (high - low);
+  const levels = high === low ? [high] : [high, low];
+  const grid = levels.map(value => `<line x1="54" x2="300" y1="${y(value)}" y2="${y(value)}"/><text x="46" y="${y(value) + 4}" text-anchor="end">${number(value)}</text>`).join('');
+  let line = '', marks = '';
+  rows.forEach((row, i) => {
+    const value = row[key];
+    if (value == null) return;
+    line += `${rows[i - 1]?.[key] != null ? 'L' : 'M'}${x(row)},${y(value)} `;
+    marks += `<circle cx="${x(row)}" cy="${y(value)}" r="3.5"><title>${fullDate(row.date)}　${number(value)}${unit}</title></circle>`;
+  });
+  const dates = start === end ? `<text x="177" y="111" text-anchor="middle">${shortDate(rows[0].date)}</text>`
+    : `<text x="54" y="111">${shortDate(rows[0].date)}</text><text x="300" y="111" text-anchor="end">${shortDate(rows.at(-1).date)}</text>`;
+  return `<svg class="exercise-trend" viewBox="0 0 312 118" role="img" aria-label="直近${rows.length}実施日の推移（${unit}）。各日の値は下の最近の記録に表示">${grid}<path class="trend-segment" d="${line.trim()}"/>${marks}${dates}</svg>`;
+}
+
 export function exerciseHistoryContent(days, id, state) {
   const options = exercisesFor(state).filter(ex => days.some(row => row.exerciseId === ex.id));
   const ex = options.find(option => option.id === id) || options[0];
   if (!ex) return '<p>筋トレを記録すると、種目ごとの実施量がここに残ります。</p>';
-  const matches = days.filter(day => day.exerciseId === ex.id);
-  return `<label class="field">種目を選ぶ<select id="history-exercise">${options.map(option => `<option value="${option.id}" ${option.id === ex.id ? 'selected' : ''}>${esc(exerciseDisplayName(option))}</option>`).join('')}</select></label><div class="exercise-day-totals"><p>${esc(exerciseDisplayName(ex))}を記録した${matches.length}日${matches.length > 5 ? 'のうち、直近5日' : ''}</p><ul>${matches.slice(0,5).map(row => `<li><time datetime="${row.date}">${fullDate(row.date)}</time><span><strong>${number(row.volume)}${ex.unit}</strong> · ${number(row.sets)}セット${row.weight !== null ? ` · 最大${number(row.weight)}kg` : ''}</span></li>`).join('')}</ul><p>同じ日のセットを合計しています。${state?.settings?.recordsOnly ? '' : '食事やゲーム内のXPは含みません。'}</p></div>`;
+  const matches = days.filter(day => day.exerciseId === ex.id).sort((a, b) => b.date.localeCompare(a.date));
+  const weighted = matches.some(row => row.weight != null);
+  const key = weighted ? 'weight' : 'volume', unit = weighted ? 'kg' : ex.unit;
+  const metric = weighted ? (ex.category === 'weighted' ? '最大追加重量' : '最大重量') : ex.unit === '秒' ? '1日の合計秒数' : '1日の合計回数';
+  const best = matches.reduce((highest, row) => Math.max(highest, row[key] ?? 0), 0);
+  const recent = matches.slice(0, 5);
+  return `<label class="field exercise-history-picker"><span class="sr-only">種目を選ぶ</span><select id="history-exercise">${options.map(option => `<option value="${option.id}" ${option.id === ex.id ? 'selected' : ''}>${esc(exerciseDisplayName(option))}</option>`).join('')}</select></label>
+    <section class="exercise-best"><h3>自己ベスト <small>${metric}</small></h3><p><b>${number(best)}</b> ${unit}</p></section>
+    <section class="exercise-trend-panel"><h3>${metric}の推移 <small>直近${recent.length}実施日</small></h3>${exerciseTrend(recent, key, unit)}</section>
+    <div class="exercise-day-totals"><h3>最近の記録 <small>全${matches.length}実施日</small></h3><ul>${recent.map(row => {
+      const amount = `${number(row.volume)}${ex.unit}`;
+      const primary = weighted ? row.weight == null ? '重量未入力' : `${number(row.weight)} kg` : amount;
+      return `<li><time datetime="${row.date}">${fullDate(row.date)}</time><span><strong>${primary}</strong><small>${weighted ? `計${amount} · ` : ''}${number(row.sets)}セット</small></span></li>`;
+    }).join('')}</ul><p>同じ日のセットを合計しています。${state?.settings?.recordsOnly ? '' : '食事やゲーム内のXPは含みません。'}</p></div>`;
 }
 export function journeyPeek(journey) {
   const last = journey.memories[0];

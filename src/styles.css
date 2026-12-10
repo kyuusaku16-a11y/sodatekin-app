@@ -12,28 +12,32 @@ html {
 
 :root {
   color-scheme: light;
-  --bg: #f3f4f6;
+  --bg: #f6f6f6;
   --surface: #ffffff;
-  --line: #d6dae1;
-  --input-line: #8792a3;
+  --line: #e1e1e1;
+  --input-line: #828385;
   --shadow-ink: #171923;
-  --text: #202632;
-  --text-muted: #535e6d;
-  --accent: #293954;
+  --text: #161616;
+  --text-muted: #6c6d6e;
+  --accent: #161616;
   --accent-ink: #ffffff;
-  --accent-soft: #e9edf3;
+  --accent-soft: #f0f0f0;
+  --record-red: #ea0029;
+  --record-tint: #faeaed;
+  --record-outline: #e9b9c2;
   --share-x-bg: #000000;
-  --calendar-accent: #523660;
-  --calendar-part-fill: #f0e9f4;
-  --calendar-recorded: #f1eef6;
+  --calendar-accent: var(--accent);
+  --calendar-part-fill: var(--accent-soft);
+  --calendar-recorded: var(--record-tint);
   --medal-ribbon: #9685a8;
   --medal-ribbon-light: #d3c4e0;
   --medal-silver: #d2ccd9;
   --medal-rim: #b4abba;
   --medal-ink: #3e364a;
-  --brass: #805d32;
-  --mint: #376457;
-  --lounge-rule: #d4d8df;
+  --medal-brass: #ae844f;
+  --brass: #785c34;
+  --mint: #49635a;
+  --lounge-rule: #dfd8e1;
   --gallery-wall: #39303a;
   --gallery-surface: #24252e;
   --gallery-line: #56505b;
@@ -42,6 +46,7 @@ html {
   --gallery-brass: #dec49a;
   --danger: #a33339;
   --radius: 14px;
+  --mincho: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif CJK JP", serif;
   /* Match the garment colors shown on the companion. */
   --swatch-sand: #eddbb5;
   --swatch-navy: #3d5069;
@@ -78,6 +83,35 @@ small { font-weight:500; }
 .sidebar { position:fixed; inset:0 auto 0 0; width:222px; padding:36px 22px 26px; border-right:1px solid var(--line); display:flex; flex-direction:column; background:var(--surface); z-index:20; }
 .brand { display:flex; align-items:center; width:fit-content; max-width:100%; min-height:44px; }
 .brand img { display:block; width:170px; max-width:100%; height:auto; }
+#launch-screen:not([hidden]) {
+  position:fixed; inset:0; z-index:60; overflow:hidden; background:var(--surface);
+  animation:launch-exit 140ms ease-out 2200ms both;
+}
+.launch-lockup {
+  position:absolute; top:42%; left:50%; width:clamp(92px,25vw,116px);
+  transform:translate(-50%,-50%); animation:launch-exit 180ms ease-in 2020ms both;
+}
+.launch-mark { display:block; width:100%; overflow:visible; }
+#launch-grain circle { fill:var(--medal-brass); }
+.launch-thread {
+  fill:none; stroke:var(--medal-ribbon); stroke-width:8; stroke-linecap:round;
+  animation:launch-thread-settle 180ms ease 910ms both;
+}
+.launch-arch-brush, .launch-letter-brushes path {
+  fill:none; stroke:var(--surface); stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1;
+}
+.launch-arch-brush { stroke-width:89; animation:launch-draw 510ms ease-in-out 640ms both; }
+.launch-crossbar { fill:var(--surface); animation:launch-appear 140ms ease 965ms both; }
+.launch-name {
+  position:absolute; top:calc(100% + 13px); left:-17%; width:134%; display:block;
+  animation:launch-appear 480ms ease-out 1170ms both;
+}
+.launch-letter-brushes path { stroke-width:48; animation:launch-draw 470ms ease-in-out 1170ms both; }
+.launch-letter-finish { fill:var(--surface); animation:launch-appear 100ms ease 1550ms both; }
+@keyframes launch-thread-settle { from { stroke-opacity:1; } to { stroke-opacity:0; } }
+@keyframes launch-draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+@keyframes launch-appear { from { opacity:0; } to { opacity:1; } }
+@keyframes launch-exit { from { opacity:1; } to { opacity:0; } }
 .sidebar-tagline { color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-weight:500; letter-spacing:.08em; margin:30px 0 35px 7px; line-height:1.95; }
 .navigation { display:flex; flex-direction:column; gap:10px; }
 .nav-item { display:flex; align-items:center; gap:13px; padding:15px 18px; border-radius:13px; background:transparent; font-weight:700; font-size:calc(14 * var(--type-unit)); text-align:left; color:var(--text-muted); }
@@ -406,9 +440,14 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
 }
 @media (max-width:760px) {
   /* Reserve the fixed tab bar and extra space for its growing label. */
-  html { --mobile-bottom-space: calc(60px + 18 * var(--type-unit) + env(safe-area-inset-bottom)); }
+  html { --mobile-bottom-space: calc(64px + 18 * var(--type-unit) + env(safe-area-inset-bottom)); }
   body { font-size:calc(13 * var(--type-unit)); }
-  .sidebar { inset:auto 0 0; width:100%; padding:0 10px env(safe-area-inset-bottom); background:color-mix(in srgb, var(--surface) 96%, transparent); border-top:1px solid var(--line); border-right:0; backdrop-filter:blur(14px); }
+  .sidebar {
+    inset:auto max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+    width:auto; max-width:550px; margin-inline:auto; padding:0 4px;
+    border:1px solid var(--line); border-radius:999px; background:var(--surface);
+    box-shadow:0 2px 8px color-mix(in srgb,var(--shadow-ink) 9%,transparent);
+  }
   .sidebar>.brand,.sidebar-tagline,.sidebar-bottom { display:none; }
   .navigation { flex-direction:row; gap:0; }
   .nav-item { flex:1 1 0; min-width:0; min-height:44px; flex-direction:column; gap:2px; padding:9px 8px 8px; border-radius:0; font-size:calc(10 * var(--type-unit)); background:transparent; color:var(--text-muted); position:relative; }

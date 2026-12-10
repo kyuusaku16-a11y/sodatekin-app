@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f3f4f6">
+    <meta name="theme-color" content="#f6f6f6">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="./src/assets/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,6 +11,7 @@
     <meta name="description" content="今日のひとがんばりが、相棒の力になる。筋トレと食事をかんたんに記録する育成ノート。">
     <title>BODYARC — 続けた日が、弧になる。</title>
     <link rel="icon" href="./src/assets/app-icon.svg" type="image/svg+xml">
+    <link rel="preload" as="image" href="./src/assets/bodyarc-logo.svg">
     <link rel="stylesheet" href="./src/styles.css">
     <link rel="stylesheet" href="./src/home.css">
     <link rel="stylesheet" href="./src/character.css">
@@ -37,6 +38,44 @@
   <body>
     <a class="skip-link" href="#main">メインへ移動</a>
     <div id="app"></div>
+    <div id="launch-screen" hidden aria-hidden="true">
+      <div class="launch-lockup">
+        <svg class="launch-mark" viewBox="0 0 423 266" focusable="false">
+          <defs>
+            <marker id="launch-grain" markerUnits="userSpaceOnUse" markerWidth="36" markerHeight="36" refX="18" refY="18">
+              <circle cx="18" cy="18" r="16.3"/>
+            </marker>
+            <mask id="launch-arch" maskUnits="userSpaceOnUse" x="0" y="0" width="423" height="266">
+              <path class="launch-arch-brush" pathLength="1" d="M22 281C96 140 181 28 245 30S336 141 399 279"/>
+              <rect class="launch-crossbar" x="118" y="144" width="195" height="75"/>
+            </mask>
+          </defs>
+          <image href="./src/assets/bodyarc-logo.svg" width="1477" height="266" mask="url(#launch-arch)"/>
+          <path class="launch-thread" d="M-40 196C-40 196 -40 196 -40 196" marker-end="url(#launch-grain)">
+            <animate attributeName="d" dur="1.05s" fill="freeze" calcMode="spline"
+              keyTimes="0;.48;.58;1" keySplines=".3 0 .25 1;0 0 1 1;.45 0 .18 1"
+              values="M-40 196C-40 196 -40 196 -40 196;M-40 196C123 196 294 196 460 196;M-40 196C123 196 294 196 460 196;M125 200C172 157 232 150 290.35 177.4"/>
+          </path>
+        </svg>
+        <svg class="launch-name" viewBox="435 55 1042 160" focusable="false">
+          <defs>
+            <mask id="launch-letters" maskUnits="userSpaceOnUse" x="435" y="55" width="1042" height="160">
+              <g class="launch-letter-brushes">
+                <path pathLength="1" d="M454 195V76H521Q559 76 553 106Q550 128 516 132H456H525Q565 132 557 166Q553 195 513 195H454"/>
+                <path pathLength="1" d="M670 74Q731 73 731 134T670 195T607 134T670 74"/>
+                <path pathLength="1" d="M784 195V76H838Q892 76 890 135T837 194H784"/>
+                <path pathLength="1" d="M918 70L975 142L1035 70M975 142V200"/>
+                <path pathLength="1" d="M1042 201L1109 73L1178 201M1073 160H1148"/>
+                <path pathLength="1" d="M1224 201V76H1281Q1322 76 1315 109T1282 143H1227M1277 142L1324 200"/>
+                <path pathLength="1" d="M1464 86Q1434 66 1400 80Q1360 89 1361 135T1400 191Q1436 202 1466 183"/>
+              </g>
+              <rect class="launch-letter-finish" x="435" y="55" width="1042" height="160"/>
+            </mask>
+          </defs>
+          <image href="./src/assets/bodyarc-logo.svg" width="1477" height="266" mask="url(#launch-letters)"/>
+        </svg>
+      </div>
+    </div>
     <dialog id="modal" aria-labelledby="modal-title"></dialog>
     <dialog id="day-award" aria-labelledby="day-award-title" aria-describedby="day-award-words day-award-credit"></dialog>
     <dialog id="day-share" aria-labelledby="day-share-title"></dialog>

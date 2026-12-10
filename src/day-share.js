@@ -48,6 +48,7 @@ function drawMedal(ctx, days) {
   ctx.fillStyle = silver;
   ctx.lineWidth = 3; ctx.strokeStyle = '#b6aabd';
   ctx.beginPath(); ctx.arc(0, 0, 215, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--medal-brass').trim();
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, 0, 195, 0, Math.PI * 2); ctx.stroke();
 

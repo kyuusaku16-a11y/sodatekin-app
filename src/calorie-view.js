@@ -8,12 +8,13 @@ const withWeight = (profile, latestKg) => ({ ...profile, weightKg: latestKg ?? p
 export function calorieComparison({ value, missing }, target) {
   const kcal = value === null ? null : Math.round(value);
   const total = kcal === null ? '未入力' : num(kcal);
+  const qualifier = kcal !== null && missing ? '（入力分）' : '';
+  if (target === null) return `<strong>${total}${kcal === null ? '' : ` <small>kcal${qualifier}</small>`}</strong>`;
   let difference = '';
   if (kcal !== null) {
     difference = kcal <= target ? `あと ${num(target - kcal)}` : `目安を ${num(kcal - target)} kcal 超えました`;
   }
-  const qualifier = kcal !== null && missing ? '（入力分）' : '';
-  return `<strong>${total}${qualifier} / ${num(target)} kcal</strong> ${difference ? `<span>${difference}</span>` : ''}`;
+  return `<strong>${total}<small>${qualifier} / ${num(target)} kcal</small></strong> ${difference ? `<span>${difference}</span>` : ''}`;
 }
 
 export function profileField(field, profile) {

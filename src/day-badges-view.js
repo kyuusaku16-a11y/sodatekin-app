@@ -1,5 +1,6 @@
 import { DAY_MILESTONES } from './journey.js';
 import { icon } from './character.js';
+import { journalArc } from './home-view.js';
 import { wordsForDay } from './daily-words.js';
 import { dayShareContent, socialShareLinks } from './day-share.js';
 
@@ -35,7 +36,7 @@ export function dayAwardContent({ days, date }) {
     <header class="day-award-hero">
       ${dayMedal(days)}
       <div><h2 id="day-award-title">通算${days}日</h2>
-        <time datetime="${date}">${formattedDate(date)} 獲得</time></div>
+        <time datetime="${date}">${formattedDate(date)} 獲得</time>${journalArc(true)}</div>
     </header>
     ${dayRecordWords(days, true)}
     <footer class="day-award-sharing">

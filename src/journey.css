@@ -156,6 +156,25 @@
 .exercise-history-entry strong { font-size:calc(16 * var(--type-unit)); }
 .exercise-history-entry span span { font-size:calc(13 * var(--type-unit)); }
 .exercise-history-entry .icon { width:18px; flex-shrink:0; }
+.exercise-best, .exercise-trend-panel { margin:0 0 16px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+.exercise-history-picker select {
+  display:block; width:100%; min-height:44px; padding:7px 10px; border:1px solid var(--input-line);
+  border-radius:8px; background:var(--surface); color:var(--text); font:inherit; font-weight:650;
+}
+.exercise-best h3, .exercise-trend-panel h3, .exercise-day-totals h3 { font-size:calc(15 * var(--type-unit)); }
+.exercise-best h3 small, .exercise-trend-panel h3 small, .exercise-day-totals h3 small {
+  margin-inline-start:5px; color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-weight:500;
+}
+.exercise-best p { margin:4px 0 0; color:var(--text); font-size:calc(18 * var(--type-unit)); }
+.exercise-best b { font-size:calc(56 * var(--type-unit)); line-height:1.1; letter-spacing:-.035em; }
+.exercise-trend { display:block; width:100%; max-height:158px; margin-top:8px; }
+.exercise-trend line { stroke:var(--line); }
+.exercise-trend .trend-segment { fill:none; stroke:var(--accent); stroke-width:2.3; }
+.exercise-trend circle { fill:var(--accent); stroke:var(--surface); stroke-width:1; }
+.exercise-trend circle:last-of-type { fill:var(--medal-brass); }
+.exercise-trend text { fill:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.exercise-day-totals li > span { margin-inline-start:auto; text-align:end; }
+.exercise-day-totals li span small { display:block; color:var(--text-muted); font-size:calc(12 * var(--type-unit)); }
 .exercise-day-totals > p { margin:12px 0; color:var(--text-muted); font-size:calc(12 * var(--type-unit)); }
 .exercise-day-totals ul { list-style:none; margin:0; padding:0; }
 .exercise-day-totals li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 14px; align-items:baseline; padding:12px 0; border-bottom:1px solid var(--line); font-size:calc(13 * var(--type-unit)); }
