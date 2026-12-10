@@ -182,7 +182,6 @@ button.training-save-status { min-height:44px; width:100%; text-decoration:under
 .workout-log { max-width:740px; margin-inline:auto; }
 .workout-log-heading,.exercise-search-controls,.exercise-toggle,.inline-set-summary,.inline-set-tools { display:flex; align-items:center; }
 .workout-log-heading { justify-content:space-between; gap:8px; margin:4px 0 14px; }
-.workout-log-heading h1 { margin:0; font-size:clamp(calc(22 * var(--type-unit)),4vw,calc(32 * var(--type-unit))); }
 .workout-log-heading .button { min-height:44px; font-size:calc(13 * var(--type-unit)); }
 .workout-log-heading [data-action=timer] { min-height:52px; padding-inline:14px; font-size:calc(16 * var(--type-unit)); }
 .exercise-search-controls { flex-wrap:wrap; gap:7px; }

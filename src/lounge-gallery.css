@@ -6,8 +6,7 @@
   --muted: var(--gallery-muted);
   --brass: var(--gallery-brass);
   --line: var(--gallery-line);
-  --mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
-  font: 100%/1.55 -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", sans-serif;
+  font: 100%/1.55 var(--font-ui);
   background: var(--shadow-ink);
   color: var(--paper);
 }
@@ -25,7 +24,7 @@ a { color: inherit; text-underline-offset: .22em; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--medal-ribbon-light); outline-offset: 3px; }
 h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { font-family: var(--mincho); font-weight: 500; }
+h1, h2, h3 { font-weight: 700; }
 h1 { margin: 18px 0 22px; font-size: clamp(2rem, 5.3vw, 3.8rem); letter-spacing: .055em; line-height: 1.25; }
 h2 { font-size: clamp(1.3rem, 2.5vw, 1.8rem); }
 h3 { margin: 24px 0 12px; font-size: 1.15rem; }
@@ -46,7 +45,7 @@ nav a[aria-current] { border-color: var(--brass); color: var(--brass); }
   display: grid; background: var(--gallery-surface); border: 1px solid var(--line); border-radius: 8px;
 }
 .card:hover, #sheets button:hover { border-color: var(--brass); }
-.card strong { padding: 11px 13px; font: 500 1rem/1.5 var(--mincho); }
+.card strong { padding: 11px 13px; font: 600 1rem/1.5 var(--font-ui); }
 .card small { padding: 9px 13px 0; font-size: .76rem; color: var(--brass); }
 .card small + strong { padding-top: 1px; }
 .art { display: block; width: 100%; aspect-ratio: 3/4; background-color: var(--gallery-wall); background-repeat: no-repeat; }
@@ -70,7 +69,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--shadow-ink) 90%, transpa
 .viewer-bar a { display: inline-flex; align-items: center; min-height: 44px; font-size: .8rem; color: var(--muted); }
 .dismiss, .album-turns button { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; }
 .dismiss { border: 0; background: transparent; padding: 0 6px; }
-.dismiss span, .album-turns button span { font: 1.5rem/1 sans-serif; }
+.dismiss span, .album-turns button span { font: 1.5rem/1 var(--font-ui); }
 #large {
   min-height: 0; container-type: size; display: grid; place-items: center; overflow: hidden;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);

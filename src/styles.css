@@ -46,6 +46,7 @@ html {
   --gallery-brass: #dec49a;
   --danger: #a33339;
   --radius: 14px;
+  --font-ui: 'Noto Sans JP',-apple-system,BlinkMacSystemFont,'Hiragino Kaku Gothic ProN',Meiryo,sans-serif;
   --mincho: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif CJK JP", serif;
   /* Match the garment colors shown on the companion. */
   --swatch-sand: #eddbb5;
@@ -53,7 +54,7 @@ html {
   --scene-dawn: #ffdfba;
   --scene-sunset: #dd8b6f;
   --scene-midnight: #2b2c58;
-  font-family:'Noto Sans JP',-apple-system,BlinkMacSystemFont,'Hiragino Kaku Gothic ProN',Meiryo,sans-serif;
+  font-family:var(--font-ui);
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--bg);

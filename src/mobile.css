@@ -3,7 +3,7 @@
   display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "title date";
   align-items: center; gap: 6px 12px; width: 100%;
 }
-.page-title-row h1 { grid-area: title; font-family:var(--mincho); }
+.page-title-row h1 { grid-area: title; font-weight:700; letter-spacing:.015em; }
 .page-title-row .brand { display: none; grid-area: logo; }
 #weight-chart-panel { scroll-margin-top: 12px; }
 .page-date { grid-area: date; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 12px; }

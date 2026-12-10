@@ -6,7 +6,6 @@ body { background:var(--bg); }
 .status-dot { background:var(--accent); }
 :is(.button-primary,.nav-item,.training-record):focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .studio-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; max-width:1080px; margin:0 auto 16px; }
-.page-heading h1,.journey-heading h1,.workout-log-heading h1 { font-family:inherit; font-weight:700; letter-spacing:.015em; }
 .studio-heading h1 { font-size:clamp(calc(23 * var(--type-unit)),2.5vw,calc(38 * var(--type-unit))); font-weight:700; line-height:1.2; letter-spacing:.015em; }
 .studio-heading time { color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-variant-numeric:tabular-nums; }
 .view-home .hero-panel { padding:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); overflow:hidden; }

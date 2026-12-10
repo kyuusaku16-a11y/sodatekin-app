@@ -6,7 +6,7 @@ function iconSVG(paths, className = '') {
 
 export function datedScaleIcon(date) {
   const day = Number(date.slice(8));
-  return iconSVG(`<path d="M6.2 2.5h11.6a2.7 2.7 0 0 1 2.7 2.4l1.1 13.7a2.7 2.7 0 0 1-2.7 2.9H5.1a2.7 2.7 0 0 1-2.7-2.9L3.5 4.9a2.7 2.7 0 0 1 2.7-2.4Z"/><path d="M7.5 7.7a6.1 6.1 0 0 1 9 0M12 8.4l1.8-2.2"/><text x="12" y="18.8" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="750" fill="currentColor" stroke="none">${day}</text>`);
+  return iconSVG(`<path d="M6.2 2.5h11.6a2.7 2.7 0 0 1 2.7 2.4l1.1 13.7a2.7 2.7 0 0 1-2.7 2.9H5.1a2.7 2.7 0 0 1-2.7-2.9L3.5 4.9a2.7 2.7 0 0 1 2.7-2.4Z"/><path d="M7.5 7.7a6.1 6.1 0 0 1 9 0M12 8.4l1.8-2.2"/><text x="12" y="18.8" text-anchor="middle" font-size="10.5" font-weight="750" fill="currentColor" stroke="none">${day}</text>`);
 }
 
 export function recordMark(saved) {

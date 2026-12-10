@@ -2,8 +2,6 @@ import { icon } from './character.js';
 import { wordsForDay } from './daily-words.js';
 
 const appUrl = 'https://kyuusaku16-a11y.github.io/sodatekin-app/';
-const sans = '"Hiragino Sans", "Yu Gothic", sans-serif';
-const serif = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif';
 
 // 通算日数から共有内容を組み立てる。記録やプロフィールは受け取らない。
 export function dayShareContent(days) {
@@ -27,7 +25,7 @@ export function socialShareLinks(card) {
       <img class="share-line-mark" src="./src/assets/share/line-round.png" width="40" height="40" alt="">LINE</a>`;
 }
 
-function drawMedal(ctx, days) {
+function drawMedal(ctx, days, sans) {
   // メダルの中心を原点にし、上部のリボンから下端までをカードに収める。
   ctx.save();
   ctx.translate(540, 415);
@@ -57,7 +55,7 @@ function drawMedal(ctx, days) {
   ctx.font = `500 31px ${sans}`;
   ctx.fillText('通算', 0, -97);
   const digits = String(days);
-  ctx.font = `normal ${digits.length >= 3 ? 135 : 176}px Georgia, serif`;
+  ctx.font = `500 ${digits.length >= 3 ? 135 : 176}px ${sans}`;
   ctx.fillStyle = '#302d3c';
   ctx.fillText(digits, 0, 56, 345);
   ctx.fillStyle = '#52495b';
@@ -87,6 +85,9 @@ async function renderCardPng(card) {
   canvas.width = canvas.height = 1080;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas unavailable');
+  const style = getComputedStyle(document.documentElement);
+  const sans = style.fontFamily;
+  const serif = style.getPropertyValue('--mincho').trim();
   const heroHeight = card.medal ? 670 : 580;
   ctx.fillStyle = '#f2eef6';
   ctx.fillRect(0, 0, 1080, 1080);
@@ -105,12 +106,12 @@ async function renderCardPng(card) {
     ctx.font = `700 36px ${sans}`; ctx.fillStyle = '#293954'; ctx.fillText('BODYARC', 66, 90);
   }
   if (card.medal) {
-    drawMedal(ctx, card.days);
+    drawMedal(ctx, card.days, sans);
   } else {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#514b5b'; ctx.font = `500 32px ${sans}`;
     ctx.fillText('記録した日', 540, 235);
-    ctx.fillStyle = '#302d3c'; ctx.font = 'normal 148px Georgia, serif';
+    ctx.fillStyle = '#302d3c'; ctx.font = `500 148px ${sans}`;
     ctx.fillText(String(card.days), 540, 410, 820);
     ctx.font = `500 29px ${sans}`; ctx.fillText('日', 540, 483);
     ctx.textAlign = 'left';
