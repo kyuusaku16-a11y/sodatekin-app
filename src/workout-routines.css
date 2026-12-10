@@ -1,10 +1,9 @@
 .routine-overview, .routine-session { max-width: 840px; }
 .routine-topline, .routine-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.routine-overview h2, .routine-session h2, .routine-favorites-title { margin: 0; font-size: calc(21 * var(--type-unit)); line-height: 1.4; overflow-wrap: anywhere; }
+.routine-overview h2, .routine-session h2 { margin: 0; font-size: calc(21 * var(--type-unit)); line-height: 1.4; overflow-wrap: anywhere; }
 .routine-topline > button { flex-shrink: 0; min-height: 44px; }
 .routine-empty, .routine-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px; }
 .routine-empty p, .routine-caption, .routine-quiet { color: var(--text-muted); margin: 6px 0 12px; }
-.routine-favorites-title { margin: 20px 0 8px; font-size: calc(17 * var(--type-unit)); }
 .routine-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); margin: 12px 0 16px; border-block: 1px solid var(--line); padding-block: 6px; }
 .routine-week button { display: grid; place-content: center; gap: 2px; min-height: 52px; padding: 3px 0; border-radius: 10px; background: transparent; color: var(--text-muted); }
 .routine-week span, .routine-card small { font-size: calc(13 * var(--type-unit)); font-weight: 600; }
@@ -54,10 +53,17 @@
   .workout-log-heading .page-title-row { display: contents; }
   .workout-log-heading .workout-heading-tools { grid-area: tools; justify-self: end; }
   .workout-log-heading [data-action=timer] { width: auto; min-height: 44px; padding-inline: 10px; font-size: calc(13 * var(--type-unit)); }
-  .workout-toolbar .workout-modes { display: grid; grid-template-columns: .8fr 1.05fr 1.05fr; }
+  .workout-toolbar .workout-modes { display: grid; grid-template-columns: 1.1fr 1fr .85fr; }
 }
 .routine-week i { width: 5px; height: 5px; margin: 1px auto 0; border-radius: 50%; }
 .routine-week .has-menu { background: currentColor; }
+.workout-log .inline-set-tools { width: 100%; }
+.set-exercise-name { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; overflow-wrap: anywhere; }
+.workout-log .set-heading:has(.set-exercise-name) { display: grid; grid-template-columns: minmax(0,1fr) fit-content(55%); }
+.workout-log .set-heading > div { justify-content: flex-end; }
+.workout-log .set-rest { display: inline-flex; align-items: center; gap: 5px; padding-inline: 9px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); text-decoration: none; font-weight: 650; }
+.set-rest .icon { width: 16px; height: 16px; }
+.has-rest-timer .workout-log .set-rest { display: none; }
 @media (max-width: 360px) {
-  .workout-toolbar .workout-modes { grid-template-columns: auto 1fr 1fr; }
+  .workout-log .set-submit span { display: block; }
 }
