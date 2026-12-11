@@ -90,6 +90,7 @@ export function groupedFoodOptions(foods) {
   pairedFoodOrder(foods).forEach(food => options.get(foodGroup(food)).push(`<option value="${indices.get(food.id)}">${esc(food.name)}</option>`));
   return [...options].filter(([, rows]) => rows.length).map(([group, rows]) => `<optgroup label="${group}">${rows.join('')}</optgroup>`).join('');
 }
+const exactAliases = new Map(Object.entries(aliases).map(([id, names]) => [id, new Set(normalizeFoodName(names).split(/\s+/))]));
 const presetSearchText = new Map(FOODS.map(food => [food.id, normalizeFoodName(food.name + ' ' + (aliases[food.id] || ''))]));
 function matchesWords(food, words) {
   const text = presetNames.get(food.id) === food.name ? presetSearchText.get(food.id) : normalizeFoodName(food.name);
@@ -99,16 +100,23 @@ export function foodMatches(food, query) {
   return matchesWords(food, foodSearchWords(query));
 }
 
+// 「ラテ」だけなら、抹茶ラテやモカより先に通常のカフェラテを表示する。
+const coffeeNames = new Map([
+  ['らて', 'かふぇらて'], ['latte', 'かふぇらて'], ['ほっとらて', 'かふぇらて'],
+  ['あいすらて', 'あいすかふぇらて'],
+]);
 function orderSearchMatches(foods, words, query) {
-  const exact = [], named = [], other = [];
-  const whole = normalizeFoodName(query).trim();
+  const exact = [], aliasMatches = [], named = [], other = [];
+  const compact = normalizeFoodName(query).replace(/\s+/g, '');
+  const whole = coffeeNames.get(compact) ?? compact;
   for (const food of foods) {
     const name = normalizeFoodName(food.name.split('（')[0]);
     if (name === whole) exact.push(food);
+    else if (presetNames.get(food.id) === food.name && exactAliases.get(food.id)?.has(compact)) aliasMatches.push(food);
     else if (words.every(word => name.includes(word))) named.push(food);
     else other.push(food);
   }
-  return [...exact, ...named, ...other];
+  return [...exact, ...aliasMatches, ...named, ...other];
 }
 
 export function nutritionGrid(nutrition, nutrients = NUTRIENTS, enteredKcal = '') {

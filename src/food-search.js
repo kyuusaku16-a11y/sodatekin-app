@@ -2,7 +2,7 @@ import { parseServingWeight } from './foods.js';
 
 // Compare spellings without changing the dish name displayed or saved.
 export function normalizeFoodName(text) {
-  return text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96))
+  return text.normalize('NFKC').toLowerCase().replaceAll('・', '').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96))
     .replace(/おむすび|お握り/g, 'おにぎり').replace(/お?べんとう|お弁当/g, '弁当').replaceAll('ていしょく', '定食')
     .replace(/ご飯|御飯/g, 'ごはん').replaceAll('生姜', 'しょうが').replaceAll('味噌', 'みそ')
     .replaceAll('鯖', 'さば').replaceAll('鮭', 'しゃけ').replace(/さけ(?=\s*(?:の?おにぎり|弁当|定食))/g, 'しゃけ')
