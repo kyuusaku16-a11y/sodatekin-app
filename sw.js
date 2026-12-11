@@ -1,5 +1,5 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01358-20261212-calendar-tint';
+const CACHE = 'sodatekin-app-v01359-20261212-sakura-gallery';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
@@ -72,6 +72,25 @@ const ASSETS = [
   './output/imagegen/lounge-companions/illustrations/female-ink-morning-kitchen.webp',
   './output/imagegen/lounge-companions/illustrations/female-ink-gold-pompoms.webp',
   './output/imagegen/lounge-companions/illustrations/album-previews.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5329.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5330.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5332.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5334.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5336.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5337.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5338.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5339.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5341.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5342.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5343.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5344.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5345.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5346.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5347.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5348.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5349.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5350.webp',
+  './output/imagegen/lounge-companions/illustrations/female-snapshot-5351.webp',
   './output/imagegen/lounge-companions/illustrations/female-previews.webp',
   './output/imagegen/lounge-companions/illustrations/male-previews.webp',
   './src/badges.js', './src/album.js', './src/album-gallery.js', './src/lounge-gallery.js', './src/lounge-gallery.css',
