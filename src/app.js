@@ -8,7 +8,7 @@ import { caloriePreview, calorieSetupFields, profileDraft, profileField } from '
 import { homeLogo, pageTitle, journalHeading, journalRule, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, homeMetrics } from './home-view.js';
 import { continuedDates, todayChecks } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
-import { refreshWeightEntry, weightReview } from './weight-entry-view.js';
+import { refreshWeightEntry, refreshWeightStatus, weightReview } from './weight-entry-view.js';
 import { weightChartSVG } from './weight-chart.js';
 import { xpSummaryLabel } from './xp-label.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
@@ -1185,9 +1185,10 @@ function weightForm(record = null) {
     <button type="button" aria-controls="weight-form" aria-pressed="true">記録する</button>
     <button type="button" aria-controls="weight-review" aria-pressed="false">推移・履歴</button></div>`;
   openModal(record ? '体重の記録を編集' : '体重', '', `<form id="weight-form">
+    <div class="weight-field-heading"><label for="measured-kg">測った体重</label>${record ? '' : `<span class="weight-status">${recordMark(true)}<span data-weight-status id="weight-saved-value" role="status"></span></span>`}</div>
+    <label class="weight-value" for="measured-kg"><input id="measured-kg" type="text" name="kg" aria-label="測った体重（kg）" aria-describedby="weight-error${record ? '' : ' weight-saved-value'}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="例 62.4" autofocus required value="${esc(kg)}"><span aria-hidden="true">kg</span></label>
+    ${record ? '' : '<button type="button" data-previous-weight class="text-button" hidden></button>'}
     ${dateFields(date, record?.date, '記録日')}
-    <div class="weight-field-heading"><label for="measured-kg">測った体重</label>${record ? '' : '<span data-weight-status id="weight-saved-value" role="status"></span><button type="button" data-previous-weight class="text-button" hidden></button>'}</div>
-    <div class="weight-value"><input id="measured-kg" type="text" name="kg" aria-label="測った体重（kg）" aria-describedby="weight-error${record ? '' : ' weight-saved-value'}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="例 62.4" autofocus required value="${esc(kg)}"><span aria-hidden="true">kg</span></div>
     ${record ? formActions('変更を保存') : `${errorField()}
       <button type="submit" class="button button-primary weight-save">体重を記録</button>`}</form>
     ${record ? '' : '<section id="weight-review" aria-label="体重の推移と最近の記録" hidden></section>'}`);
@@ -1204,6 +1205,7 @@ function weightForm(record = null) {
   if (record) editingDrafts.set(form, { list: 'weights', original: record });
   else {
     refreshWeightEntry(form, state);
+    form.elements.kg.addEventListener('input', () => refreshWeightStatus(form));
     const review = $('#weight-review');
     $('#modal .modal-header .icon-button').insertAdjacentHTML('beforebegin', modeButtons);
     const modes = $('#modal .weight-modes');
@@ -1219,6 +1221,9 @@ function weightForm(record = null) {
       else form.elements.kg.focus();
       $('#modal').scrollTop = 0;
       fitWeightDialog();
+    });
+    review.addEventListener('click', event => {
+      if (event.target.closest('[data-weight-start]')) modes.querySelector('[aria-controls="weight-form"]').click();
     });
     const changeDay = () => {
       if (form.dataset.entryDate === form.elements.date.value) return;

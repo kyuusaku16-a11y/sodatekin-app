@@ -14,7 +14,13 @@ function weightLevels(min, max) {
   return Array.from({ length: 1 + (top - bottom) / step }, (_, i) => top - i * step);
 }
 
-export function weightChartSVG(weights, date, range) {
+export function weightReading(latest, trend) {
+  const { average, count, diff } = trend ?? { count:0, diff:null };
+  const change = diff === null ? '' : diff === 0 ? '先週と同じ' : `先週より ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}kg`;
+  return `<dl class="weight-reading"><div><dt>最新の実測</dt><dd><strong>${latest.kg.toFixed(1)}<small> kg</small></strong><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time></dd></div>${count > 1 || change ? `<div><dt>7日平均 <small>（${count}件）</small></dt><dd><b>${average.toFixed(1)}<small> kg</small></b>${change ? `<span>${change}</span>` : ''}</dd></div>` : ''}</dl>`;
+}
+
+export function weightChartSVG(weights, date, range, { includeReading = true } = {}) {
   const from = range === 'all' ? '' : shiftDate(date, 1 - range);
   const rows = weights.filter(row => row.date >= from && row.date <= date)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -76,9 +82,7 @@ export function weightChartSVG(weights, date, range) {
   const latest = samples.at(-1);
   const period = range === 'all' ? '全期間' : `${range}日`;
   const description = `${period}（${start}〜${date}）。最新 ${latest.date}、${latest.kg.toFixed(1)}kg。${latest.count > 1 ? `最新記録日の7日平均 ${latest.average.toFixed(1)}kg。` : ''}`;
-  const { diff } = weightTrend(weights, latest.date);
-  const change = diff === null ? '' : diff === 0 ? '先週と同じ' : `先週より ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}kg`;
-  const reading = `<dl class="weight-reading"><div><dt>最新の実測</dt><dd><strong>${latest.kg.toFixed(1)}<small> kg</small></strong><time datetime="${latest.date}">${latest.date.replaceAll('-', '/')}</time></dd></div>${latest.count > 1 || change ? `<div><dt>7日平均 <small>（${latest.count}件）</small></dt><dd><b>${latest.average.toFixed(1)}<small> kg</small></b>${change ? `<span>${change}</span>` : ''}</dd></div>` : ''}</dl>`;
+  const reading = includeReading ? weightReading(latest, weightTrend(weights, latest.date)) : '';
   const legend = `<p class="chart-key"><span><i class="measured-key" aria-hidden="true"></i>実測（kg）</span>${runs.length ? '<span><i class="average-key" aria-hidden="true"></i>7日平均</span>' : ''}</p>`;
   return reading + `<div class="weight-plot">${legend}<svg xmlns="http://www.w3.org/2000/svg" class="weight-chart" viewBox="0 0 330 ${showYears ? 187 : 167}" role="img" aria-label="${description}">
     <title>${description}</title>
