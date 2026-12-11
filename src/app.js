@@ -17,12 +17,13 @@ import { notebookOnBench, notebookContent } from './training-notebook-view.js';
 import { EXERCISE_GROUPS, countStep, exerciseById, exerciseDisplayName, exerciseGroup, exercisesFor, validateCustomExercises } from './exercise-catalog.js';
 import { RULES, PARTS } from './rules.js';
 import { STORAGE_KEY, today, shiftDate, derive, emptyState, validateState, clone, id, makeWorkout, lastWorkout, makeMeal, mealDetail, withinInputWindow } from './model.js';
-import { BREAKFAST, foodWithKcalOverride, mealNutrition, nutrientText, portionLabel, servingGrams, weighedServing } from './foods.js';
+import { BREAKFAST, foodWithKcalOverride, mealNutrition, nutrientText, portionLabel, servingGrams, servingMillilitres, weighedServing } from './foods.js';
 import { MEAL_SLOTS, mealSlotLabel, suggestedMealSlot, reusableMeals, previousMeal } from './meal-diary.js';
 import { mountMealPhoto } from './meal-photo-view.js';
 import { findIngredients } from './ingredients.js';
 import { mountIngredientPicker } from './ingredient-picker.js';
 import { matchingFood, registerAndRecordFood } from './food-entry.js';
+import { officialFoodSource } from './food-products.js';
 import { foodSearchQuantity } from './food-search.js';
 import { FOOD_PAGE_SIZE, foodRecipeView, updateRecipePortion, singlePortionField, mountMeasuredPortion, foodGroup, foodFilters, foodMatches, foodSearchResults, dailyNutrition, loggedServingText, nutritionGrid, nutritionFields, foodFormValues, foodSetRows, portionField, portionPreview, mealEntryCard, mealSlotField, mountMealReuse } from './food-view.js';
 import { characterSVG, datedScaleIcon, icon, paintCharacters, recordMark } from './character.js';
@@ -730,8 +731,8 @@ function showFoodCandidateAboveKeyboard() {
 window.visualViewport?.addEventListener('resize', showFoodCandidateAboveKeyboard);
 
 function ingredientLink() {
-  const { name, invalid } = foodSearchQuantity(foodQuery);
-  if (invalid) return '';
+  const { name, ml, invalid } = foodSearchQuantity(foodQuery);
+  if (invalid || ml != null) return '';
   const count = findIngredients(name, state.foods).length;
   if (!count) return '';
   const label = `食材をグラムで記録（${count.toLocaleString('ja-JP')}件）`;
@@ -1342,8 +1343,8 @@ function openMealPhoto() {
   });
 }
 function queryMealDraft(defaultAmount) {
-  const { name, grams, invalid } = foodSearchQuantity(foodQuery);
-  return { name: invalid ? foodQuery : name, amount: grams === null ? defaultAmount : grams + 'g' };
+  const { name, grams, ml, invalid } = foodSearchQuantity(foodQuery);
+  return { name: invalid ? foodQuery : name, amount: ml != null ? ml + 'ml' : grams != null ? grams + 'g' : defaultAmount };
 }
 function quickMealForm(meal = queryMealDraft('')) {
   const name = (meal.name || foodQuery).trim().slice(0, 60);
@@ -1383,7 +1384,7 @@ function foodForm(food = null, record = null, draft = queryMealDraft('1個')) {
   if (food || record) editingDrafts.set($('#food-form'), { list: record ? 'meals' : 'foods', original: record || food, refresh:updateFoodFormPreview });
   if (record) {
     const form = $('#food-form');
-    mountMeasuredPortion(form, updateFoodFormPreview, () => form.elements.amount.value);
+    mountMeasuredPortion(form, updateFoodFormPreview, () => ({ ...record, name:form.elements.name.value, amount:form.elements.amount.value }));
   }
   updateFoodFormPreview();
 }
@@ -1391,10 +1392,11 @@ function updateFoodFormPreview() {
   if (!$('#food-form-preview')) return;
   const form = $('#food-form'), food = foodFormValues(new FormData(form)), select = form.elements.portions;
   for (const option of select.options) option.textContent = portionLabel(food.amount || '1食分', Number(option.value));
-  if (form.elements.grams) {
+  if (form.elements.grams || form.elements.volume) {
     const preview = $('#food-form-preview'), save = form.querySelector('[type=submit]');
     try {
-      const item = readSingleServing(form, food);
+      const record = state.meals.find(meal => meal.id === form.dataset.record);
+      const item = readSingleServing(form, { ...food, foodId:record?.foodId });
       preview.innerHTML = portionPreview([item.food], [{ value:item.portions }]);
       save.disabled = !!form.querySelector('.draft-conflict');
     } catch (error) {
@@ -1413,24 +1415,26 @@ function readKcalOverride(form) {
   return field.valueAsNumber;
 }
 function readSingleServing(form, food) {
-  const weight = form.elements.grams;
+  const weight = form.elements.grams || form.elements.volume;
   let portions = Number(form.elements.portions.value);
   if (weight && !weight.disabled) {
-    food = weighedServing(food, weight.value);
+    food = weighedServing(food, weight.value, weight.dataset.unit);
     weight.setAttribute('aria-invalid', String(Boolean(weight.value.trim() && !food)));
-    if (!food) throw new Error('食べた重さは0.1〜1000g、小数1桁までです。基準量と栄養値も確認してください。');
+    if (!food) throw new Error((weight.dataset.unit === 'ml' ? '容量は0.1〜1000ml' : '食べた重さは0.1〜1000g') + '、小数1桁までです。基準量と栄養値も確認してください。');
     portions = 1;
   }
   return { food:foodWithKcalOverride(food, portions, readKcalOverride(form)), portions };
 }
-function portionForm(key, mode, initialGrams = null) {
+function portionForm(key, mode, initialQuantity = null, unit = 'g') {
   const set = mode === 'set' ? state.mealSets.find(s => s.id === key) : null;
   const foods = set ? set.foodIds.map(id => state.foods.find(f => f.id === id)) : [state.foods.find(f => f.id === key)];
   if (foods.some(f => !f)) return;
+  const source = !set && officialFoodSource(foods[0]);
   openModal(set?.name || foods[0].name, '今回食べた量を選んでください。', `<form id="portion-form" data-id="${esc(key)}" data-mode="${mode}">
     ${mealSlotField(selectedMealSlot)}
-    ${set ? foods.map((food, i) => portionField(food, i, set.portions?.[i] ?? 1, true)).join('') : singlePortionField(foods[0], 1, initialGrams)}
+    ${set ? foods.map((food, i) => portionField(food, i, set.portions?.[i] ?? 1, true)).join('') : singlePortionField(foods[0], 1, initialQuantity, unit)}
     <h3 class="portion-total-label">今回の記録分</h3><div id="portion-preview" aria-live="polite"></div>
+    ${source ? `<p class="field-help">基準量は商品の公式栄養表示です。<a href="${esc(source)}" target="_blank" rel="noopener noreferrer">公式の栄養情報</a></p>` : ''}
     ${set ? '' : foodRecipeView(foods[0])}
     ${mode === 'food' ? `<details class="food-details"><summary>カロリーを直接入力（任意）</summary>
       <label class="field">食べた量の合計 kcal<input name="kcalOverride" type="number" inputmode="decimal" min="0" max="5000" step="any" aria-describedby="kcal-override-help"></label>
@@ -1449,7 +1453,9 @@ function portionForm(key, mode, initialGrams = null) {
         preview.innerHTML = portionPreview([item.food], [{ value:item.portions }], total);
         if (recipe) {
           const label = portionLabel(item.food.amount, item.portions);
-          const fraction = servingGrams(item.food.amount) * item.portions / servingGrams(foods[0].amount);
+          const fraction = item.food.amount.endsWith('ml')
+            ? servingMillilitres(item.food) * item.portions / servingMillilitres(foods[0])
+            : servingGrams(item.food.amount) * item.portions / servingGrams(foods[0].amount);
           updateRecipePortion(recipe, foods[0].amount, label, fraction);
         }
       }
@@ -1461,7 +1467,7 @@ function portionForm(key, mode, initialGrams = null) {
     }
   };
   editingDrafts.set(form, { list:set ? 'mealSets' : 'foods', original:set || foods[0], ingredients:set ? foods : [], refresh });
-  mountMeasuredPortion(form, refresh, () => foods[0].amount);
+  mountMeasuredPortion(form, refresh, () => foods[0]);
   form.addEventListener('input', refresh);
   form.addEventListener('change', refresh);
   refresh();
@@ -2215,7 +2221,11 @@ document.addEventListener('click', event => {
       break;
     }
     case 'collapse-foods': extraFoodRows = 0; updateFoodResults(); $('#food-search').focus(); break;
-    case 'weighed-food': portionForm(itemId, 'food', foodSearchQuantity(foodQuery).grams); break;
+    case 'weighed-food': {
+      const { grams, ml } = foodSearchQuantity(foodQuery);
+      portionForm(itemId, 'food', ml ?? grams, ml != null ? 'ml' : 'g');
+      break;
+    }
     case 'portion-food': portionForm(itemId, 'food'); break;
     case 'portion-set': portionForm(itemId, 'set'); break;
     case 'meal-photo': openMealPhoto(); break;
@@ -2487,7 +2497,7 @@ document.addEventListener('submit', event => {
       const values = foodFormValues(data);
       if (!values.name) return formError(form, '食品名を入力してください。');
       if (existing) {
-        const item = readSingleServing(form, values);
+        const item = readSingleServing(form, { ...values, foodId:existing.foodId });
         next.meals = next.meals.map(r => r.id === existing.id ? { ...r, ...item.food, date, mealSlot: data.get('mealSlot') || undefined, portions:item.portions } : r);
         saveRecordEdit(form, next, existing, date, '食事の記録を更新しました。');
       } else if (food) {

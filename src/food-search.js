@@ -15,7 +15,7 @@ export function normalizeFoodName(text) {
 const dishAtEnd = /^(.+?)(?:の)?(おにぎり|弁当|定食|らーめん|うどん|そば|さんど|ぱすた|みそ汁)$/;
 const dishAtStart = /^(おにぎり|弁当|定食|らーめん|うどん|そば|さんど|ぱすた|みそ汁)(?:の)?(.+)$/;
 export function foodSearchWords(query) {
-  return normalizeFoodName(query).trim().split(/\s+/).filter(Boolean).flatMap(word => {
+  return normalizeFoodName(query).replace(/(すたーばっくす|すたば|ふぁみりーまーと|ふぁみま|まくどなるど|まっく|丸亀製麺|すき家)(?=\S)/g, '$1 ').replace(/(^|[\sぁ-ん一-龯ー])([sml])(?:さいず)?(?=$|\s)/g, '$1 $2さいず').trim().split(/\s+/).filter(Boolean).flatMap(word => {
     const parts = dishAtEnd.exec(word) || dishAtStart.exec(word);
     return parts ? parts.slice(1) : [word];
   });
@@ -23,8 +23,9 @@ export function foodSearchWords(query) {
 
 export function foodSearchQuantity(query) {
   const text = query.normalize('NFKC').trim();
-  const withWeight = /^(.*?)([+-]?[\d.]+)\s*(?:g|グラム|ぐらむ)$/i.exec(text);
+  const withWeight = /^(.*?)([+-]?[\d.]+)\s*(ml|ミリリットル|みりりっとる|g|グラム|ぐらむ)$/i.exec(text);
   if (!withWeight || !withWeight[1].trim()) return { name: text, grams: null };
   const name = withWeight[1].trim(), grams = parseServingWeight(withWeight[2]);
+  if (/^(?:ml|ミリリットル|みりりっとる)$/i.test(withWeight[3])) return { name, grams: null, ml: grams, invalid: grams === null };
   return { name, grams, invalid: grams === null };
 }

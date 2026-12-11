@@ -1,3 +1,4 @@
+import { RETAIL_MENU } from './food-products.js';
 import { FOOD_MENU } from './food-menu.js';
 
 // 文部科学省「日本食品標準成分表（八訂）増補2023年」より。栄養値は表示した1食分。
@@ -579,6 +580,7 @@ export const DISH_GROUPS = {
 };
 
 for (const [group, rows] of Object.entries(FOOD_MENU)) DISH_GROUPS[group].push(...rows);
+for (const [group, products] of Object.entries(RETAIL_MENU)) DISH_GROUPS[group].push(...products.map(row => row.slice(0, 8)));
 
 export const OUT_OF_HOME = {
   'dish-out-gyudon': 'dish-gyudon',

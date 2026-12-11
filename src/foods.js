@@ -71,6 +71,29 @@ export function servingGrams(amount) {
   return Number.isFinite(grams) && grams > 0 ? grams : null;
 }
 
+// 一般的な薄い飲料だけ、検索・入力時に 1ml ≈ 1g の近似を選べる。
+// 容量が公表されていない市販のカップや、ヨーグルト・粉末には適用しない。
+const drinkIds = new Set([
+  'milk', 'soy-milk', 'mext-04053', 'mext-16045', 'mext-16037', 'mext-16044', 'mext-16042', 'mext-16040', 'mext-16055',
+  'mext-16053', 'mext-16054', 'mext-16057', 'mext-07149', 'mext-07030', 'mext-07118', 'mext-07063',
+  'dish-cafe-au-lait', 'dish-milk-tea', 'dish-deli-matcha-latte', 'dish-deli-soy-latte', 'dish-daily-hojicha-latte',
+  ...['latte', 'iced-latte', 'sweet-latte', 'lowfat-latte', 'cappuccino', 'mocha', 'white-mocha', 'honey-latte',
+    'maple-latte', 'brown-sugar-latte', 'caramel-latte', 'chai', 'royal-tea', 'lemon-tea', 'honey-tea', 'soy-matcha',
+    '13007', '13008', '13005', '13004', '16064', '16047', '16041', '16039', '16034', '07042', '07098'].map(id => 'menu-' + id),
+]);
+const drinkNames = new Map(FOODS.filter(food => drinkIds.has(food.id)).map(food => [food.id, food.name]));
+
+export function servingMillilitres(food) {
+  const label = (food?.amount || '').normalize('NFKC').trim();
+  const match = /^(?:([\d.]+)\s*ml|[^()]+\(\s*([\d.]+)\s*ml\s*\))$/i.exec(label);
+  if (match) {
+    const ml = Number(match[1] || match[2]);
+    return Number.isFinite(ml) && ml > 0 ? ml : null;
+  }
+  const id = food?.foodId || food?.id;
+  return food?.name && drinkNames.get(id) === food.name ? servingGrams(label) : null;
+}
+
 export function parseServingWeight(input) {
   const text = String(input ?? '').trim().normalize('NFKC');
   if (!/^(?:\d+(?:\.\d)?|\.\d)$/.test(text)) return null;
@@ -78,10 +101,10 @@ export function parseServingWeight(input) {
   return grams >= 0.1 && grams <= 1000 ? grams : null;
 }
 
-export function weighedServing(food, input) {
-  const base = servingGrams(food?.amount), grams = parseServingWeight(input);
+export function weighedServing(food, input, unit = 'g') {
+  const base = unit === 'ml' ? servingMillilitres(food) : servingGrams(food?.amount), grams = parseServingWeight(input);
   if (!base || grams === null) return null;
-  const serving = { ...food, amount: grams + 'g' };
+  const serving = { ...food, amount: grams + unit };
   for (const { key } of NUTRIENTS) {
     const value = food[key];
     const scaled = value == null ? null : grams === base ? value : Number((value * grams / base).toFixed(6));
@@ -111,11 +134,11 @@ export function foodWithKcalOverride(food, portions, totalKcal) {
 export function portionLabel(amount, portions = 1) {
   if (!amount || portions === 1) return amount;
   const spoons = /^(大さじ|小さじ)(\d+(?:\.\d+)?)(?:（(\d+(?:\.\d+)?)g）)?$/.exec(amount);
-  const match = spoons || /^(\d+(?:\.\d+)?)(膳|個|枚|皿|切れ|杯|パック|玉|袋|缶|食分|食|本|尾|貫|人前|小鉢|鉢|粒|g)(?:（(\d+(?:\.\d+)?)g）)?$/.exec(amount);
+  const match = spoons || /^(\d+(?:\.\d+)?)(膳|個|枚|皿|切れ|杯|パック|玉|袋|缶|食分|食|本|尾|貫|人前|小鉢|鉢|粒|ml|g)(?:（(\d+(?:\.\d+)?)(g|ml)）)?$/.exec(amount);
   if (!match) return `${amount} × ${portions}`;
   const scale = value => Number((Number(value) * portions).toPrecision(15));
   const label = spoons ? match[1] + scale(match[2]) : scale(match[1]) + match[2];
-  return label + (match[3] ? `（${scale(match[3])}g）` : '');
+  return label + (match[3] ? `（${scale(match[3])}${match[4] || 'g'}）` : '');
 }
 
 // Keep unknown fields separate from genuine zeroes. Round only for display.

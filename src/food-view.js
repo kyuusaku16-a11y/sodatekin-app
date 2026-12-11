@@ -1,6 +1,7 @@
+import { officialFoodSource } from './food-products.js';
 import { normalizeFoodName, foodSearchWords, foodSearchQuantity } from './food-search.js';
 import { calorieComparison } from './calorie-view.js';
-import { FOODS, NUTRIENTS, PORTIONS, mealNutrition, nutrientText, portionLabel, servingGrams, weighedServing } from './foods.js';
+import { FOODS, NUTRIENTS, PORTIONS, mealNutrition, nutrientText, portionLabel, servingGrams, servingMillilitres, weighedServing } from './foods.js';
 import { INGREDIENT_TABLE } from './ingredient-table.js';
 import { DISH_GROUPS, homeOf, outOf } from './food-catalog.js';
 import { icon } from './character.js';
@@ -110,7 +111,7 @@ function orderSearchMatches(foods, words, query) {
   const compact = normalizeFoodName(query).replace(/\s+/g, '');
   const whole = coffeeNames.get(compact) ?? compact;
   for (const food of foods) {
-    const name = normalizeFoodName(food.name.split('（')[0]);
+    const name = normalizeFoodName(food.name.split('（')[0]).replace(/\s+/g, '');
     if (name === whole) exact.push(food);
     else if (presetNames.get(food.id) === food.name && exactAliases.get(food.id)?.has(compact)) aliasMatches.push(food);
     else if (words.every(word => name.includes(word))) named.push(food);
@@ -224,15 +225,25 @@ export function foodResults(...args) {
   return foodSearchResults(...args).html;
 }
 export function foodSearchResults(foods, meals, query, extraRows, button, group = '') {
-  const { name: term, grams, invalid } = foodSearchQuantity(query);
+  const measurement = foodSearchQuantity(query);
+  const { name: term, grams, ml, invalid } = measurement;
+  const unit = 'ml' in measurement ? 'ml' : 'g';
+  const quantity = ml ?? grams;
+  if (invalid && unit === 'ml') return { label:'容量を確認', html:'<p class="gentle-empty" role="status">容量は0.1〜1000ml、小数1桁までで入力してください。</p>' };
   if (invalid) return { label:'重さを確認', html:'<p class="gentle-empty" role="status" data-invalid-weight>食べた重さは0.1〜1000g、小数1桁までで入力してください。</p>' };
   const words = foodSearchWords(term);
-  const allMatches = foods.filter(f => matchesWords(f, words));
-  let matches = group ? allMatches.filter(f => foodGroup(f) === group) : allMatches;
+  let allMatches = foods.filter(f => matchesWords(f, words));
+  const withoutSize = words.filter(word => !/^[sml]さいず$/.test(word));
+  const sizeFallback = !allMatches.length && withoutSize.length > 0 && withoutSize.length < words.length;
   let notice = '';
+  if (sizeFallback) {
+    allMatches = foods.filter(food => matchesWords(food, withoutSize));
+    notice = '<p class="finder-count" role="status">このサイズの登録はありません。近い食品を選び、実際に食べた量を確認してください。</p>';
+  }
+  let matches = group ? allMatches.filter(f => foodGroup(f) === group) : allMatches;
   if (!matches.length && group && query.trim() && allMatches.length) {
     matches = allMatches;
-    notice = `<p class="finder-count" role="status">「${esc(group)}」に該当なし。ほかの種類に${matches.length}件あります。</p>`;
+    notice += `<p class="finder-count" role="status">「${esc(group)}」に該当なし。ほかの種類に${matches.length}件あります。</p>`;
   }
   const label = query.trim() || group ? `候補 ${matches.length}品` : `食品一覧（${foods.length}品）`;
   if (!matches.length) {
@@ -259,15 +270,17 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   const initial = query.trim() || group ? FOOD_PAGE_SIZE : firstSuggestions.length;
   const visible = extraRows === true ? matches : matches.slice(0, initial + Number(extraRows || 0));
   const rows = visible.map(f => {
-    if (grams !== null) {
-      const serving = weighedServing(f, grams);
-      const info = serving ? `${grams}g · ${nutrientText({ value:serving.kcal }, 'kcal')}` : 'この食品は重さで換算できません';
-      const label = serving ? `${grams}gで確認` : '基準量で確認';
-      return `<div class="food-result"><div class="food-result-name"><strong>${esc(f.name)}</strong><small>${info}</small><small>基準 ${esc(f.amount || '未入力')}</small></div><div class="food-buttons">${button(serving ? 'weighed-food' : 'portion-food', label, { id:f.id, class:'button button-primary', label:f.name + 'を' + label })}</div></div>`;
+    const source = officialFoodSource(f);
+    const badge = source ? '公式栄養表示 · ' : recipes.has(f.id) && presetNames.get(f.id) === f.name ? '目安 · ' : '';
+    if (quantity !== null) {
+      const serving = weighedServing(f, quantity, unit);
+      const info = serving ? `${quantity}${unit} · ${nutrientText({ value:serving.kcal }, 'kcal')}` : unit === 'ml' ? '容量の基準がないため、1食分から確認' : 'この食品は重さで換算できません';
+      const label = serving ? `${quantity}${unit}で確認` : '基準量で確認';
+      return `<div class="food-result"><div class="food-result-name"><strong>${esc(f.name)}</strong><small>${info}</small><small>${badge}基準 ${esc(f.amount || '未入力')}</small></div><div class="food-buttons">${button(serving ? 'weighed-food' : 'portion-food', label, { id:f.id, class:'button button-primary', label:f.name + 'を' + label })}</div></div>`;
     }
     return `<div class="food-result">
-    <div class="food-result-name"><strong>${esc(f.name)}</strong><small>${presetNames.get(f.id) === f.name && outOf(f.id) ? '<span class="food-home-tag">家庭の量</span> ' : ''}${esc(f.amount)} · ${nutrientText({ value: f.kcal ?? null }, 'kcal')}</small></div>
-    <div class="food-buttons">${button('portion-food', '量を変更', { id: f.id, class: 'text-button', label: f.name + 'の量を変えて記録' })}${button('quick-food', icon('plus') + '記録', { id: f.id, class: 'button button-primary', label: f.name + 'を記録' })}</div>
+    <div class="food-result-name"><strong>${esc(f.name)}</strong><small>${presetNames.get(f.id) === f.name && outOf(f.id) ? '<span class="food-home-tag">家庭の量</span> ' : ''}${badge}${esc(f.amount)} · ${nutrientText({ value: f.kcal ?? null }, 'kcal')}</small></div>
+    <div class="food-buttons">${button('portion-food', '量を変更', { id: f.id, class: 'text-button', label: f.name + 'の量を変えて記録' })}${sizeFallback ? '' : button('quick-food', icon('plus') + '記録', { id: f.id, class: 'button button-primary', label: f.name + 'を記録' })}</div>
   </div>`;
   }).join('');
   const remaining = matches.length - visible.length;
@@ -286,40 +299,53 @@ export function portionField(food, index = 0, selected = 1, allowSkip = false) {
   return `<label class="portion-field"><span>${esc(food.name)}</span><select name="portions" data-index="${index}">${portionOptions(food.amount, selected, allowSkip)}</select></label>`;
 }
 
-export function singlePortionField(food, selected = 1, initialGrams = null) {
-  if (!servingGrams(food.amount)) return portionField({ ...food, name: '食べた量' }, 0, selected);
-  const measuring = initialGrams != null;
+export function singlePortionField(food, selected = 1, initialQuantity = null, initialUnit = 'g') {
+  const weight = servingGrams(food.amount), volume = servingMillilitres(food);
+  if (!weight && !volume) return portionField({ ...food, name: '食べた量' }, 0, selected);
+  const measuring = initialQuantity != null;
+  const unit = weight ? initialUnit : 'ml';
+  const inputName = weight ? 'grams' : 'volume';
+  const controls = [['g', weight], ['ml', volume]].filter(([, base]) => base);
   return `<div class="measured-portion"><div class="measured-heading">
-    <label for="${measuring ? 'measured-grams' : 'usual-portion'}">${measuring ? '食べた重さ（g）' : '食べた量'}</label>
-    <button type="button" data-toggle-grams class="text-button">${measuring ? '目安量へ' : 'gで入力'}</button></div>
+    <label for="${measuring ? 'measured-grams' : 'usual-portion'}">${measuring ? measureLabel(unit) : '食べた量'}</label>
+    ${controls.map(([key]) => `<button type="button" data-measure-unit="${key}" class="text-button">${measuring && unit === key ? '目安量へ' : key + 'で入力'}</button>`).join('')}</div>
     <select id="usual-portion" name="portions"${measuring ? ' hidden disabled' : ''}>${portionOptions(food.amount, selected)}</select>
-    <input id="measured-grams" name="grams" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="measured-basis" value="${esc(initialGrams ?? '')}"${measuring ? '' : ' hidden disabled'}>
-    <small id="measured-basis"${measuring ? '' : ' hidden'}>基準 ${esc(food.amount)}</small></div>`;
+    <input id="measured-grams" data-unit="${unit}" name="${inputName}" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="measured-basis" value="${esc(initialQuantity ?? '')}"${measuring ? '' : ' hidden disabled'}>
+    <small id="measured-basis"${measuring ? '' : ' hidden'}>${esc(measureBasis(food, unit))}</small></div>`;
 }
 
-export function mountMeasuredPortion(form, refresh, getAmount) {
-  const grams = form.elements.grams;
-  if (!grams) return;
-  const select = form.elements.portions, button = form.querySelector('[data-toggle-grams]');
+function measureLabel(unit) { return unit === 'ml' ? '飲んだ量（ml）' : '食べた重さ（g）'; }
+function measureBasis(food, unit) {
+  const approximate = unit === 'ml' && servingGrams(food.amount) && servingMillilitres(food);
+  return '基準 ' + food.amount + (approximate ? '。飲んだ液量を1ml ≈ 1gで換算します（氷を除く）。' : '');
+}
+
+export function mountMeasuredPortion(form, refresh, getFood) {
+  const input = form.elements.grams || form.elements.volume;
+  if (!input) return;
+  const select = form.elements.portions, buttons = form.querySelectorAll('[data-measure-unit]');
   const label = form.querySelector('.measured-heading label'), basis = form.querySelector('#measured-basis');
-  select.addEventListener('change', () => { grams.value = ''; });
-  button.addEventListener('click', () => {
-    const measuring = grams.disabled;
-    const base = servingGrams(getAmount());
-    if (measuring && !grams.value && base) {
-      const weight = Math.round(base * Number(select.value) * 10) / 10;
-      if (weight >= 0.1 && weight <= 1000) grams.value = String(weight);
+  select.addEventListener('change', () => { input.value = ''; });
+  for (const button of buttons) button.addEventListener('click', () => {
+    const unit = button.dataset.measureUnit;
+    const measuring = input.disabled || input.dataset.unit !== unit;
+    const food = getFood();
+    if (measuring && input.disabled) {
+      const base = unit === 'ml' ? servingMillilitres(food) : servingGrams(food.amount);
+      const value = Math.round(base * Number(select.value) * 10) / 10;
+      input.value = value >= 0.1 && value <= 1000 ? String(value) : '';
     }
+    input.dataset.unit = unit;
     select.hidden = select.disabled = measuring;
-    grams.hidden = grams.disabled = !measuring;
+    input.hidden = input.disabled = !measuring;
     basis.hidden = !measuring;
-    basis.textContent = '基準 ' + getAmount();
-    label.htmlFor = measuring ? grams.id : select.id;
-    label.textContent = measuring ? '食べた重さ（g）' : '食べた量';
-    button.textContent = measuring ? '目安量へ' : 'gで入力';
+    basis.textContent = measureBasis(food, unit);
+    label.htmlFor = measuring ? input.id : select.id;
+    label.textContent = measuring ? measureLabel(unit) : '食べた量';
+    for (const b of buttons) b.textContent = measuring && b === button ? '目安量へ' : b.dataset.measureUnit + 'で入力';
     refresh();
-    (measuring ? grams : select).focus();
-    if (measuring) grams.select();
+    (measuring ? input : select).focus();
+    if (measuring) input.select();
   });
 }
 
