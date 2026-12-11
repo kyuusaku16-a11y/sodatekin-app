@@ -142,6 +142,7 @@ let selectedMealSlot = suggestedMealSlot();
 const setDraftFoods = new WeakMap();
 let activePartDetail = null, partHistoryLimit = 30;
 let calendarHistoryDay = null;
+let calendarHistoryView = 'all';
 let restoringQuickFocus = false;
 let historyFilters = { query: '', kind: '', from: '', to: '' };
 const matchesQuery = (text, query) => query.normalize('NFKC').toLowerCase().trim().split(/\s+/).every(word => text.normalize('NFKC').toLowerCase().includes(word));
@@ -1549,10 +1550,18 @@ function historyResults() {
   const records = future ? [] : allRecords().filter(r => (!kind || r.kind === kind) && (!from || r.date >= from) && (!to || r.date <= to) && matchesQuery(`${r.kind === 'workout' ? exById(r.exerciseId).name : r.kind === 'rest' ? '休養' : r.name} ${r.memo || ''} ${r.date}`,query));
   if (calendarHistoryDay) {
     const training = calendarTrainingDetails(state, calendarHistoryDay, today());
-    if (!records.length) return training.plans || `<p class="history-empty">この日の${future ? '予定' : '記録'}はありません。</p>`;
-    const more = records.length > historyLimit ? button('more-history', 'さらに30件を見る', { class:'button button-light history-more' }) : '';
+    const selected = calendarHistoryView === 'all' ? records : records.filter(row => row.kind === calendarHistoryView);
+    const showTraining = calendarHistoryView !== 'weight';
+    const plans = showTraining ? training.plans : '';
+    const showAll = selected.length < records.length || (!showTraining && training.plans)
+      ? button('calendar-day-all', 'この日の全記録を見る', { class:'text-button calendar-day-all' }) : '';
+    if (!selected.length) {
+      const empty = future ? '予定' : calendarHistoryView === 'weight' ? '体重の記録' : calendarHistoryView === 'workout' ? '筋トレの記録' : '記録';
+      return (plans || `<p class="history-empty">この日の${empty}はありません。</p>`) + showAll;
+    }
+    const more = selected.length > historyLimit ? button('more-history', 'さらに30件を見る', { class:'button button-light history-more' }) : '';
     const dayNumber = continuedDates(state, today()).indexOf(calendarHistoryDay) + 1;
-    return training.recorded + recordsList(records.slice(0, historyLimit)) + more + training.plans + dayRecordWords(dayNumber);
+    return (showTraining ? training.recorded : '') + recordsList(selected.slice(0, historyLimit)) + more + plans + showAll + dayRecordWords(dayNumber);
   }
   const groups = new Map();
   records.slice(0,historyLimit).forEach(r=>{ if(!groups.has(r.date)) groups.set(r.date,[]); groups.get(r.date).push(r); });
@@ -1562,10 +1571,11 @@ function updateHistory() {
   const el = $('#history-results'); if (!el) return;
   el.innerHTML = historyResults();
 }
-function historyModal(day = null) {
+function historyModal(day = null, view = 'all') {
   calendarHistoryDay = day;
+  calendarHistoryView = view;
   if (day) {
-    const suffix = day > today() ? 'の予定' : day === today() ? '' : 'の記録';
+    const suffix = day > today() ? 'の予定' : view === 'weight' ? 'の体重' : view === 'workout' ? 'の筋トレ' : day === today() ? '' : 'の記録';
     openModal(calendarDayLabel(day) + suffix, '', '<div id="history-results" class="day-history" tabindex="-1"></div>', true);
     updateHistory();
     return;
@@ -1588,7 +1598,7 @@ function attachHistoryReturn(scroll) {
   cancel.textContent = '一覧に戻る';
 }
 function restoreHistory(id, scroll, { message = '', undo = false, focusAction = 'edit-record' } = {}) {
-  historyModal(calendarHistoryDay);
+  historyModal(calendarHistoryDay, calendarHistoryView);
   const results = $('#history-results');
   const row = [...results.querySelectorAll(`[data-action="${focusAction}"]`)].find(el => el.dataset.id === id);
   let notice;
@@ -2029,7 +2039,17 @@ document.addEventListener('click', event => {
     }
     case 'calendar-day':
       target.focus({ preventScroll:true });
-      historyLimit = 30; historyModal(itemId); $('#modal').scrollTop = 0; break;
+      historyLimit = 30; historyModal(itemId, target.closest('.calendar-card')?.dataset.view); $('#modal').scrollTop = 0; break;
+    case 'calendar-day-all':
+      historyLimit = 30; historyModal(calendarHistoryDay); break;
+    case 'calendar-plan': {
+      const { plans } = calendarTrainingDetails(state, itemId, today());
+      if (plans) {
+        target.focus({ preventScroll:true });
+        openModal(calendarDayLabel(itemId) + 'の予定', '', plans, true);
+      }
+      break;
+    }
     case 'history': historyLimit = 30; historyModal(); break;
     case 'receipt-history': { const result = visibleFeedback(); if (!result) break; historyFilters = { query: '', kind: result.kind === 'workout' ? 'workout' : result.kind === 'meal' ? 'food' : '', from: result.date, to: result.date }; historyLimit = 30; historyModal(); break; }
     case 'more-history': historyLimit += 30; updateHistory(); break;
