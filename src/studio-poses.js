@@ -24,14 +24,10 @@ export function homePoseKeys(bodyType) {
     : { poseKey: 'maleHomePose', backKey: 'maleHomePoseBack' };
 }
 
-// Turning a pose and looking at its growth are independent controls.
-export function homePoseView(settings, backOverride = null, showGrowth = false) {
-  const { poseKey, backKey } = homePoseKeys(settings.bodyType);
-  const pose = studioPoseOf(settings[poseKey], settings.bodyType);
-  const back = backOverride ?? (settings[backKey] === true);
-  return {
-    pose, back, turnLabel: back ? '正面へ' : '後ろ姿',
-    image: showGrowth ? undefined : back ? pose.rearImage : pose.image,
-    growthLabel: pose.image && (showGrowth ? 'ポーズに戻る' : '基本姿勢で見る'),
-  };
+export function homeFacing(settings) {
+  return settings[homePoseKeys(settings.bodyType).backKey] === true;
+}
+
+export function galleryPose(settings) {
+  return studioPoseOf(settings[homePoseKeys(settings.bodyType).poseKey], settings.bodyType);
 }

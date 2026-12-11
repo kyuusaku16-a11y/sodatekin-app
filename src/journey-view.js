@@ -262,8 +262,7 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     </section>
     ${partGrid}
     <details class="partner-archive" data-journey-section="archive"><summary>相棒との記録</summary>
-    <div class="archive-links"><button type="button" class="text-button" data-action="companion-talk">相棒と話す</button>
-    <button type="button" class="text-button" data-action="weekly-digest">今週の記録</button></div>
+    <div class="archive-links"><button type="button" class="text-button" data-action="weekly-digest">今週の記録</button></div>
     ${weeklyPace(week, digest)}
     ${exerciseHistoryEntry(trainingDays, state)}
     ${notebookShelf(notebookPages(trainingDays, state))}

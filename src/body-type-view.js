@@ -23,7 +23,7 @@ export function bodyStageOptions() {
 export function studioPoseOptions(parts, selected, back = false, bodyType = 'studio-f') {
   const poses = studioPosesFor(bodyType);
   const count = poses.length - 1;
-  return `<fieldset class="studio-pose-options" data-back="${back}" data-companion="${bodyType}" style="--pose-sheet-width:${count * 100}%"><legend class="sr-only">ホームで使うポーズ</legend>${poses.map((pose, index) => `<label class="studio-pose-option">
+  return `<fieldset class="studio-pose-options" data-back="${back}" data-companion="${bodyType}" style="--pose-sheet-width:${count * 100}%"><legend class="sr-only">画集で見るポーズ</legend>${poses.map((pose, index) => `<label class="studio-pose-option">
     <input type="radio" name="homePose" value="${pose.id}" ${pose.id === selected ? 'checked' : ''} required>
     <span class="studio-pose-thumb" aria-hidden="true">${pose.image ? `<span class="studio-pose-swatch" style="--pose-x:${100 * (index - 1) / (count - 1)}%"></span>` : characterSVG(parts, { bodyType, preview: true, back })}</span>
     <span>${pose.name}</span></label>`).join('')}</fieldset>

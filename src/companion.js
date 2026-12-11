@@ -296,6 +296,12 @@ export function recentFeedback(state, date = today()) {
   return result ? { ...result, current: false, stageChanges: [] } : null;
 }
 
+export function returningExercise(state, date) {
+  const last = latestWorkoutThrough(state.workouts, date);
+  if (!last || dayNumber(date) - dayNumber(last.date) < RETURN_INTERVAL_DAYS) return null;
+  return exerciseById(state, last.exerciseId);
+}
+
 export function companionVoice(state, summary, feedback, date = today(), arrival = null) {
   const female = isFemaleCompanion(state.settings);
   if (feedback?.current && ['workout', 'meal', 'weight'].includes(feedback.kind) && arrival) {
@@ -309,16 +315,13 @@ export function companionVoice(state, summary, feedback, date = today(), arrival
   if (feedback?.current) return feedbackVoice(state, feedback, date);
   if (summary.paused || state.restDays.includes(date)) return { id: 'rest', line: restLine(female), expression: 'rest' };
   if (feedback?.date === date) return feedbackVoice(state, feedback, date);
-  const last = latestWorkoutThrough(state.workouts, date);
-  if (last && dayNumber(date) - dayNumber(last.date) >= RETURN_INTERVAL_DAYS) {
-    const exercise = exerciseById(state, last.exerciseId);
-    if (exercise) {
-      // 食事・体重は続いていて筋トレだけ空いた人に「おかえり」とは言わない（ダイエットが主役）。
-      const recent = continuedDates(state, date, shiftDate(date, -2)).length > 0;
-      if (recent) return { id:'home.workout-waiting', line:female ? `記録、続いているね。${exercise.name}のページも開いてあるよ。気が向いたときにね。` : `記録、ちゃんと続いてるな。${exercise.name}のページも開いて待ってるぞ。気が向いたらでいい。`, expression:'normal', returnExerciseId:exercise.id };
-      const line = female ? `おかえり。${exercise.name}のページ、開いておいたよ。` : `おかえり。${exercise.name}のページ、開いて待ってたぞ。`;
-      return { id:'home.return', line, expression:'normal', returnExerciseId:exercise.id };
-    }
+  const exercise = returningExercise(state, date);
+  if (exercise) {
+    // 食事・体重は続いていて筋トレだけ空いた人に「おかえり」とは言わない（ダイエットが主役）。
+    const recent = continuedDates(state, date, shiftDate(date, -2)).length > 0;
+    if (recent) return { id:'home.workout-waiting', line:female ? `記録、続いているね。${exercise.name}のページも開いてあるよ。気が向いたときにね。` : `記録、ちゃんと続いてるな。${exercise.name}のページも開いて待ってるぞ。気が向いたらでいい。`, expression:'normal', returnExerciseId:exercise.id };
+    const line = female ? `おかえり。${exercise.name}のページ、開いておいたよ。` : `おかえり。${exercise.name}のページ、開いて待ってたぞ。`;
+    return { id:'home.return', line, expression:'normal', returnExerciseId:exercise.id };
   }
   const spirit = dailySpirit(todayChecks(state, date));
   if (spirit.reason !== 'none') return spiritVoice(spirit, date, female);

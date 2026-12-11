@@ -1,5 +1,3 @@
-import { isFemaleCompanion } from './body-types.js';
-
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateText = date => `${Number(date.slice(0, 4))}年${Number(date.slice(5, 7))}月${Number(date.slice(8))}日`;
 const number = value => value.toLocaleString('ja-JP');
@@ -18,18 +16,8 @@ function notebookEntry(label, row, exercise) {
   return `<li><div><span>${label}</span><time datetime="${row.date}">${dateText(row.date)}</time></div><p><strong>${number(row.volume)}${exercise.unit}</strong> · ${number(row.sets)}セット${row.weight !== null ? ` · 最大${number(row.weight)}kg` : ''}</p></li>`;
 }
 
-export function notebookContent(pages, page, settings) {
+export function notebookContent(pages, page) {
   const { exercise, first, bookmark, latest, days } = page;
   const selector = pages.length > 1 ? `<label class="field notebook-picker">ページをめくる<select id="notebook-page" aria-controls="notebook-sheet">${pages.map(p => `<option value="${p.exercise.id}" ${p === page ? 'selected' : ''}>${esc(p.exercise.name)}</option>`).join('')}</select></label>` : '';
-  const volume = `合わせて${number(first.volume)}${exercise.unit}`;
-  const female = isFemaleCompanion(settings);
-  let line;
-  if (days === 1) {
-    line = female ? `${exercise.name}の最初の一行。${volume}って書いておいたよ。`
-      : `${exercise.name}の最初の一行だ。${volume}って書いておいたぞ。`;
-  } else {
-    line = female ? `最初の日は、${volume}だったね。あの日のページ、一緒に見てみよう。`
-      : `最初の日は、${volume}だったな。あの日のこと、ここに書いてあるぞ。`;
-  }
-  return `${selector}<article id="notebook-sheet" class="notebook-paper${bookmark ? ' is-bookmarked' : ''}" data-notebook-page="${exercise.id}"><header><span>一緒に記録した ${number(days)}日</span><h3>${esc(exercise.name)}</h3></header><blockquote>「${esc(line)}」</blockquote><ol>${notebookEntry('はじめての日', first, exercise)}${bookmark ? notebookEntry('しおりを挟んだ日', bookmark, exercise) : ''}${latest.date !== first.date && latest.date !== bookmark?.date ? notebookEntry('いちばん最近の日', latest, exercise) : ''}</ol></article>`;
+  return `${selector}<article id="notebook-sheet" class="notebook-paper${bookmark ? ' is-bookmarked' : ''}" data-notebook-page="${exercise.id}"><header><span>一緒に記録した ${number(days)}日</span><h3>${esc(exercise.name)}</h3></header><ol>${notebookEntry('はじめての日', first, exercise)}${bookmark ? notebookEntry('しおりを挟んだ日', bookmark, exercise) : ''}${latest.date !== first.date && latest.date !== bookmark?.date ? notebookEntry('いちばん最近の日', latest, exercise) : ''}</ol></article>`;
 }

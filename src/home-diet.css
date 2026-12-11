@@ -260,11 +260,9 @@
   .view-home .hero-panel .partner-speech { padding-inline:0; font-size:calc(13 * var(--type-unit)); }
 }
 @media (min-width:761px) {
-  .view-home .hero-panel { grid-template-columns:minmax(0,auto) minmax(40%,1fr); }
+  .view-home .hero-panel { grid-template-columns:minmax(0,1fr); }
   .view-home .hero-panel .partner-heading { grid-column:1 / -1; }
   .view-home .hero-panel .partner-scene { grid-area:2 / 1 / 3 / -1; }
-  .view-home .hero-panel .partner-copy { grid-area:3 / 1 / 4 / -1; align-self:stretch; }
-  .view-home .hero-panel:has(.partner-growth-tools) .partner-copy { grid-column:2; }
   .partner-growth-tools { grid-area:3 / 1; }
 }
 @media (min-width:1000px) {
