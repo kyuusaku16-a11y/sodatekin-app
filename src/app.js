@@ -1,3 +1,5 @@
+import { mountMealDock } from './meal-dock.js';
+import { createMealEntry } from './meal-entry.js';
 import { dailyPraise, dailyPraiseLine, earnedDayBadges } from './day-badges.js';
 import { menuPage as menuView } from './menu-view.js';
 import { openDayShare } from './day-share.js';
@@ -655,24 +657,25 @@ function foodPage() {
     const rows = meals.map(r => ({ ...r, kind: 'food' }));
     return `<section class="meal-log-group" id="meal-log-${slot || 'unassigned'}" tabindex="-1"><h3>${mealSlotLabel(slot)} <small>${meals.length}品</small></h3>${nutritionGrid(mealNutrition(meals))}${recordsList(rows, true)}</section>`;
   }).join('');
-  const previous = previousMeal(state.meals, lastDate, selectedMealSlot);
-  const results = currentFoodResults();
-  const search = `<label class="food-search">${icon('search')}<input type="search" id="food-search" aria-label="料理名・食品名で検索" aria-controls="food-results" placeholder="料理・食品を検索" value="${esc(foodQuery)}"></label>
+  const mobile = mobileLayout.matches;
+  const previous = !mobile && previousMeal(state.meals, lastDate, selectedMealSlot);
+  const results = mobile ? null : currentFoodResults();
+  const search = mobile ? mealEntry.foodComposer() : `<label class="food-search">${icon('search')}<input type="search" id="food-search" aria-label="料理名・食品名で検索" aria-controls="food-results" placeholder="料理・食品を検索" value="${esc(foodQuery)}"></label>
     <div class="food-catalog-bar"><button type="button" class="text-button" data-action="food-browse" aria-expanded="${foodBrowseOpen}" aria-controls="food-catalog"><span id="food-result-count" aria-live="polite">${results.label}</span></button>
     ${button('quick-meal-entry', '名前だけで記録', { class:'text-button meal-name-entry' })}</div>`;
-  const catalog = `<div id="food-catalog">${foodFilters(state.foods, foodCategory)}
+  const catalog = mobile ? '' : `<div id="food-catalog">${foodFilters(state.foods, foodCategory)}
     <div id="food-results" aria-label="料理・食品の候補" role="region"${foodBrowseOpen ? '' : ' hidden'}>${results.html}</div></div>`;
   const entryTools = `<div class="meal-input-options"><details class="meal-entry-methods"><summary>写真・包装表示・食材から入力</summary><div class="food-entry-tools">
     ${button('meal-photo', '写真から記録 <small class="photo-trial">試験中</small>', { class: 'text-button', icon: 'camera' })}
     ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span></div></details>${recordHelpButton()}</div>`;
-  const canReuse = state.meals.some(meal => meal.date !== lastDate || meal.mealSlot !== selectedMealSlot);
+  const canReuse = !mobile && state.meals.some(meal => meal.date !== lastDate || meal.mealSlot !== selectedMealSlot);
   return `${pageHeading('食事を記録', '食べたものと量から、栄養を自動で集計します。')}
     ${mealEntryCard({ meals: todaysMeals, selected: selectedMealSlot, search, catalog, catalogOpen: foodBrowseOpen, entryTools, previous, previousDateLabel: previous && labelDate(previous.date), canReuse, button })}
     <section class="food-summary"><div class="food-summary-heading"><h2>今日の記録分</h2>${todaysMeals.length ? '' : '<small>未記録</small>'}</div>${dailyNutrition(summary.nutrition, todaysMeals.length, currentCalorieTarget())}
       ${diary ? `<details class="food-diary" id="today-meals"${diaryOpen ? ' open' : ''}><summary>記録した${todaysMeals.length}品の内訳</summary>${diary}</details>` : ''}</section>
-    <section class="food-section food-start"><div class="section-heading"><h2>いつもの食事</h2></div>
+    ${mobile ? `<details class="food-section entry-management"><summary>いつもの食事を管理</summary>${state.meals.length ? button('meal-reuse','過去の献立から使う',{class:'text-button'}) : ''}` : '<section class="food-section food-start"><div class="section-heading"><h2>いつもの食事</h2></div>'}
       ${sets || '<p class="gentle-empty">よく食べる組み合わせをセットにすると、1タップで記録できます。</p>'}
-      ${button('new-set', 'セットを作る', { class: 'text-button', icon: 'plus' })}</section>
+      ${button('new-set', 'セットを作る', { class: 'text-button', icon: 'plus' })}${mobile ? '</details>' : '</section>'}
     <details class="nutrition-source"><summary>栄養値の目安と出典</summary><p>栄養値は目安です。市販品は商品表示に合わせて編集できます。一般食品の出典は文部科学省「日本食品標準成分表（八訂）増補2023年」です。料理の値は成分表からの推定です。『外食』は一般的な外食の盛り、『家庭の量』は家庭料理の量の目安です。市販品は包装の表示を登録すると正確です。</p></details>`;
 }
 function openMealReuse() {
@@ -711,14 +714,15 @@ function updateFoodResults() {
 }
 let foodSearchFullHeight = 0, foodScrollFrame = 0;
 function showFoodCandidateAboveKeyboard() {
-  if (foodScrollFrame || document.activeElement?.id !== 'food-search' || !foodQuery.trim()) return;
+  const focused = document.activeElement?.id;
+  if (foodScrollFrame || !['food-search','entry-query'].includes(focused) || !foodQuery.trim()) return;
   const viewport = window.visualViewport;
   if (!viewport || viewport.scale > 1.05 || foodSearchFullHeight - viewport.height < 100) return;
   foodScrollFrame = requestAnimationFrame(() => {
     foodScrollFrame = 0;
     const input = document.activeElement;
-    if (input?.id !== 'food-search' || !input.value.trim() || !foodBrowseOpen || foodSearchFullHeight - viewport.height < 100) return;
-    const first = $('#food-results .food-buttons .button, #food-results .custom-food-add');
+    if (input?.id !== focused || !input.value.trim() || (focused === 'food-search' && !foodBrowseOpen) || foodSearchFullHeight - viewport.height < 100) return;
+    const first = $('#food-results .entry-match button') || $('#food-results .food-buttons .button, #food-results .custom-food-add');
     if (!first) return;
     const top = viewport.offsetTop;
     const nav = $('.sidebar').getBoundingClientRect();
@@ -784,6 +788,8 @@ function render() {
       if (shelf.dataset.journeySection === focusedShelf) shelf.querySelector('summary').focus({ preventScroll: true });
     }
   }
+  mountMealDock();
+  mealEntry.mount();
   paintCharacters($('#app'));
   if (tab === 'workout') {
     if (currentWorkoutView() === 'catalog') filterExercises();
@@ -892,7 +898,7 @@ function sound() {
 }
 const editingDrafts = new WeakMap();
 function activeEntryForm() {
-  return $('#modal').open ? $('#modal form:is(#weight-form,#home-set-form,#workout-sets-form,#workout-form,#food-form,#portion-form,#custom-exercise-form,#routine-form)') : null;
+  return $('#modal').open ? $('#modal form:is(#weight-form,#home-set-form,#workout-sets-form,#workout-form,#food-form,#portion-form,#entry-detail-form,#custom-exercise-form,#routine-form)') : null;
 }
 function currentEditRow(edit) {
   return edit.list === 'workoutRoutines' ? routineById(edit.original.id) : state[edit.list].find(row => row.id === edit.original.id);
@@ -1442,6 +1448,11 @@ function portionForm(key, mode, initialQuantity = null, unit = 'g') {
       <p class="field-help" id="kcal-override-help">表示にある合計kcalを入力できます。たんぱく質・脂質・炭水化物は料理の栄養比率から推定します。空欄なら選んだ量で計算します。</p></details>` : ''}
     <details class="food-details"><summary>記録日</summary>${dateFields(today())}</details>${formActions('この量で記録')}</form>
     ${set ? '' : button('food-edit', '定番の内容を編集', { id: key, class: 'text-button' })}`);
+  const lookup = $('#entry-query');
+  if (mode === 'food' && lookup) {
+    $('#portion-form').dataset.entrySlot = selectedMealSlot;
+    $('#portion-form').dataset.entryQuery = lookup.value;
+  }
   const form = $('#portion-form'), recipe = form.querySelector('.recipe-detail');
   const refresh = () => {
     const selects = [...form.querySelectorAll('[name=portions]')];
@@ -2499,7 +2510,8 @@ document.addEventListener('submit', event => {
       if (form.dataset.mode === 'food') {
         const source = state.foods.find(food => food.id === form.dataset.id);
         const item = readSingleServing(form, source);
-        saveMeals(next, [makeMeal(item.food, date, item.portions, slot)], source.name, true);
+        const saved = saveMeals(next, [makeMeal(item.food, date, item.portions, slot)], source.name, true);
+        if (saved && form.dataset.entrySlot) mealEntry.finishLookup(form.dataset.entrySlot, form.dataset.entryQuery);
         return;
       }
       const set = state.mealSets.find(row => row.id === form.dataset.id);
@@ -2531,6 +2543,7 @@ document.addEventListener('submit', event => {
           next.foods.unshift(item);
           if (!commit(next, `「${item.name}」を自分の食品に追加しました。`)) return;
         }
+        if (mobileLayout.matches) mealEntry.revealFood(item);
         foodBrowseOpen = true; foodCategory = foodGroup(item); foodQuery = item.name; extraFoodRows = 0;
         render();
       } else if (form.hasAttribute('data-package-entry')) {
@@ -2604,9 +2617,9 @@ document.addEventListener('focusin', event => {
   selectSetCard(event);
   // 再描画で入力中の欄にフォーカスを戻すときは全選択しない（次の1文字で値が置き換わるため）。
   if (event.target.matches('.quick-set-form input') && !restoringQuickFocus) event.target.select();
-  if (event.target.id === 'food-search') {
+  if (['food-search','entry-query'].includes(event.target.id)) {
     foodSearchFullHeight = Math.max(innerHeight, window.visualViewport?.height ?? 0);
-    if (foodQuery.trim() || !$('#meal-entry-reuse')) toggleFoodResults(true);
+    if (event.target.id === 'food-search' && (foodQuery.trim() || !$('#meal-entry-reuse'))) toggleFoodResults(true);
     showFoodCandidateAboveKeyboard();
   }
 });
@@ -2633,6 +2646,7 @@ document.addEventListener('input', event => {
   }
   if (event.target.matches('#favorites-form [name=favorite]')) updateFavoriteSelection();
   if (event.target.id === 'exercise-search') { exerciseQuery = event.target.value; filterExercises(true); }
+  if (event.target.id === 'entry-query') showFoodCandidateAboveKeyboard();
   if (event.target.id === 'food-search') { foodQuery = event.target.value; extraFoodRows = 0; toggleFoodResults(true); updateFoodResults(); showFoodCandidateAboveKeyboard(); }
   if (event.target.closest('#food-form')) updateFoodFormPreview();
   if (event.target.closest('#set-form') && (event.target.id === 'set-search' || event.target.name === 'food')) updateSetChoices();
@@ -2829,6 +2843,45 @@ window.addEventListener('scroll', () => {
 setInterval(() => { refreshDate(); refreshSceneTime(); maybeBackupReminder(); }, 30000);
 setTimeout(maybeBackupReminder, 1800);
 watchOffline(() => { const el = $('#offline-settings'); if (el) el.innerHTML = offlineMarkup(); });
+const mealEntry = createMealEntry({
+  context: () => ({state, slot: selectedMealSlot}),
+  openModal, closeModal, render, formActions, button, dateFields, labelDate,
+  acceptQuickFood: key => !repeatedQuickTap('quick-food', key),
+  setQuery(value) {
+    foodQuery = value;
+    const link = $('#ingredient-link');
+    if (link) link.innerHTML = ingredientLink();
+  },
+  save(items, date) {
+    if (today() !== lastDate) { refreshDate(); toast('日付が変わりました。内容を確認してください。'); return false; }
+    if (!withinInputWindow(date)) { toast('記録日は今日から7日前までを選んでください。'); return false; }
+    const next = clone(state);
+    const records = items.map(({food, portions, keep}) => {
+      let foodId = food.id;
+      if (keep) {
+        const existing = next.foods.find(item => item.name === food.name && item.amount === food.amount &&
+          ['kcal','protein','carbs','fat'].every(key => item[key] === food[key]));
+        if (existing) foodId = existing.id;
+        else next.foods.unshift({...food, icon: 'meal'});
+      }
+      return makeMeal({...food, foodId}, date, portions, selectedMealSlot);
+    });
+    return saveMeals(next, records, records.length === 1 ? records[0].name : records.length + '品', false);
+  },
+});
+mobileLayout.addEventListener('change', () => {
+  if (tab !== 'food') return;
+  if (mobileLayout.matches) {
+    mealEntry.setLookup({text: foodQuery, group: foodCategory, extra: extraFoodRows, catalog: foodBrowseOpen});
+  } else {
+    const lookup = mealEntry.readLookup();
+    foodQuery = lookup.text;
+    foodCategory = lookup.group;
+    extraFoodRows = lookup.extra;
+    foodBrowseOpen = lookup.catalog;
+  }
+  render();
+});
 restTimer = createRestTimer({ onFinish: () => sound() });
 render();
 showLaunch();

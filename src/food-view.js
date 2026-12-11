@@ -69,10 +69,10 @@ export function updateRecipePortion(details, baseAmount, label, fraction) {
 export function foodGroup(food) {
   return presetNames.get(food.id) === food.name ? groupsById.get(food.id) || customGroup : customGroup;
 }
-export function foodFilters(foods, active) {
+export function foodFilters(foods, active, elementId = 'food-category') {
   const groups = ['', ...Object.keys(DISH_GROUPS)];
   if (active === customGroup || foods.some(f => foodGroup(f) === customGroup)) groups.push(customGroup);
-  return `<select id="food-category" aria-label="料理の種類で絞り込む" aria-controls="food-results">${groups.map(group =>
+  return `<select id="${esc(elementId)}" aria-label="料理の種類で絞り込む" aria-controls="food-results">${groups.map(group =>
     `<option value="${esc(group)}"${group === active ? ' selected' : ''}>${esc(group || 'すべての種類')}</option>`).join('')}</select>`;
 }
 // 旧データでは外食版が末尾に追加される。両方が候補なら家庭版の位置でまとめる。
@@ -224,7 +224,7 @@ export const FOOD_PAGE_SIZE = 15;
 export function foodResults(...args) {
   return foodSearchResults(...args).html;
 }
-export function foodSearchResults(foods, meals, query, extraRows, button, group = '') {
+export function foodSearchResults(foods, meals, query, extraRows, button, group = '', compactRow = null) {
   const measurement = foodSearchQuantity(query);
   const { name: term, grams, ml, invalid } = measurement;
   const unit = 'ml' in measurement ? 'ml' : 'g';
@@ -247,6 +247,7 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   }
   const label = query.trim() || group ? `候補 ${matches.length}品` : `食品一覧（${foods.length}品）`;
   if (!matches.length) {
+    if (compactRow) return { label, html: '' };
     const name = query.trim().slice(0, 60);
     const message = group ? 'この種類には一致する項目がありません。' : '料理・定番に一致する項目がありません。';
     const once = term.trim() ? button('quick-meal-entry', '今回の食事として記録', { class:'button button-primary' }) : '';
@@ -267,11 +268,12 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
     };
     matches.sort((a, b) => (lastUsed.get(b.id) ?? Number.MIN_SAFE_INTEGER) - (lastUsed.get(a.id) ?? Number.MIN_SAFE_INTEGER) || rank(a) - rank(b));
   }
-  const initial = query.trim() || group ? FOOD_PAGE_SIZE : firstSuggestions.length;
+  const initial = compactRow ? 3 : query.trim() || group ? FOOD_PAGE_SIZE : firstSuggestions.length;
   const visible = extraRows === true ? matches : matches.slice(0, initial + Number(extraRows || 0));
   const rows = visible.map(f => {
     const source = officialFoodSource(f);
     const badge = source ? '公式栄養表示 · ' : recipes.has(f.id) && presetNames.get(f.id) === f.name ? '目安 · ' : '';
+    if (compactRow && quantity === null && !sizeFallback) return compactRow(f, badge);
     if (quantity !== null) {
       const serving = weighedServing(f, quantity, unit);
       const info = serving ? `${quantity}${unit} · ${nutrientText({ value:serving.kcal }, 'kcal')}` : unit === 'ml' ? '容量の基準がないため、1食分から確認' : 'この食品は重さで換算できません';
