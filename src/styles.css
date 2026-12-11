@@ -29,6 +29,13 @@ html {
   --calendar-accent: var(--accent);
   --calendar-part-fill: var(--accent-soft);
   --calendar-recorded: var(--record-tint);
+  --calendar-legs-fill: #CCE9DF; --calendar-legs-ink: #174C40; --calendar-legs-rim: #4B8D7E;
+  --calendar-chest-fill: #F7DCCD; --calendar-chest-ink: #713821; --calendar-chest-rim: #CB8464;
+  --calendar-back-fill: #D2E4F7; --calendar-back-ink: #244971; --calendar-back-rim: #6D93BA;
+  --calendar-glutes-fill: #F6E9B8; --calendar-glutes-ink: #554317; --calendar-glutes-rim: #B99B42;
+  --calendar-arms-fill: #E8DDF3; --calendar-arms-ink: #563971; --calendar-arms-rim: #A98BBE;
+  --calendar-abs-fill: #F4D9E3; --calendar-abs-ink: #6B3046; --calendar-abs-rim: #C27D99;
+  --calendar-shoulders-fill: #E2E7E9; --calendar-shoulders-ink: #37494F; --calendar-shoulders-rim: #85969D;
   --medal-ribbon: #9685a8;
   --medal-ribbon-light: #d3c4e0;
   --medal-silver: #d2ccd9;

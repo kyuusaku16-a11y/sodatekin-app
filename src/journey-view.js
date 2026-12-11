@@ -92,22 +92,51 @@ function weightSection(weights, date, range) {
   return `<section class="journey-diet-card" id="weight-chart-panel" aria-labelledby="weight-chart-title"><div class="diet-card-heading"><h2 id="weight-chart-title" tabindex="-1">体重グラフ</h2>${controls}</div><div id="weight-chart-content">${weightChartSVG(weights, date, range)}</div></section>`;
 }
 
-const shortPart = { chest:'胸', back:'背中', shoulders:'肩', arms:'腕', abs:'腹', glutes:'尻', thighs:'脚', calves:'脚' };
+const shortPart = { chest:'胸', back:'背', shoulders:'肩', arms:'腕', abs:'腹', glutes:'尻', thighs:'脚', calves:'脚' };
 const partNames = ids => [...ids].map(id => PARTS.find(p => p.id === id).name).join('・');
+
+function calendarChip(name) {
+  return `<span class="calendar-chip" data-part="${name}" aria-hidden="true">${name}</span>`;
+}
 
 function calendarPartLabel(parts, planned = false) {
   if (!parts?.size) return '';
   const names = [...new Set([...parts].map(id => shortPart[id]))];
-  const pair = names.length === 2 && names.every(name => name.length === 1);
+  if (!planned) return `<span class="calendar-parts" aria-hidden="true">${names.map(calendarChip).join('')}</span>`;
+  const pair = names.length === 2;
   const extra = names.length > 1 ? `<small class="part-extra">+${names.length - 1}</small>` : '';
-  const first = names[0] === '背中' && names.length > 1 ? '背<span class="part-name-end">中</span>' : names[0];
-  return `<span class="calendar-parts${planned ? ' planned-parts' : ''}${pair ? ' part-pair' : ''}" aria-hidden="true">${first}${extra}${pair ? `<span class="part-second">･${names[1]}</span>` : ''}</span>`;
+  return `<span class="planned-parts${pair ? ' part-pair' : ''}" aria-hidden="true">${names[0]}${extra}${pair ? `<span class="part-second">･${names[1]}</span>` : ''}</span>`;
+}
+
+function recordedPartIntervals(state, parts, day) {
+  if (!parts.size) return '';
+  const previous = new Map();
+  const primary = new Map(exercisesFor(state).map(ex => [ex.id, ex.primary]));
+  for (const row of state.workouts) {
+    if (row.date >= day) continue;
+    for (const id of primary.get(row.exerciseId) || []) {
+      const name = shortPart[id];
+      if (!previous.has(name) || previous.get(name) < row.date) previous.set(name, row.date);
+    }
+  }
+  const ids = [...parts];
+  const rows = [...new Set(ids.map(id => shortPart[id]))].map(name => {
+    const last = previous.get(name);
+    let interval = '初回の記録';
+    if (last) {
+      const gap = dayNumber(day) - dayNumber(last) - 1;
+      interval = `前回 ${shortDate(last)} → ${shortDate(day)} · ${gap ? '中' + gap + '日' : '翌日'}`;
+    }
+    const fullName = partNames(ids.filter(id => shortPart[id] === name));
+    return `<div><dt>${calendarChip(name)}${fullName}</dt><dd>${interval}</dd></div>`;
+  });
+  return `<section class="calendar-actual-parts" aria-label="記録した部位"><h3>部位ごとの間隔</h3><dl>${rows.join('')}</dl></section>`;
 }
 
 export function calendarTrainingDetails(state, day, today) {
   const training = calendarWorkouts(state, day, day, today).get(day);
   if (!training) return { recorded:'', plans:'' };
-  const recorded = training.recorded.size ? `<p class="calendar-actual-parts"><strong>記録した部位</strong> ${partNames(training.recorded)}</p>` : '';
+  const recorded = recordedPartIntervals(state, training.recorded, day);
   const plans = training.routines.map(routine => {
     const exercises = routine.exerciseIds.map(id => exerciseById(state, id));
     const parts = partNames(new Set(exercises.flatMap(ex => ex.primary)));
