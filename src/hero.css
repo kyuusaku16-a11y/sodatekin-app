@@ -180,7 +180,7 @@ button.training-save-status { min-height:44px; width:100%; text-decoration:under
 }
 
 .workout-log { max-width:740px; margin-inline:auto; }
-.workout-log-heading,.exercise-search-controls,.exercise-toggle,.inline-set-summary,.inline-set-tools { display:flex; align-items:center; }
+.workout-log-heading,.exercise-search-controls,.exercise-toggle { display:flex; align-items:center; }
 .workout-log-heading { justify-content:space-between; gap:8px; margin:4px 0 14px; }
 .workout-log-heading .button { min-height:44px; font-size:calc(13 * var(--type-unit)); }
 .workout-log-heading [data-action=timer] { min-height:52px; padding-inline:14px; font-size:calc(16 * var(--type-unit)); }
@@ -241,13 +241,6 @@ button.training-save-status { min-height:44px; width:100%; text-decoration:under
 .exercise-editor .set-heading { gap:0 4px; }
 .exercise-editor .set-reference { margin:-2px 0 5px; }
 .set-heading .list-set-number { font-size:calc(14 * var(--type-unit)); }
-.inline-set-receipt { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 6px; padding:4px 8px; margin-top:8px; background:var(--surface); color:var(--text); border-radius:8px; }
-.inline-set-summary,.inline-set-tools { flex-wrap:wrap; gap:3px 7px; }
-.inline-set-summary { padding:5px 0; font-size:calc(13 * var(--type-unit)); }
-.inline-set-summary>span { display:inline-flex; align-items:center; gap:3px; }
-.inline-set-summary .icon { width:14px; height:14px; }
-.inline-set-summary small { font-size:calc(12 * var(--type-unit)); }
-.inline-set-tools button { min-height:44px; min-width:44px; padding:4px; color:var(--text); background:transparent; font-size:calc(12 * var(--type-unit)); text-decoration:underline; text-underline-offset:3px; }
 @media(min-width:761px) { .exercise-editor .quick-set-card { max-width:100%; } .workout-log .quick-set-form { max-width:460px; } }
 
 .workout-heading-tools { display:flex; gap:8px; }

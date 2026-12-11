@@ -40,31 +40,35 @@
 @media (max-width: 760px) {
   body { font-size: calc(15 * var(--type-unit)); }
   main {
-    --page-gutter: clamp(12px, 4vw, 20px);
-    padding: max(8px, env(safe-area-inset-top)) max(var(--page-gutter), env(safe-area-inset-right)) var(--mobile-bottom-space) max(var(--page-gutter), env(safe-area-inset-left));
+    --page-gutter: clamp(14px, 5vw, 24px);
+    padding: max(16px, env(safe-area-inset-top)) max(var(--page-gutter), env(safe-area-inset-right)) var(--mobile-bottom-space) max(var(--page-gutter), env(safe-area-inset-left));
   }
   .page-title-row {
     grid-template-areas: "logo date" "title title";
     grid-template-columns: minmax(0,1fr) minmax(0,auto);
+    row-gap:16px;
   }
-  .page-title-row .brand { display: flex; width: min(150px,100%); }
-  .menu-heading { grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"logo logo date" "title guide guide"; gap:4px 8px; }
+  .page-title-row .brand { display: flex; width: min(128px,100%); }
+  .menu-heading { grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"logo logo date" "title guide guide"; gap:16px 8px; }
   .menu-guide { justify-self:end; }
+  .page-title-row .brand:has(.brand-return) { width:fit-content; gap:8px; }
+  .page-title-row .brand:has(.brand-return) img { width:min(26vw,112px); }
+  .brand-return { font-size:calc(13 * var(--type-unit)); white-space:nowrap; color:var(--text-muted); }
   .page-title-row .brand img { width: 100%; }
   .page-date { flex-direction: column; align-items: flex-end; gap: 0; }
   .page-date time { color: var(--text); font-weight: 600; }
-  .view-home {
-    --journal-left: max(var(--page-gutter), env(safe-area-inset-left));
-    --journal-right: max(var(--page-gutter), env(safe-area-inset-right));
-  }
-  .view-home .journal-heading { margin:0; }
-  .view-home .diet-home .home-today {
-    width:auto; margin-inline:calc(0px - var(--journal-left)) calc(0px - var(--journal-right));
-    padding-inline:var(--journal-left) var(--journal-right); border:0; border-block:1px solid var(--line); border-radius:0;
-  }
+  .view-home .journal-heading { margin:0; padding-bottom:18px; }
+  .journal-week-heading { margin:16px 0 8px; }
+  .journal-week-heading .journal-arc { display:none; }
+  .journal-week-heading .home-readings { color:var(--text-muted); }
+  .home-readings strong { color:var(--text); font-size:1em; }
+  .journal-day { min-height:62px; grid-template-rows:auto auto 14px; gap:2px; }
+  .journal-day .record-mark { width:14px; height:14px; }
+  .view-home .diet-home .home-today { padding:14px clamp(12px,4vw,20px); border:0; border-radius:18px; }
+  .home-today .record-day-words { margin-block:12px 4px; }
   .page-title-row h1 { margin: 0; font-size: calc(24 * var(--type-unit)); line-height: 1.35; }
   .menu-heading, .view-journey .journey-heading, .workout-log-heading, .view-food .page-heading, .today-heading {
-    margin: 0 0 12px;
+    margin: 0 0 24px;
   }
   .view-food .page-heading p { display: none; }
   .journal-heading .page-title-row, .today-heading .page-title-row, .journey-heading .page-title-row { grid-template-areas: "logo date"; }
@@ -76,11 +80,14 @@
   .view-home .hero-panel .partner-speech { margin: 0; padding: 0; font-size: calc(15 * var(--type-unit)); line-height: 1.65; }
   .view-home .hero-panel button.partner-speech { min-height: 44px; }
   .view-home .hero-panel h2.partner-name { font-size: calc(19 * var(--type-unit)); }
+  .app-menu { gap:20px; }
+  .app-menu .menu-row { min-height:64px; padding-inline:16px; }
+  .app-menu .menu-row + .menu-row::before { inset-inline:50px 16px; }
   .menu-row > span { font-size: calc(15 * var(--type-unit)); }
   .page-footer { font-size: calc(12 * var(--type-unit)); padding-top: 12px; }
   .page-footer .footer-brand { display: none; }
 
-  .workout-toolbar { gap: 8px; margin-bottom: 12px; }
+  .workout-toolbar { gap: 8px; margin-bottom: 20px; }
   .workout-modes { flex: 1 1 auto; }
   .workout-modes button { flex: 1; padding: 6px 9px; font-size: calc(14 * var(--type-unit)); }
   .workout-heading-tools .button { min-height: 48px; padding: 6px 10px; font-size: calc(13 * var(--type-unit)); }

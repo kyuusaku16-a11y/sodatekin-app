@@ -5,15 +5,19 @@ import { calorieComparison } from './calorie-view.js';
 import { NUTRIENTS, nutrientText } from './foods.js';
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const journalRule = '<span class="journal-rule" aria-hidden="true"></span>';
+export const journalRule = '<span class="journal-rule" aria-hidden="true"></span>';
 
-export const homeLogo = '<a href="#home" class="brand" data-action="home" aria-label="BODYARC ホームへ"><img src="./src/assets/bodyarc-logo.svg" width="1477" height="266" alt="BODYARC"></a>';
+const brandImage = '<img src="./src/assets/bodyarc-logo.svg" width="1477" height="266" alt="BODYARC">';
+function brandLink(showReturn) {
+  return `<a href="#home" class="brand" data-action="home" aria-label="BODYARC ホームへ">${brandImage}${showReturn ? '<span class="brand-return" aria-hidden="true">‹ 今日</span>' : ''}</a>`;
+}
+export const homeLogo = brandLink(false);
 const headingDate = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'short' });
 const clock = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export function pageTitle(title, day = today()) {
   const date = headingDate.format(new Date(day + 'T00:00:00+09:00'));
-  return `<div class="page-title-row">${homeLogo}<div class="page-date"><time datetime="${day}">${date}</time></div><h1>${esc(title)}</h1></div>`;
+  return `<div class="page-title-row">${brandLink(title !== '今日')}<div class="page-date"><time datetime="${day}">${date}</time></div><h1>${esc(title)}</h1></div>`;
 }
 
 export function journalArc(recorded) {
@@ -64,6 +68,16 @@ export function homeReadings(days) {
 export function recordGlyph(kind) {
   const glyph = { weight:'scale', food:'meal', workout:'dumbbell', rest:'moon' }[kind];
   return `<span class="record-glyph glyph-${kind}" aria-hidden="true">${icon(glyph)}</span>`;
+}
+
+export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal) {
+  const metric = (label, value, unit) => `<div><dt>${label}</dt><dd>${value}<small>${unit}</small></dd></div>`;
+  const items = [];
+  if (weightKg !== null) items.push(metric('体重', weightKg.toFixed(1), 'kg'));
+  if (mealCount && kcal.value === null) items.push(metric('食事', mealCount, '品'));
+  else if (mealCount) items.push(metric(kcal.missing ? '摂取カロリー（入力分）' : '摂取カロリー', Math.round(kcal.value).toLocaleString('ja-JP'), 'kcal'));
+  if (workoutSets) items.push(metric('筋トレ', workoutSets, 'セット'));
+  return items.length ? `<dl class="home-metrics">${items.join('')}</dl>` : '';
 }
 
 export function calorieCard(nutrition, target, mealCount) {

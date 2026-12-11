@@ -7,8 +7,6 @@
 .meal-slots small { font-size: calc(12 * var(--type-unit)); }
 .meal-entry-body { padding: 14px 16px; }
 .meal-entry-body h2 { font-size: calc(18 * var(--type-unit)); margin: 0; }
-.meal-search-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.meal-search-actions .food-search { flex: 1 1 10em; min-width: 0; }
 .meal-name-entry { min-height: 44px; font-size: calc(14 * var(--type-unit)); }
 .meal-entry-body:has(#food-results:not([hidden]) :is([data-action="quick-meal-entry"], [data-invalid-weight])) .meal-name-entry { display: none; }
 .meal-recent { padding: 0 12px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-soft); }
@@ -25,14 +23,16 @@
 .meal-entry-heading { margin-bottom: 8px; }
 .meal-entry-heading button, .food-entry-tools button, .meal-history-link, .meal-repeat button { min-height: 44px; }
 .food-entry-tools .text-button { font-size: calc(13 * var(--type-unit)); }
-.meal-entry-methods { margin-top:6px; border-top:1px solid var(--line); }
+.meal-input-options { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:0 8px; margin-top:6px; border-top:1px solid var(--line); }
+.meal-input-options > details[open] { flex-basis:100%; }
+#food-catalog:has(#food-results[hidden]) { display:none; }
 .meal-entry-methods > summary { min-height:44px; padding:8px 0; align-content:center; cursor:pointer; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
 #ingredient-link:empty { display: none; }
 .routine-meal > summary, .meal-repeat summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 600; }
 .food-catalog-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .food-catalog-bar button, #food-category { min-height: 44px; }
 .food-catalog-bar button { color: var(--accent); padding-inline: 0; }
-.food-catalog-bar button::before { content: ''; border-block: 4px solid transparent; border-left: 6px solid currentColor; }
+.food-catalog-bar [data-action=food-browse]::before { content: ''; border-block: 4px solid transparent; border-left: 6px solid currentColor; }
 .food-catalog-bar button[aria-expanded=true]::before { transform: rotate(90deg); }
 #food-category { max-width: 49%; border: 0; color: var(--text); background: var(--surface); font: inherit; font-size: calc(16 * var(--type-unit)); }
 .meal-repeat { margin-top: 10px; padding: 12px; background: var(--surface); border-radius: 10px; }

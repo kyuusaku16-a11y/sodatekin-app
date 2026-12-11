@@ -5,7 +5,7 @@ import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-vie
 import { routineOverview, routineSession, routineEditor, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
 import { effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
-import { homeLogo, pageTitle, journalHeading, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard } from './home-view.js';
+import { homeLogo, pageTitle, journalHeading, journalRule, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, homeMetrics } from './home-view.js';
 import { continuedDates, firstRecordOn, todayChecks } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
 import { refreshWeightEntry, weightReview } from './weight-entry-view.js';
@@ -111,7 +111,8 @@ let lastDate = today();
 let comparisonBack = false, memoryLimit = 12, journeyCache = null;
 let receiptExpanded = false, recordComparison = null, compareBefore = false, recordUndoState = null, undoWasSettings = false;
 let digestCache = null, digestOffset = 0, digestBack = false;
-let homeTodayExpanded = false, conversationOffset = 0;
+const mobileLayout = matchMedia('(max-width: 760px)');
+let homeDetailsOpen = !mobileLayout.matches, homeTodayExpanded = false, conversationOffset = 0;
 let recordReaction = null;
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const reducedMotion = () => state.settings.reducedMotion || motionPreference.matches;
@@ -336,7 +337,8 @@ function rewardReceipt(result) {
 }
 function managerReply(result) {
   if (state.settings.recordsOnly || !result?.current || !result.managerLine) return '';
-  return sakuraMessage(result.managerLine);
+  const occasion = result.praise || result.backgroundReward || result.badge || result.albumArt;
+  return occasion ? sakuraMessage(result.managerLine) : '';
 }
 function feedbackPanel() {
   const result = visibleFeedback();
@@ -370,55 +372,63 @@ const quickSetDrafts = new Map();
 let currentSetExercise = '';
 function selectSetCard(event) {
   const card = event.target.closest('.quick-set-grid .quick-set-card');
-  if (!card || card.dataset.setExercise === currentSetExercise) return;
+  if (card) activateSetCard(card);
+}
+function activateSetCard(card) {
   currentSetExercise = card.dataset.setExercise;
+  if (card.hasAttribute('data-current-set')) return;
   card.parentElement.querySelector('[data-current-set]')?.removeAttribute('data-current-set');
   card.setAttribute('data-current-set', '');
+  const picker = card.closest('.favorite-exercises')?.querySelector('#favorite-exercise');
+  if (picker) picker.value = currentSetExercise;
 }
 function weightStep(reference) {
   // Imported weights may be more precise than the normal 0.1 kg entry step.
   return Number.isInteger(Number(reference) * 10) ? '0.1' : 'any';
 }
-function workoutListReceipt(ex, record) {
-  if (!record || record.date !== today()) return '';
-  const current = feedback?.current && feedback.recordIds?.includes(record.id);
-  const justSaved = current && feedback.kind === 'workout';
-  const justEdited = current && feedback.kind === 'edit';
-  const showGrowth = justSaved && !state.settings.recordsOnly;
-  const gains = showGrowth ? feedback.changes.filter(part => part.xp > 0).map(part => `${part.name} +${num(part.xp)}XP${part.to > part.from ? `（Lv.${part.to}到達）` : ''}`).join('・') : '';
-  const batch = justSaved && feedback.recordIds.length > 1;
-  const amount = batch ? `${feedback.savedWorkout.sets}セット・計${num(feedback.savedWorkout.count)}${ex.unit}`
-    : `${record.weight !== null ? `${record.weight}kg × ` : ''}${record.count}${ex.unit} × ${record.sets}セット`;
-  const edit = batch ? button('today-workouts', 'セットの内訳', { id:ex.id, class:'inline-edit', label:`${ex.name}の今日のセットを確認・編集` })
-    : button('edit-record', '編集', { id:record.id, class:'inline-edit', label:`${ex.name}の直近の記録を編集` });
-  const undoLabel = justEdited ? '訂正を取り消す' : '取り消す';
-  const undo = (justSaved || justEdited) && recordUndoState ? button('undo-record', undoLabel, { class:'inline-undo', label:`${ex.name}の${justEdited ? '訂正' : '直前の記録'}を取り消す` }) : '';
-  const notebook = showGrowth && feedback.notebookExerciseId ? button('notebook', '相棒のノートを開く ›', { id:ex.id, class:'inline-notebook' }) : '';
-  const rest = justSaved ? button('timer-start', '90秒休憩', { id:'90', class:'set-rest', icon:'timer', label:'90秒の休憩タイマーを開始' }) : '';
-  return `<div class="inline-set-receipt" ${undo ? 'data-current-receipt' : ''}><div class="inline-set-summary" role="status"><span>${justEdited ? '訂正済み' : '記録済み'}</span><strong>${amount}</strong>${showGrowth ? `<small>${gains || '本日の部位XPは上限'}</small>` : ''}</div><div class="inline-set-tools">${rest}${edit}${undo}</div>${justSaved ? dailyPraiseNote(feedback.praise) + managerReply(feedback) : ''}${notebook ? `<div class="inline-set-tools">${notebook}</div>` : ''}${justSaved ? rewardReceipt(feedback) : ''}</div>`;
+function workoutFollowUp(ex, result) {
+  if (result?.kind !== 'workout') return '';
+  const rest = button('timer-start', '90秒休憩', { id:'90', class:'set-rest', icon:'timer', label:'90秒の休憩タイマーを開始' });
+  const praise = dailyPraiseNote(result.praise);
+  if (state.settings.recordsOnly) return `<div class="set-follow-up">${rest}${praise}</div>`;
+  const gains = result.changes.filter(part => part.xp > 0).map(part => `${part.name} +${num(part.xp)}XP${part.to > part.from ? `（Lv.${part.to}到達）` : ''}`).join('・');
+  const notebook = result.notebookExerciseId ? button('notebook', '相棒のノートを開く', { id:ex.id, class:'text-button' }) : '';
+  const reward = result.backgroundReward ? '新しい背景' : result.badge ? '新しいバッジ' : result.albumArt ? '原画1枚' : '';
+  const caption = [`+${num(result.totalXP)} XP`, reward].filter(Boolean).join('・');
+  return `<div class="set-follow-up">${rest}<details class="set-growth"><summary>相棒の成長 <small>${caption}</small></summary>
+    <div><p>${gains || '本日の部位XPは上限'}</p>${praise}${managerReply(result)}${notebook}${rewardReceipt(result)}</div></details></div>`;
 }
 function oneSetGrowthView(ex) {
   return growthPreviewView(ex, workoutGrowth(state, summary, ex), summary.parts, {
     bodyType: state.settings.bodyType, flipped: flippedGrowthExercise === ex.id,
   });
 }
-function savedSetRows(records, total, withWeight, unit) {
+function savedSetRows(records, total, ex, currentId) {
   const recent = records.slice(-3);
   let ordinal = total - recent.reduce((sum, row) => sum + row.sets, 0);
   return recent.map(row => {
     const first = ordinal + 1;
     ordinal += row.sets;
     const range = first === ordinal ? ordinal : `${first}〜${ordinal}`;
-    const weight = row.weight == null ? '—' : `${esc(row.weight)}<span class="sr-only"> kg</span>`;
-    return `<div class="saved-set-row"><span>${range}<span class="sr-only">セット目</span></span>${withWeight ? `<strong>${weight}</strong>` : ''}<strong>${num(row.count)}<span class="sr-only">${unit}</span></strong><span class="set-state">${recordMark(true)}<span class="sr-only">記録済み</span></span></div>`;
+    const amount = `${row.weight == null ? '' : `${esc(row.weight)} kg × `}${num(row.count)}${ex.unit}`;
+    const current = row.id === currentId;
+    const batch = current && feedback.savedWorkout?.sets > 1;
+    const undoLabel = batch ? `${feedback.savedWorkout.sets}セットを取り消す` : feedback?.kind === 'edit' ? '訂正を取り消す' : '取り消す';
+    const undo = current && recordUndoState ? button('undo-record', undoLabel, { class:'inline-undo' }) : '';
+    const edit = button('edit-record', `${recordMark(true)}<span>${range}セット目</span><strong>${amount}</strong>`,
+      { id:row.id, class:'saved-set-edit', label:`${exerciseDisplayName(ex)}の${range}セット目、${amount}、記録済み。編集` });
+    return `<div class="saved-set-row"${current ? ' data-current-receipt' : ''}>${edit}${undo}</div>`;
   }).join('');
 }
-function quickSetCard(ex, inList = false, routine = null) {
+function quickSetCard(ex, inList = false, routine = null, active = currentSetExercise === ex.id) {
   const name = exerciseDisplayName(ex);
   const last = lastWorkout(state, ex.id);
   const todayRows = summary.todayWorkouts.filter(record => record.exerciseId === ex.id)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const todaySets = todayRows.reduce((sum, record) => sum + record.sets, 0);
+  const currentRecord = feedback?.current && ['workout', 'edit'].includes(feedback.kind) && todayRows.findLast(row =>
+    feedback.recordIds?.includes(row.id) && (!routine || row.routineId === routine.id));
+  const savedRows = savedSetRows(todayRows, todaySets, ex, currentRecord?.id);
   const draft = !routine && workoutDrafts.get(ex.id);
   const previous = !routine && last && !todaySets && !draft ? previousWorkoutSetSummary(state, ex.id) : null;
   const matched = last && !draft ? previousDaySet(state, ex.id, todaySets + 1) : null;
@@ -435,19 +445,19 @@ function quickSetCard(ex, inList = false, routine = null) {
   const basis = changedSource ? '入力開始時' : matched ? `前回の${todaySets + 1}セット目` : '直前';
   const previousText = source ? `${basis}　${source.weight !== null ? `${source.weight}kg × ` : ''}${source.count}${unit}` : '';
   const routineSets = routine ? todayRows.filter(row => row.routineId === routine.id).reduce((n, row) => n + row.sets, 0) : 0;
-  const todayLink = routine ? (routineSets ? `<small class="routine-set-total">メニュー内 ${routineSets}セット</small>` : '') : todaySets && (!inList || todayRows.length > 1) ? button('today-workouts', `今日 ${todaySets}セット ›`, { id:ex.id, class:'set-today', label:`${name}の今日の記録を${todayRows.length === 1 ? '編集' : '確認'}` }) : '';
+  const todayLink = routine ? (routineSets ? `<small class="routine-set-total">メニュー内 ${routineSets}セット</small>` : '') : todayRows.length > 1 ? button('today-workouts', `今日 ${todaySets}セット ›`, { id:ex.id, class:'set-today', label:`${name}の今日の記録を確認` }) : '';
   const detailLabel = !last && ex.sets > 1 ? `${ex.sets}セット分を入力` : '詳細';
   const details = routine ? '' : button('workout-form', detailLabel, { id:ex.id, class:'set-details', label:`${name}の${detailLabel}（セット数・日付・重さを変更できます）` });
   let controls;
   if (draft) {
-    controls = button('workout-resume', `${draft.rows.length}セットの入力を再開 ›`, { id:ex.id, class:'set-submit' });
+    controls = savedRows + button('workout-resume', `${draft.rows.length}セットの入力を再開 ›`, { id:ex.id, class:'set-submit' });
   } else {
     const hasMultipleRows = !todaySets && previous?.copyable && previous.recordCount > 1;
     const repeat = routine ? '' : hasMultipleRows ? button('workout-previous-sets', `前回の${previous.sets}セットを確認 ›`, { id:ex.id, class:'set-repeat' })
       : last?.sets > 1 ? button('quick-workout', `前回の${last.weight !== null ? `${last.weight}kg × ` : ''}${last.count}${unit} × ${last.sets}セットをまとめて記録`, { id:ex.id, class:'set-repeat' }) : '';
-    const weightField = showWeight ? `<label class="set-weight-field"><input name="weight" type="text" inputmode="decimal" autocomplete="off" data-original="${source?.weight ?? ''}" aria-describedby="quick-weight-error-${ex.id}" aria-label="${esc(name)}の${weightLabel}（kg、任意）" value="${esc(weight)}" placeholder="任意"></label>` : '';
+    const weightField = showWeight ? `<label class="set-weight-field"><span class="active-weight-label" aria-hidden="true">${weightLabel}</span><input name="weight" type="text" inputmode="decimal" autocomplete="off" data-original="${source?.weight ?? ''}" aria-describedby="quick-weight-error-${ex.id}" aria-label="${esc(name)}の${weightLabel}（kg、任意）" value="${esc(weight)}" placeholder="任意"><span class="active-weight-unit" aria-hidden="true">kg</span></label>` : '';
     const labels = `<div class="set-column-labels"><span>セット</span>${showWeight ? `<span>${weightLabel} <small>kg</small></span>` : ''}<span>${measure}</span></div>`;
-    controls = `<div class="set-log-table${showWeight ? ' has-weight' : ''}">${labels}${savedSetRows(todayRows, todaySets, showWeight, unit)}<form class="quick-set-form${showWeight ? ' with-weight' : ''}" data-exercise="${ex.id}" data-date="${today()}" ${routine ? `data-routine-id="${esc(routine.id)}"` : ''} data-source-id="${esc(source?.id ?? '')}">
+    controls = `<div class="set-log-table${showWeight ? ' has-weight' : ''}">${!inList && !routine ? journalRule : ''}${savedRows}${labels}<form class="quick-set-form${showWeight ? ' with-weight' : ''}" data-exercise="${ex.id}" data-date="${today()}" ${routine ? `data-routine-id="${esc(routine.id)}"` : ''} data-source-id="${esc(source?.id ?? '')}">
       <div class="current-set-row"><div class="set-ordinal"><b>${todaySets + 1}</b><span class="sr-only">セット目、入力中</span></div>${weightField}<div class="set-reps-field">
       <div class="set-stepper"><button type="button" data-action="count-down" data-id="${ex.id}" aria-label="${esc(name)}を${countStep(unit)}${unit}減らす">−</button>
       <label class="set-count"><input type="number" data-quick-count="${ex.id}" name="count" aria-label="${esc(name)}のできた${measure}" inputmode="numeric" min="1" max="86400" step="1" required value="${esc(value)}" placeholder="${measure}"><span>${unit}</span></label>
@@ -457,11 +467,11 @@ function quickSetCard(ex, inList = false, routine = null) {
   }
   const referenceDate = inList && source?.date ? `<time datetime="${source.date}">${labelDate(source.date)}</time> · ` : '';
   const referenceText = previousText ? referenceDate + previousText : !draft ? `初回の目安　${ex.count}${unit} × ${ex.sets}セット` : '';
-  const reference = referenceText ? `<p class="set-reference">${referenceText}</p>` : '';
+  const repeatsSavedRow = !changedSource && !matched && todayRows.slice(-3).some(row => row.id === source?.id);
+  const reference = referenceText && !repeatsSavedRow ? `<p class="set-reference">${referenceText}</p>` : '';
   const heading = inList ? (draft ? '<strong class="list-set-number">入力の続き</strong>' : '') : `<span class="set-exercise-name"><strong>${esc(name)}</strong><small>${ex.primary.map(partName).join('・')}</small></span>`;
   const growth = inList && !draft && !state.settings.recordsOnly ? oneSetGrowthView(ex) : '';
-  const showReceipt = inList || (feedback?.current && last && (!routine || last.routineId === routine.id) && feedback.recordIds?.includes(last.id));
-  return `<div class="quick-set-card" data-set-exercise="${esc(ex.id)}"${currentSetExercise === ex.id ? ' data-current-set' : ''}><div class="set-heading">${heading}<div>${todayLink}${draft ? '' : details}</div></div>${reference}${controls}${showReceipt ? workoutListReceipt(ex, last) : ''}${growth}</div>`;
+  return `<div class="quick-set-card" data-set-exercise="${esc(ex.id)}"${active ? ' data-current-set' : ''}><div class="set-heading">${heading}<div>${todayLink}${draft ? '' : details}</div></div>${reference}${controls}${currentRecord ? workoutFollowUp(ex, feedback) : ''}${growth}</div>`;
 }
 function readQuickWeight(form) {
   const field = form.elements.weight;
@@ -551,10 +561,14 @@ function homeToday(weightResult) {
   const { lastDate, days } = currentJourney().journey;
   const weightStatus = state.settings.recordsOnly && weightResult ? `体重 ${weightResult.detail} を` : '体重を';
   const reward = rewardReceipt(weightResult) + (weightResult?.badge ? albumReceipt(weightResult.albumArt) : '');
-  return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録${groups.length ? ` <small>${groups.length}項目</small>` : ''}</h2><a href="#journey" class="text-button">${icon('calendar')}カレンダー</a></div>
-    ${groups.length ? homeRecordList(groups.slice(0,3)) : '<p class="daily-empty"><span class="mobile-nav-hint">下のバー</span><span class="desktop-nav-hint">左のメニュー</span>から記録できます。</p>'}${more}
+  const metrics = homeMetrics(todayChecks(state, date), summary.nutrition.kcal);
+  const rows = homeRecordList(groups.slice(0, 3)) + more;
+  const calories = calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length);
+  const log = metrics ? `${metrics}<details class="home-record-details" ${homeDetailsOpen ? 'open' : ''}>
+    <summary>${summary.todayMeals.length ? '記録と栄養の内訳' : '記録の内訳'}<span>${groups.length}項目 ${icon('chevron')}</span></summary>${rows}${calories}</details>` : rows;
+  return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録</h2><a href="#journey" class="text-button">${icon('calendar')}カレンダー</a></div>
+    ${groups.length ? log : '<p class="daily-empty"><span class="mobile-nav-hint">下のバー</span><span class="desktop-nav-hint">左のメニュー</span>から記録できます。</p>'}
     ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${esc(weightStatus)}${weightResult.kind === 'edit' ? '更新しました' : '保存しました'}${dailyPraiseNote(weightResult.praise)}</span>${undo}</div>` : ''}
-    ${calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length)}
     ${reward}${lastDate === date ? dayRecordWords(days) : ''}
     ${previous || history ? `<div class="home-history-links">${previous}${history}</div>` : ''}</section>`;
 }
@@ -589,23 +603,29 @@ function homeSetForm(record, offset, number) {
   $('#home-set-form [data-action="home-workout-sets"]').dataset.page = Math.floor((number - 1) / 30);
   editingDrafts.set($('#home-set-form'), {list:'workouts', original:record, offset});
 }
+function favoriteExercises() {
+  const ids = state.settings.favorites;
+  const selected = ids.includes(currentSetExercise) ? currentSetExercise : ids[0];
+  const picker = ids.length > 1 ? `<label class="favorite-picker" for="favorite-exercise"><span class="sr-only">記録する種目</span>
+    <span class="favorite-choice"><select id="favorite-exercise">${ids.map(id => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(exerciseDisplayName(exById(id)))}</option>`).join('')}</select>${icon('chevron')}</span></label>` : '';
+  return `<section class="favorite-exercises" aria-label="いつもの種目">
+    <div class="favorite-workspace">${picker}<div class="quick-set-grid">${ids.map(id => quickSetCard(exById(id), false, null, id === selected)).join('')}</div></div>
+    <div class="favorite-actions">${button('favorites', ids.length ? '種目を入れ替える' : 'いつもの種目を選ぶ', { class:'text-button', icon:'edit' })}${recordHelpButton()}</div></section>`;
+}
 function workoutPage() {
   const tools = `<div class="workout-heading-tools">${button('history','記録を見る',{class:'button button-light workout-history',icon:'history'})}${button('timer','タイマー',{class:'button button-light',icon:'timer',label:'休憩タイマー'})}</div>`;
   const heading = `<header class="workout-log-heading">${pageTitle('筋トレを記録')}${tools}</header>`;
   const view = currentWorkoutView();
   const modes = [['favorites', 'いつもの種目'], ['catalog', '種目を探す'], ['routines', 'メニュー']];
   const tabs = modes.map(([id, label]) => `<button type="button" data-action="workout-view" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('');
-  const favorites = () => `<section class="favorite-exercises" aria-label="いつもの種目">
-    <div class="quick-set-grid">${state.settings.favorites.map(id => quickSetCard(exById(id))).join('')}</div>
-    ${button('favorites', state.settings.favorites.length ? '種目を入れ替える' : 'いつもの種目を選ぶ', { class:'text-button', icon:'edit' })}</section>`;
   let picker;
   if (view === 'catalog') picker = workoutCatalog();
-  else if (view === 'favorites') picker = favorites();
+  else if (view === 'favorites') picker = favoriteExercises();
   else if (routineById(selectedRoutineId)) picker = routineSession(routineById(selectedRoutineId), state, { esc, button, quickSetCard });
   else {
     picker = routineOverview({ state, date:routineDate || today(), today:today(), week:currentJourney().week.days, esc, button });
   }
-  return `<div class="workout-log">${heading}<div class="workout-toolbar"><div class="workout-modes" role="group" aria-label="筋トレの入力方法">${tabs}</div></div>${workoutDraftEntries()}${picker}</div>`;
+  return `<div class="workout-log"><div class="workout-navigation">${heading}<div class="workout-toolbar"><div class="workout-modes" role="group" aria-label="筋トレの入力方法">${tabs}</div></div></div>${workoutDraftEntries()}${view === 'favorites' ? '' : recordHelpButton()}${picker}</div>`;
 }
 function workoutCatalog() {
   const options = PARTS.map(part => `<option value="${part.id}" ${part.id === exercisePart ? 'selected' : ''}>${part.name}</option>`).join('');
@@ -654,13 +674,14 @@ function foodPage() {
   }).join('');
   const previous = previousMeal(state.meals, lastDate, selectedMealSlot);
   const results = currentFoodResults();
-  const search = `<div class="meal-search-actions"><label class="food-search">${icon('search')}<input type="search" id="food-search" aria-label="料理名・食品名で検索" aria-controls="food-results" placeholder="料理・食品を検索" value="${esc(foodQuery)}"></label>
-    ${button('quick-meal-entry', '名前だけで記録', { class:'button button-light meal-name-entry' })}</div>`;
-  const catalog = `<div id="food-catalog"><div class="food-catalog-bar"><button type="button" class="text-button" data-action="food-browse" aria-expanded="${foodBrowseOpen}" aria-controls="food-results"><span id="food-result-count" aria-live="polite">${results.label}</span></button>${foodFilters(state.foods, foodCategory)}</div>
+  const search = `<label class="food-search">${icon('search')}<input type="search" id="food-search" aria-label="料理名・食品名で検索" aria-controls="food-results" placeholder="料理・食品を検索" value="${esc(foodQuery)}"></label>
+    <div class="food-catalog-bar"><button type="button" class="text-button" data-action="food-browse" aria-expanded="${foodBrowseOpen}" aria-controls="food-catalog"><span id="food-result-count" aria-live="polite">${results.label}</span></button>
+    ${button('quick-meal-entry', '名前だけで記録', { class:'text-button meal-name-entry' })}</div>`;
+  const catalog = `<div id="food-catalog">${foodFilters(state.foods, foodCategory)}
     <div id="food-results" aria-label="料理・食品の候補" role="region"${foodBrowseOpen ? '' : ' hidden'}>${results.html}</div></div>`;
-  const entryTools = `<details class="meal-entry-methods"><summary>写真・包装表示・食材から入力</summary><div class="food-entry-tools">
+  const entryTools = `<div class="meal-input-options"><details class="meal-entry-methods"><summary>写真・包装表示・食材から入力</summary><div class="food-entry-tools">
     ${button('meal-photo', '写真から記録 <small class="photo-trial">試験中</small>', { class: 'text-button', icon: 'camera' })}
-    ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span></div></details>`;
+    ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span></div></details>${recordHelpButton()}</div>`;
   const canReuse = state.meals.some(meal => meal.date !== lastDate || meal.mealSlot !== selectedMealSlot);
   return `${pageHeading('食事を記録', '食べたものと量から、栄養を自動で集計します。')}
     ${mealEntryCard({ meals: todaysMeals, selected: selectedMealSlot, search, catalog, catalogOpen: foodBrowseOpen, entryTools, previous, previousDateLabel: previous && labelDate(previous.date), canReuse, button })}
@@ -1053,7 +1074,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     const gained = Math.round((after.totalXP - before.totalXP) * 10) / 10;
     const leveled = PARTS.filter(p => after.parts[p.id].level > before.parts[p.id].level).map(p => p.name);
     const details = celebrate && !valid.settings.recordsOnly ? gained > 0 ? ` +${num(gained)}XP${leveled.length ? ` · ${leveled.join('・')}がレベルアップ！` : ''}` : ' 履歴に保存しました。' : '';
-    const receipt = $('#modal').open ? null : tab === 'workout' ? $('[data-current-receipt]') : $('.record-confirmation') || $('.record-receipt');
+    const receipt = $('#modal').open ? null : tab === 'workout' ? [...document.querySelectorAll('[data-current-receipt]')].find(row => row.getClientRects().length) : $('.record-confirmation') || $('.record-receipt');
     const receiptBounds = receipt?.getBoundingClientRect();
     const visibleBottom = window.innerWidth <= 760 ? $('.sidebar').getBoundingClientRect().top : window.innerHeight;
     const timerBounds = $('#rest-timer:not([hidden])')?.getBoundingClientRect();
@@ -1061,8 +1082,13 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       receiptBounds.left < timerBounds.right && receiptBounds.right > timerBounds.left &&
       receiptBounds.top < timerBounds.bottom && receiptBounds.bottom > timerBounds.top;
     const receiptVisible = receiptBounds && receiptBounds.top >= 0 && receiptBounds.bottom <= visibleBottom && !behindTimer;
-    if (!preserveContext && feedback && receiptVisible) { clearTimeout(toastTimer); $('#toast').classList.remove('visible'); }
-    else {
+    if (!preserveContext && feedback && receiptVisible) {
+      clearTimeout(toastTimer);
+      $('#toast').classList.remove('visible');
+      if (tab === 'workout') $('#record-status').textContent = `${receipt.querySelector('.saved-set-edit').textContent}、${message}`;
+    } else if (!preserveContext && feedback && tab === 'workout' && receipt) {
+      toast(message, undoable);
+    } else {
       const background = nextFeedback?.backgroundReward, badge = nextFeedback?.badge;
       const art = !background && !badge && nextFeedback?.albumArt;
       toast(message + details + (art ? ' 原画が1枚届きました。' : ''), undoable, preserveContext ? '設定を戻す' : '取り消す', tab === 'home' && nextFeedback?.date === today() ? null : nextFeedback, nextFeedback?.praise);
@@ -1380,7 +1406,7 @@ function quickMealForm(meal = queryMealDraft('')) {
   form.addEventListener('input', preview);
   form.addEventListener('change', preview);
   preview();
-  if (name) form.querySelector('[type=submit]').focus({ preventScroll:true });
+  (name ? form.querySelector('[type=submit]') : form.elements.name).focus({ preventScroll:true });
 }
 function foodForm(food = null, record = null, draft = queryMealDraft('1個')) {
   const isNew = !food && !record;
@@ -1656,6 +1682,25 @@ function updateFavoriteSelection() {
 }
 function partnerNameModal() {
   openModal('パートナーの名前', '呼びたくなる名前を、ひとつ。あとから変更できます。', `<form id="partner-name-form"><label class="field">名前<input name="partnerName" maxlength="12" value="${esc(partnerNameOf(state.settings))}" required autocomplete="off"></label>${formActions('この名前にする')}</form>`);
+}
+function recordHelpButton() {
+  const title = state.settings.recordsOnly ? '入力のヒント' : 'サクラに聞く';
+  return `<button type="button" class="text-button record-help" data-action="record-help" aria-haspopup="dialog">${icon('guide')}${title}</button>`;
+}
+function recordHelp() {
+  const food = tab === 'food', plain = state.settings.recordsOnly;
+  const topic = (question, hint, reply, action, label) => `<details name="record-help-topic"><summary>${question}</summary>
+    ${plain ? `<p>${hint}</p>` : sakuraMessage(reply)}${button(action, label, { class:'button button-light' })}</details>`;
+  const topics = food
+    ? topic('量がわからない', '料理名だけでも記録できます。量や栄養はあとで編集できます。',
+        '料理名だけで大丈夫。量が分かったら、あとで足せるよ。', 'quick-meal-entry', '名前だけで記録') +
+      topic('包装の栄養表示を使いたい', '包装の表示を登録すると、次から食品名で呼び出せます。',
+        '袋やパックに書いてある量と栄養を使えるよ。次からは食品名で探してね。', 'new-food', '包装の表示から登録')
+    : topic('少し休みたい', '休憩の長さを選べます。入力中の回数や重量は保持されます。',
+        '休む時間を選んでね。入力中の回数や重量は残るよ。', 'timer', '休憩タイマーを開く') +
+      topic('記録を直したい', '履歴の「編集」から回数や重量を直せます。',
+        '履歴で直したい記録を見つけたら、「編集」から回数や重量を変えられるよ。', 'history', '記録の履歴を見る');
+  openModal(plain ? '入力のヒント' : 'サクラに聞く', food ? '食事の記録' : '筋トレの記録', `<div class="record-help-topics">${topics}</div>`);
 }
 function usageGuide() {
   if (state.settings.recordsOnly) {
@@ -2024,6 +2069,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'clear-profile': next.settings.profile = emptyProfile(); saveProfile(next, 'プロフィールを消去しました。'); break;
+    case 'record-help': target.focus({ preventScroll:true }); recordHelp(); break;
     case 'sakura-guide': usageGuide(); break;
     case 'partner-name': partnerNameModal(); break;
     case 'home-workout-sets': homeWorkoutSets(itemId, Number(target.dataset.page || 0)); break;
@@ -2343,6 +2389,7 @@ document.addEventListener('click', event => {
 document.addEventListener('toggle', event => {
   if (!event.target.isConnected) return;
   if (event.target.matches('.receipt-breakdown')) receiptExpanded = event.target.open;
+  if (event.target.matches('.home-record-details')) homeDetailsOpen = event.target.open;
   if (event.target.matches('.home-today-more')) homeTodayExpanded = event.target.open;
 }, true);
 
@@ -2634,6 +2681,11 @@ document.addEventListener('input', event => {
   if (event.target.matches('.preview-range input') && event.target.value !== '') { previewStages[event.target.name].shape = Math.round(clampShape(event.target.value)); updatePreview(); }
 });
 document.addEventListener('change', async event => {
+  if (event.target.id === 'favorite-exercise') {
+    const card = event.target.closest('.favorite-exercises').querySelector(`[data-set-exercise="${CSS.escape(event.target.value)}"]`);
+    if (card) activateSetCard(card);
+    return;
+  }
   if (event.target.form?.id === 'routine-form') {
     const field = event.target, form = field.form;
     if (field.name === 'mode') syncScheduleFields(form);
@@ -2779,7 +2831,7 @@ function refreshDate() {
   const notebookPage = $('#modal[open] [data-notebook-page]')?.dataset.notebookPage;
   const pagePickerFocused = document.activeElement?.id === 'notebook-page';
   const focusAction = document.activeElement?.dataset.action;
-  lastDate = today(); routineDate = ''; selectedRoutineId = ''; homeTodayExpanded = false; selectedMealSlot = suggestedMealSlot(); feedback = null; undoState = null; activeParts = []; clearComparison(); render();
+  lastDate = today(); routineDate = ''; selectedRoutineId = ''; homeDetailsOpen = !mobileLayout.matches; homeTodayExpanded = false; selectedMealSlot = suggestedMealSlot(); feedback = null; undoState = null; activeParts = []; clearComparison(); render();
   if ($('#modal[open] .set-log-list')) closeModal();
   else if ($('#modal').open && $('#meal-reuse-form')) { closeModal(); toast('日付が変わりました。記録する食事を選んでください。'); }
   else if (digestOpen) weeklyDigestModal(['weekly-digest-week', 'weekly-digest-turn'].includes(focusAction) ? focusAction : '');

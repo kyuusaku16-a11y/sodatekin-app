@@ -92,6 +92,17 @@
 .home-log-heading h2 { margin:0; font-size:calc(24 * var(--type-unit)); font-weight:650; }
 .home-log-heading h2 small { margin-left:4px; color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-weight:500; }
 .home-log-heading .text-button, .home-today-more summary { min-height:44px; }
+.home-metrics { display:flex; flex-wrap:wrap; gap:16px 0; margin:12px 0 20px; }
+.home-metrics > div { flex:1 1 7em; min-width:0; padding-inline-end:10px; }
+.home-metrics dt { color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
+.home-metrics dd { margin:3px 0 0; font-size:calc(34 * var(--type-unit)); font-weight:650; font-variant-numeric:tabular-nums; line-height:1.15; overflow-wrap:anywhere; }
+.home-metrics dd small { margin-inline-start:.3em; font-size:calc(13 * var(--type-unit)); font-weight:550; }
+.home-record-details { border-top:1px solid var(--line); }
+.home-record-details > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; cursor:pointer; font-size:calc(14 * var(--type-unit)); }
+.home-record-details > summary::-webkit-details-marker { display:none; }
+.home-record-details > summary span { display:inline-flex; align-items:center; gap:6px; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
+.home-record-details > summary .icon { width:16px; height:16px; transform:rotate(90deg); }
+.home-record-details[open] > summary .icon { transform:rotate(-90deg); }
 .home-log-heading a { font-size:calc(13 * var(--type-unit)); text-decoration:none; }
 .home-today-more summary { align-content:center; padding-block:9px; color:var(--accent); cursor:pointer; }
 .home-today .record-row { min-height:62px; padding:10px 0; gap:8px; border-bottom:0; }
@@ -111,7 +122,7 @@
 .manager-reply { display:flex; align-items:center; gap:8px; margin-top:3px; color:var(--text); font-size:calc(13 * var(--type-unit)); line-height:1.55; }
 .manager-reply > img { display:block; flex:none; width:auto; height:80px; object-fit:contain; }
 .manager-reply > span { min-width:0; }
-.toast .manager-reply > img, .inline-set-receipt .manager-reply > img { height:58px; }
+.toast .manager-reply > img, .set-growth .manager-reply > img, .record-help-topics .manager-reply > img { height:58px; }
 @media (max-width:480px) {
   .toast:has(.manager-reply) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 8px; width:min(420px, calc(100vw - 24px)); }
   .toast:has(.manager-reply) > span { grid-area:1 / 1 / 2 / 3; min-width:0; }
@@ -122,6 +133,11 @@
 .manager-reply strong { font-weight:700; }
 .manager-reply small { margin-inline-start:6px; color:var(--text-muted); font-size:calc(11 * var(--type-unit)); }
 .manager-line { display:block; overflow-wrap:anywhere; }
+.text-button.record-help { min-height:44px; color:var(--text-muted); white-space:nowrap; }
+.record-help-topics details + details { border-top:1px solid var(--line); }
+.record-help-topics summary { min-height:48px; padding:10px 0; align-content:center; cursor:pointer; font-weight:600; }
+.record-help-topics p, .record-help-topics .manager-reply { margin:0 0 10px; }
+.record-help-topics .button { margin-bottom:12px; }
 .sakura-guide { margin:16px 0 0; }
 .sakura-guide dt { margin-top:12px; font-weight:700; }
 .sakura-guide dd { margin:3px 0 0; line-height:1.65; }
@@ -129,7 +145,7 @@
 .workout-modes { display:inline-flex; max-width:100%; padding:3px; gap:2px; margin-bottom:16px; border-radius:12px; background:var(--accent-soft); }
 .workout-modes button { min-height:44px; padding:6px 16px; border-radius:9px; background:transparent; color:var(--text-muted); font-weight:650; }
 .workout-modes button[aria-pressed=true] { background:var(--accent); color:var(--accent-ink); }
-.favorite-exercises > .text-button, #weight-form [data-previous-weight] { min-height:44px; }
+.favorite-actions > .text-button, #weight-form [data-previous-weight] { min-height:44px; }
 #weight-form [data-previous-weight][hidden],#weight-form [data-weight-status]:empty { display:none; }
 .preference-toggle { width:100%; min-height:48px; gap:14px; text-align:left; background:transparent; color:var(--text); }
 .preference-toggle .switch { flex:none; }
