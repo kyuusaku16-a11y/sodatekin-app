@@ -53,6 +53,17 @@ nav a[aria-current] { border-color: var(--brass); color: var(--brass); }
 .frame { display: block; position: relative; overflow: hidden; width: min(100cqw, calc(100cqh * var(--thumb-ratio))); aspect-ratio: var(--thumb-ratio); }
 .frame img { position: absolute; max-width: none; }
 .album-intro, #album-status { color: var(--muted); font-size: .92rem; }
+.review-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; }
+.review-sets a { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; }
+.review-sets a[aria-current] { color: var(--brass); border-color: currentColor; }
+.review-login { margin: 18px 0; }
+.review-login label { display: block; margin-bottom: 6px; }
+.review-login div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.review-login input, .review-control { font: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; color: var(--paper); background: var(--gallery-surface); padding: 6px 12px; }
+.review-login input { max-width: 100%; }
+.review-control[aria-pressed="true"] { color: var(--brass); border-color: currentColor; }
+.review-control:disabled { opacity: .55; }
+.card img.art { height: auto; object-fit: contain; }
 #album-status { display: flex; gap: 6px 18px; align-items: baseline; flex-wrap: wrap; margin: 16px 0 22px; }
 #album-status b { color: var(--brass); font-size: 1.1rem; }
 #sheets { display: flex; flex-wrap: wrap; gap: 10px; }

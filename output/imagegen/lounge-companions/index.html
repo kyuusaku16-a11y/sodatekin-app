@@ -17,6 +17,7 @@
         <a href="#illustrations">ラウンジ原画</a>
         <a href="#collection">記録で集めた原画</a>
         <a href="#studio">成長とポーズ</a>
+        <!-- album-review-link -->
       </nav>
     </header>
 
@@ -36,6 +37,25 @@
       <div class="grid" id="album-cards" data-shelf="記録で集めた原画"></div>
     </section>
 
+    <!-- album-review-content -->
+    <template id="review-template">
+      <section id="password-review-panel" data-section="review" aria-labelledby="review-heading" hidden>
+        <div class="section-heading"><h2 id="review-heading">作品確認</h2>
+          <button class="review-control" type="button" data-lock hidden>ロックする</button>
+        </div>
+        <form class="review-login">
+          <label for="review-password">作品確認用パスワード</label>
+          <div><input id="review-password" type="password" autocomplete="current-password" required>
+            <button class="review-control" type="submit" disabled>開く</button></div>
+        </form>
+        <p role="status" class="album-intro" data-review-status></p>
+        <div class="review-sets" role="group" aria-label="確認する原画" hidden>
+          <button class="review-control" type="button" data-set="candidates">採用候補</button>
+          <button class="review-control" type="button" data-set="published">公開中</button>
+        </div>
+        <div class="grid" id="review-cards" data-shelf="採用候補"></div>
+      </section>
+    </template>
     <section data-section="studio" aria-labelledby="studio-heading" hidden>
       <div class="section-heading"><h2 id="studio-heading">成長とポーズ</h2>
         <div class="filters">

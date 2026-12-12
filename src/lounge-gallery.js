@@ -13,6 +13,16 @@
   const previous = $('[data-turn="-1"]');
   const next = $('[data-turn="1"]');
   let currentCard;
+  let publicPanel, reviewReader, imageRequest, imageURL;
+  const reviewTemplate = $('#review-template');
+  if (!localFile && reviewTemplate && !$('nav a[href$="#review"]')) {
+    const link = document.createElement('a');
+    link.href = '#review';
+    link.textContent = '作品確認';
+    $('nav').append(link);
+    reviewTemplate.replaceWith(reviewTemplate.content.cloneNode(true));
+    publicPanel = $('#password-review-panel');
+  }
 
   function makeCard(name, src, preview) {
     const button = document.createElement('button');
@@ -73,16 +83,66 @@
   }
 
   function showSection() {
-    const hash = location.hash.slice(1);
-    const section = ['studio', 'growth', 'poses'].includes(hash) ? 'studio' : hash === 'collection' ? 'collection' : 'illustrations';
+    const hasReview = Boolean($('[data-section="review"]'));
+    const hash = location.hash.slice(1) || (hasReview && !publicPanel ? 'review' : 'illustrations');
+    const section = ['studio', 'growth', 'poses'].includes(hash) ? 'studio'
+      : hash === 'review' && hasReview ? 'review' : hash === 'collection' ? 'collection' : 'illustrations';
     for (const panel of document.querySelectorAll('[data-section]')) panel.hidden = panel.dataset.section !== section;
     for (const link of document.querySelectorAll('nav a')) {
       if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
+    if (section === 'review' && publicPanel && !reviewReader) {
+      reviewReader = import('./password-review.js').then(({ installReview }) => installReview(publicPanel, () => {
+        if (viewer.open && currentCard && !currentCard.isConnected) {
+          viewer.close();
+          discardPrivateImage();
+        }
+      })).catch(() => {
+        publicPanel.querySelector('[data-review-status]').textContent = '作品確認を読み込めませんでした。再読み込みしてください。';
+      });
+    }
+  }
+
+  function discardPrivateImage() {
+    if (imageRequest) imageRequest.abort();
+    if (imageURL) URL.revokeObjectURL(imageURL);
+    imageRequest = imageURL = null;
+    if (currentCard?.dataset.sealedId) {
+      $('#original').removeAttribute('href');
+      $('#large').replaceChildren();
+    }
+  }
+
+  async function showPrivateImage(card, image, original) {
+    const request = new AbortController();
+    imageRequest = request;
+    const area = $('#large');
+    const message = document.createElement('p');
+    message.setAttribute('role', 'status');
+    message.textContent = '原画を読み込み中…';
+    area.replaceChildren(message);
+    try {
+      const read = await reviewReader;
+      const blob = await read(card, request.signal);
+      if (request.signal.aborted || currentCard !== card || !viewer.open) return;
+      imageURL = URL.createObjectURL(blob);
+      image.src = original.href = imageURL;
+      original.hidden = false;
+      area.replaceChildren(image);
+    } catch {
+      if (request.signal.aborted) return;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'review-control';
+      retry.textContent = '原画をもう一度読み込む';
+      retry.addEventListener('click', () => showCard(card), { once: true });
+      area.replaceChildren(retry);
+    }
   }
 
   function showCard(card) {
+    discardPrivateImage();
     currentCard = card;
     const shelf = card.closest('[data-shelf]');
     const cards = Array.from(shelf.children);
@@ -93,12 +153,16 @@
     $('#position').textContent = (index + 1) + ' / ' + cards.length;
     $('#title').textContent = title;
     const original = $('#original');
-    original.href = card.dataset.src;
+    original.hidden = Boolean(card.dataset.sealedId);
+    if (original.hidden) original.removeAttribute('href');
+    else original.href = card.dataset.src;
     original.textContent = card.dataset.atlas ? '前後の元画像を開く ↗' : '元画像を開く ↗';
     const image = new Image();
     image.alt = title;
-    image.src = card.dataset.src;
-    if (card.dataset.atlas) {
+    if (!card.dataset.sealedId) image.src = card.dataset.src;
+    if (card.dataset.sealedId) {
+      showPrivateImage(card, image, original);
+    } else if (card.dataset.atlas) {
       const frame = document.createElement('span');
       frame.className = card.dataset.atlas === 'back' ? 'atlas rear' : 'atlas';
       frame.append(image);
@@ -149,6 +213,7 @@
     if (card) {
       showCard(card);
     } else if (viewer.open) {
+      discardPrivateImage();
       viewer.close();
       const target = currentCard.isConnected ? currentCard : $('#album-heading');
       if (!target.closest('[hidden]')) target.focus();
@@ -193,7 +258,7 @@
   syncView();
 
   const appURL = localFile ? 'http://127.0.0.1:5212/' : '../../../';
-  $('#app-link').href = appURL + (query.get('from') === 'calendar' || location.hash === '#collection' ? '#journey' : '');
+  $('#app-link').href = appURL + (query.get('from') === 'calendar' || ['#collection', '#review'].includes(location.hash) ? '#journey' : '');
   if (localFile) {
     const local = document.createElement('a');
     local.href = appURL + 'output/imagegen/lounge-companions/index.html#collection';

@@ -2,7 +2,7 @@ import { ALBUM_ART, albumNextText, albumOriginal, albumProgress, albumThumbnail 
 import { continuedDates } from './diet-summary.js';
 import { STORAGE_KEY, today, validateState } from './model.js';
 
-function rewardCard(art, index) {
+export function rewardCard(art, index) {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = 'card';
