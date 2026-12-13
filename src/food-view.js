@@ -1,15 +1,15 @@
-import { officialFoodSource } from './food-products.js';
-import { normalizeFoodName, foodSearchWords, foodSearchQuantity } from './food-search.js';
+import { isRetailProduct, officialFoodSource } from './food-products.js';
+import { normalizeFoodName, foodSearchTerms, foodSearchQuantity } from './food-search.js';
 import { calorieComparison } from './calorie-view.js';
 import { FOODS, NUTRIENTS, PORTIONS, mealNutrition, nutrientText, portionLabel, servingGrams, servingMillilitres, weighedServing } from './foods.js';
 import { INGREDIENT_TABLE } from './ingredient-table.js';
 import { DISH_GROUPS, homeOf, outOf } from './food-catalog.js';
-import { icon } from './character.js';
+import { icon, recordMark } from './character.js';
 import { MEAL_SLOTS, mealSlotLabel, alreadyLoggedPortions } from './meal-diary.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const aliases = {
-  'white-rice': '白飯 ご飯 はくまい ライス', 'brown-rice': '玄米 ご飯 げんまい',
+  'white-rice': '白米 白飯 ご飯 はくまい ライス', 'brown-rice': '玄米 ご飯 げんまい',
   egg: 'たまご 玉子 生卵', 'boiled-egg': 'ゆでたまご たまご 玉子', natto: 'なっとう',
   bread: 'しょくぱん 食パン6枚切り 6枚切り食パン', chicken: '鶏肉 とり肉', 'grilled-chicken': '鶏胸肉 とりむね',
   milk: 'ぎゅうにゅう ミルク', 'soy-milk': 'とうにゅう', 'firm-tofu': 'とうふ', 'silken-tofu': 'とうふ',
@@ -88,17 +88,52 @@ function pairedFoodOrder(foods) {
 export function groupedFoodOptions(foods) {
   const options = new Map([...Object.keys(DISH_GROUPS), customGroup].map(group => [group, []]));
   const indices = new Map(foods.map((f, i) => [f.id, i]));
-  pairedFoodOrder(foods).forEach(food => options.get(foodGroup(food)).push(`<option value="${indices.get(food.id)}">${esc(food.name)}</option>`));
+  const nameCounts = new Map();
+  for (const food of foods) nameCounts.set(food.name, (nameCounts.get(food.name) || 0) + 1);
+  for (const food of pairedFoodOrder(foods)) {
+    const label = nameCounts.get(food.name) === 1 ? food.name
+      : [food.name, food.amount, food.kcal == null ? 'kcal未入力' : nutrientText({ value:food.kcal }, 'kcal')].filter(Boolean).join(' · ');
+    options.get(foodGroup(food)).push(`<option value="${indices.get(food.id)}">${esc(label)}</option>`);
+  }
   return [...options].filter(([, rows]) => rows.length).map(([group, rows]) => `<optgroup label="${group}">${rows.join('')}</optgroup>`).join('');
 }
 const exactAliases = new Map(Object.entries(aliases).map(([id, names]) => [id, new Set(normalizeFoodName(names).split(/\s+/))]));
 const presetSearchText = new Map(FOODS.map(food => [food.id, normalizeFoodName(food.name + ' ' + (aliases[food.id] || ''))]));
+function searchText(food) {
+  return presetNames.get(food.id) === food.name ? presetSearchText.get(food.id) : normalizeFoodName(food.name);
+}
 function matchesWords(food, words) {
-  const text = presetNames.get(food.id) === food.name ? presetSearchText.get(food.id) : normalizeFoodName(food.name);
+  const text = searchText(food);
   return words.every(word => text.includes(word));
 }
+function fromShop(food, shop) {
+  const name = isRetailProduct(food.id) ? searchText(food) : normalizeFoodName(food.name);
+  return shop.some(alias => name.includes(alias));
+}
+function genericFood(food) {
+  return presetNames.get(food.id) === food.name && !isRetailProduct(food.id);
+}
+// The set picker and the diary use the same catalog and the same fallback order.
+export function findFoodCandidates(foods, term) {
+  const { shop, words } = foodSearchTerms(term);
+  const scoped = shop ? foods.filter(food => fromShop(food, shop)) : foods;
+  const withoutSize = words.filter(word => !/^[sml]さいず$/.test(word));
+  const hasSize = withoutSize.length > 0 && withoutSize.length < words.length;
+  function find(pool) {
+    const matches = pool.filter(food => matchesWords(food, words));
+    if (matches.length || !hasSize) return { matches, sizeFallback:false };
+    return { matches:pool.filter(food => matchesWords(food, withoutSize)), sizeFallback:true };
+  }
+  const direct = find(scoped);
+  if (!shop || direct.matches.length || !words.length) return { ...direct, words, estimate:false };
+  return { ...find(foods.filter(genericFood)), words, estimate:true };
+}
 export function foodMatches(food, query) {
-  return matchesWords(food, foodSearchWords(query));
+  const { shop, words } = foodSearchTerms(query);
+  if (!matchesWords(food, words)) return false;
+  if (!shop || fromShop(food, shop)) return true;
+  if (!words.length || !genericFood(food)) return false;
+  return findFoodCandidates(FOODS, query).estimate;
 }
 
 // 「ラテ」だけなら、抹茶ラテやモカより先に通常のカフェラテを表示する。
@@ -157,10 +192,10 @@ export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, e
   });
   const items = meals.filter(meal => meal.mealSlot === selected);
   const latest = items[0];
-  const logged = latest ? `<div class="meal-recent">
-    <div class="meal-recent-heading"><strong>${mealSlotLabel(selected)}の直近の記録</strong>${button('meal-log', `${items.length}品の内訳`, { id:selected, class:'text-button', label:mealSlotLabel(selected) + 'の内訳を見る' })}</div>
-    <div class="meal-recent-row"><div><strong>${esc(latest.name)}</strong><small>${esc(loggedServingText(latest))}</small></div>
-    ${button('edit-record', '編集', { id:latest.id, class:'text-button', label:latest.name + 'の記録を編集' })}</div></div>` : '';
+  const logged = latest ? `<div class="meal-recent" role="group" aria-label="${mealSlotLabel(selected)}の直近の記録">
+    <button type="button" class="meal-recent-row" data-action="edit-record" data-id="${esc(latest.id)}" aria-label="${esc(latest.name)}の記録を編集" aria-describedby="recent-meal-serving">
+      ${recordMark(true)}<span><strong>${esc(latest.name)}</strong><small id="recent-meal-serving">${esc(loggedServingText(latest))}</small></span>${icon('edit')}
+    </button>${button('meal-log', `${items.length}品の内訳`, { id:selected, class:'text-button', label:mealSlotLabel(selected) + 'の内訳を見る' })}</div>` : '';
   let repeat = '';
   if (previous) {
     const descriptions = previous.meals.map(m => esc(m.name) + ' ' + esc(portionLabel(m.amount, m.portions)));
@@ -175,7 +210,7 @@ export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, e
   }
   const history = canReuse ? button(previous ? 'pick-meal-history' : 'meal-reuse', previous ? '別の履歴から選ぶ' : '履歴から使う', { class: 'text-button meal-history-link' }) : '';
   const reuse = repeat || history ? `<div id="meal-entry-reuse">${repeat}${history}</div>` : '';
-  return `<section class="meal-entry"><div class="meal-slots" role="group" aria-label="記録する食事">${slots.join('')}</div>
+  return `<section class="meal-entry" aria-label="${mealSlotLabel(selected)}の入力" tabindex="-1"><div class="meal-slots" role="group" aria-label="記録する食事">${slots.join('')}</div>
     <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2></div>${logged}${search}
     ${catalogOpen ? catalog + reuse : reuse + catalog}
     ${entryTools}</div></section>`;
@@ -231,15 +266,8 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   const quantity = ml ?? grams;
   if (invalid && unit === 'ml') return { label:'容量を確認', html:'<p class="gentle-empty" role="status">容量は0.1〜1000ml、小数1桁までで入力してください。</p>' };
   if (invalid) return { label:'重さを確認', html:'<p class="gentle-empty" role="status" data-invalid-weight>食べた重さは0.1〜1000g、小数1桁までで入力してください。</p>' };
-  const words = foodSearchWords(term);
-  let allMatches = foods.filter(f => matchesWords(f, words));
-  const withoutSize = words.filter(word => !/^[sml]さいず$/.test(word));
-  const sizeFallback = !allMatches.length && withoutSize.length > 0 && withoutSize.length < words.length;
-  let notice = '';
-  if (sizeFallback) {
-    allMatches = foods.filter(food => matchesWords(food, withoutSize));
-    notice = '<p class="finder-count" role="status">このサイズの登録はありません。近い食品を選び、実際に食べた量を確認してください。</p>';
-  }
+  const { matches:allMatches, words, sizeFallback, estimate } = findFoodCandidates(foods, term);
+  let notice = sizeFallback ? '<p class="finder-count" role="status">このサイズの登録はありません。近い食品を選び、実際に食べた量を確認してください。</p>' : '';
   let matches = group ? allMatches.filter(f => foodGroup(f) === group) : allMatches;
   if (!matches.length && group && query.trim() && allMatches.length) {
     matches = allMatches;
@@ -247,7 +275,7 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   }
   const label = query.trim() || group ? `候補 ${matches.length}品` : `食品一覧（${foods.length}品）`;
   if (!matches.length) {
-    if (compactRow) return { label, html: '' };
+    if (compactRow) return { label, html: query.trim() ? `<p class="gentle-empty" role="status">「${esc(query.trim().slice(0, 60))}」は一覧にありません。「名前だけで記録」ボタンで、そのまま残せます。量や栄養は「量・栄養・日付」から入れられます。</p>` : '' };
     const name = query.trim().slice(0, 60);
     const message = group ? 'この種類には一致する項目がありません。' : '料理・定番に一致する項目がありません。';
     const once = term.trim() ? button('quick-meal-entry', '今回の食事として記録', { class:'button button-primary' }) : '';
@@ -270,12 +298,22 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   }
   const initial = compactRow ? 3 : query.trim() || group ? FOOD_PAGE_SIZE : firstSuggestions.length;
   const visible = extraRows === true ? matches : matches.slice(0, initial + Number(extraRows || 0));
+  let exactServing = null;
+  if (term && !sizeFallback && !estimate) {
+    const exact = normalizeFoodName(term);
+    const named = matches.filter(food => normalizeFoodName(food.name) === exact);
+    const resolved = named.length ? named : matches.filter(food => presetNames.get(food.id) === food.name && exactAliases.get(food.id)?.has(exact));
+    if (resolved.length === 1 && visible.includes(resolved[0]) && (quantity == null || weighedServing(resolved[0], quantity, unit))) {
+      exactServing = {base:resolved[0], portions:1, ...(quantity != null && {quantity, unit})};
+    }
+  }
   const rows = visible.map(f => {
     const source = officialFoodSource(f);
-    const badge = source ? '公式栄養表示 · ' : recipes.has(f.id) && presetNames.get(f.id) === f.name ? '目安 · ' : '';
+    const badge = estimate ? '一般的な目安 · ' : source ? '公式栄養表示 · ' : recipes.has(f.id) && presetNames.get(f.id) === f.name ? '目安 · ' : '';
     if (compactRow && quantity === null && !sizeFallback) return compactRow(f, badge);
     if (quantity !== null) {
       const serving = weighedServing(f, quantity, unit);
+      if (compactRow && serving && !sizeFallback) return compactRow(f, badge, { quantity, unit, serving });
       const info = serving ? `${quantity}${unit} · ${nutrientText({ value:serving.kcal }, 'kcal')}` : unit === 'ml' ? '容量の基準がないため、1食分から確認' : 'この食品は重さで換算できません';
       const label = serving ? `${quantity}${unit}で確認` : '基準量で確認';
       return `<div class="food-result"><div class="food-result-name"><strong>${esc(f.name)}</strong><small>${info}</small><small>${badge}基準 ${esc(f.amount || '未入力')}</small></div><div class="food-buttons">${button(serving ? 'weighed-food' : 'portion-food', label, { id:f.id, class:'button button-primary', label:f.name + 'を' + label })}</div></div>`;
@@ -289,7 +327,7 @@ export function foodSearchResults(foods, meals, query, extraRows, button, group 
   const more = remaining ? button('expand-foods', `次の${Math.min(FOOD_PAGE_SIZE, remaining)}品を表示`, { class:'text-button' }) : '';
   const less = extraRows > 0 ? button('collapse-foods', '最初の候補に戻る', { class:'text-button' }) : '';
   const pager = more || less ? `<div class="food-pager"><small>${visible.length} / ${matches.length}品</small>${more}${less}</div>` : '';
-  return { label, html:notice + rows + pager };
+  return { label, html:notice + rows + pager, exactServing };
 }
 
 function portionOptions(amount, selected, allowSkip = false) {
@@ -322,22 +360,57 @@ function measureBasis(food, unit) {
   return '基準 ' + food.amount + (approximate ? '。飲んだ液量を1ml ≈ 1gで換算します（氷を除く）。' : '');
 }
 
+// Package labels and edited records may gain or lose a measurable basis while typing.
+export function mountEditablePortion(form, refresh, getFood) {
+  const region = form.querySelector('[data-editable-portion]');
+  const units = food => (servingGrams(food.amount) ? 'g' : '') + (servingMillilitres(food) ? 'ml' : '');
+  let previousUnits = units(getFood()), lastMeasurement;
+  mountMeasuredPortion(form, refresh, getFood);
+  region.addEventListener('change', e => { if (e.target.name === 'portions') lastMeasurement = null; });
+  function update() {
+    const food = getFood(), nextUnits = units(food);
+    const measured = form.elements.grams || form.elements.volume;
+    if (previousUnits !== nextUnits) {
+      if (measured && !measured.disabled) lastMeasurement = {unit:measured.dataset.unit, value:measured.value};
+      else if (form.elements.portions.value) lastMeasurement = null;
+      const unit = lastMeasurement?.unit;
+      const keepMeasure = lastMeasurement && (unit === 'ml' ? servingMillilitres(food) : servingGrams(food.amount));
+      region.innerHTML = singlePortionField(food, Number(form.elements.portions.value) || 1, keepMeasure ? lastMeasurement.value : null, keepMeasure ? unit : undefined);
+      if (lastMeasurement && !keepMeasure) {
+        // A mass cannot become one cup (or a volume) just because the label changed.
+        const select = form.elements.portions;
+        select.add(new Option('食べた量を選ぶ', ''), 0);
+        select.value = '';
+        select.required = true;
+      }
+      previousUnits = nextUnits;
+      mountMeasuredPortion(form, refresh, getFood);
+    } else if (measured) {
+      region.querySelector('#measured-basis').textContent = measureBasis(food, measured.dataset.unit);
+    }
+  }
+  for (const field of [form.elements.amount, form.elements.name]) field.addEventListener('input', update);
+}
+
 export function mountMeasuredPortion(form, refresh, getFood) {
   const input = form.elements.grams || form.elements.volume;
   if (!input) return;
   const select = form.elements.portions, buttons = form.querySelectorAll('[data-measure-unit]');
   const label = form.querySelector('.measured-heading label'), basis = form.querySelector('#measured-basis');
-  select.addEventListener('change', () => { input.value = ''; });
+  let hasMeasuredValue = !input.disabled, baseAmount = getFood().amount;
+  select.addEventListener('change', () => { input.value = ''; hasMeasuredValue = false; });
   for (const button of buttons) button.addEventListener('click', () => {
     const unit = button.dataset.measureUnit;
     const measuring = input.disabled || input.dataset.unit !== unit;
     const food = getFood();
-    if (measuring && input.disabled) {
+    if (measuring && input.disabled && (!hasMeasuredValue || baseAmount !== food.amount)) {
       const base = unit === 'ml' ? servingMillilitres(food) : servingGrams(food.amount);
       const value = Math.round(base * Number(select.value) * 10) / 10;
       input.value = value >= 0.1 && value <= 1000 ? String(value) : '';
     }
     input.dataset.unit = unit;
+    hasMeasuredValue = true;
+    baseAmount = food.amount;
     select.hidden = select.disabled = measuring;
     input.hidden = input.disabled = !measuring;
     basis.hidden = !measuring;
@@ -370,4 +443,9 @@ export function foodFormValues(data) {
 
 export function portionPreview(foods, selects, enteredKcal = '') {
   return nutritionGrid(mealNutrition(foods.map((food, i) => ({ ...food, portions: Number(selects[i].value) })).filter(f => f.portions > 0)), NUTRIENTS, enteredKcal);
+}
+
+// Deleting a meal changes intake totals and which days count as continued; avoid workout words here.
+export function mealDeleteNote(recordsOnly = false) {
+  return 'この食事を削除し、その日の摂取カロリーと「続いた日」の数え方も直します。' + (recordsOnly ? '' : '相棒の成長も記録に合わせて計算し直します。') + '削除直後は取り消せます。';
 }

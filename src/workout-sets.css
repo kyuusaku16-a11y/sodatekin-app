@@ -7,7 +7,53 @@
 .workout-set-rows .workout-set-row:focus-within:not(.has-error) {
   background:var(--bg); box-shadow:inset 3px 0 var(--record-red);
 }
-.workout-set-rows{display:grid;gap:10px;margin-top:16px}.workout-set-row{position:relative;scroll-margin-top:150px;scroll-margin-bottom:16px;display:grid;grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 44px;align-items:end;gap:10px;margin:0;min-width:0;padding:14px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.workout-set-row.has-error{border-color:var(--danger);background:var(--surface)}.workout-set-legend{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}.workout-set-number{align-self:center;text-align:center;font-size:calc(14 * var(--type-unit));line-height:1.4;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums}.workout-set-row>.field{display:block;min-width:0;margin:0;font-size:calc(11 * var(--type-unit))}.workout-set-row .input-unit{margin-top:6px}.workout-set-row .input-unit>input{min-width:0;width:100%;min-height:44px;padding-left:10px;padding-right:28px!important;font-size:calc(15 * var(--type-unit))}.workout-set-row .input-unit>span{right:10px;font-size:calc(11 * var(--type-unit));color:var(--text-muted)}.workout-set-optional{font-size:calc(9 * var(--type-unit));color:var(--text-muted)}.workout-set-remove{width:44px;height:44px;min-width:44px;border:1px solid var(--line);background:var(--surface);border-radius:9px;color:var(--text-muted)}.workout-set-remove>.icon{width:18px;height:18px}.workout-set-remove:disabled{opacity:.35}.workout-set-add{width:100%;margin:12px 0 6px;min-height:44px}.workout-sets-help{font-size:calc(10 * var(--type-unit));color:var(--text-muted);line-height:1.9}.workout-sets-memo{margin-top:22px}.workout-sets-saving-note{margin:16px 0;padding-top:12px;border-top:1px solid var(--line)}.workout-sets-form .form-actions{flex-wrap:wrap}.workout-sets-form .form-actions>.button-primary{flex:1}
-@media(max-width:600px){.workout-set-row{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 44px;gap:7px;padding:12px 8px}.workout-set-number{font-size:calc(14 * var(--type-unit))}.workout-set-row .input-unit>input{font-size:calc(14 * var(--type-unit));padding-left:8px;padding-right:24px!important}.workout-set-row .input-unit>span{right:7px}.workout-sets-intro{font-size:calc(11 * var(--type-unit))}.workout-sets-date{max-width:none}}
-@media(max-width:370px){.workout-set-row .input-unit>input{font-size:calc(13 * var(--type-unit));padding-left:6px}.workout-set-number{font-size:calc(12 * var(--type-unit))}.workout-set-row{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 44px;gap:5px;padding:10px 6px}.workout-sets-form .form-actions{gap:8px}.workout-sets-form .form-actions>.button{font-size:calc(11 * var(--type-unit));padding-left:12px;padding-right:12px}}
+.workout-set-rows {
+  --ordinal-width: max(34px, 3em);
+  --row-gap: 8px;
+  --row-inset: 10px;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.workout-set-head, .workout-set-row {
+  display: grid;
+  grid-template-columns: var(--ordinal-width) repeat(2, minmax(0,1fr)) 44px;
+  align-items: center;
+  gap: var(--row-gap);
+  padding: 8px var(--row-inset);
+  font-size: calc(12 * var(--type-unit));
+}
+.workout-set-head { color: var(--text-muted); font-weight: 600; }
+.workout-set-head > span:first-child { text-align: center; }
+.workout-set-head small { font-weight: 400; }
+.workout-set-row { position: relative; scroll-margin: 100px 0 16px; margin: 0; min-width: 0; border: 0; border-top: 1px solid var(--line); }
+.workout-set-row:last-child { border-radius: 0 0 12px 12px; }
+.workout-set-row.has-error { box-shadow: inset 3px 0 var(--danger); }
+.workout-set-legend{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}.workout-set-number{align-self:center;text-align:center;font-size:calc(14 * var(--type-unit));line-height:1.4;font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums}.workout-set-row>.field{display:block;min-width:0;margin:0;font-size:calc(11 * var(--type-unit))}.workout-set-row .input-unit{display:block;margin:0}.workout-set-row .input-unit>input{min-width:0;width:100%;min-height:44px;padding-left:10px;padding-right:28px!important;font-size:calc(15 * var(--type-unit))}.workout-set-row .input-unit>span{right:10px;font-size:calc(11 * var(--type-unit));color:var(--text-muted)}.workout-set-remove{width:44px;height:44px;min-width:44px;border:1px solid var(--line);background:var(--surface);border-radius:9px;color:var(--text-muted)}.workout-set-remove>.icon{width:18px;height:18px}.workout-set-remove:disabled{opacity:.35}.workout-set-add{width:100%;margin:12px 0 6px;min-height:44px}.workout-sets-help{font-size:calc(10 * var(--type-unit));color:var(--text-muted);line-height:1.9}.workout-sets-memo{margin-top:22px}.workout-sets-form .form-actions{flex-wrap:wrap}.workout-sets-form .form-actions>.button-primary{flex:1}
+@media(max-width:600px){.workout-set-rows{--row-gap:6px;--row-inset:8px}.workout-set-number{font-size:calc(14 * var(--type-unit))}.workout-set-row .input-unit>input{font-size:calc(14 * var(--type-unit));padding-left:8px;padding-right:24px!important}.workout-set-row .input-unit>span{right:7px}.workout-sets-intro{font-size:calc(11 * var(--type-unit))}.workout-sets-date{max-width:none}}
+@media(max-width:370px){.workout-set-row .input-unit>input{font-size:calc(13 * var(--type-unit));padding-left:6px}.workout-set-number{font-size:calc(12 * var(--type-unit))}.workout-set-rows{--row-gap:4px;--row-inset:5px}.workout-sets-form .form-actions{gap:8px}.workout-sets-form .form-actions>.button{font-size:calc(11 * var(--type-unit));padding-left:12px;padding-right:12px}}
 @media(max-width:600px){.workout-sets-top{gap:8px}.workout-sets-top>.button{font-size:calc(12 * var(--type-unit));padding:10px 12px}.workout-sets-pause>.button{font-size:calc(11 * var(--type-unit));padding-left:8px;padding-right:8px}}
+
+.workout-sets-hints { margin: 4px 0 12px; color: var(--text-muted); font-size: calc(12 * var(--type-unit)); }
+.workout-sets-hints > summary { cursor: pointer; padding: 12px 0; min-height: 44px; }
+.workout-sets-hints > p { margin: 0 0 8px; line-height: 1.7; }
+.quick-set-form .quick-draft-reset { min-height: 44px; justify-self: end; }
+
+.workout-sets-form { container: set-entry / inline-size; font-size: 1rem; }
+.set-field-caption { display: none; }
+@container set-entry (max-width: 13em) {
+  .workout-sets-top { display: grid; gap: 6px; }
+  .workout-sets-top > .button, .workout-sets-pause > .button, .workout-sets-form .form-actions > .button {
+    white-space: normal; min-width: 0; padding-inline: 8px;
+  }
+  .workout-sets-pause { display: grid; }
+  .workout-set-head { display: none; }
+  .workout-set-row { grid-template-columns: minmax(0,1fr) 44px; row-gap: 6px; padding-block: 10px; }
+  .workout-set-row:first-of-type { border-top: 0; }
+  .workout-set-number { justify-self: start; padding-inline: 4px; }
+  .workout-set-number::after { content: "セット目"; }
+  .workout-set-remove { grid-area: 1 / 2; }
+  .workout-set-row > .field { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.4fr); align-items: center; gap: 6px; }
+  .set-field-caption { display: block; color: var(--text-muted); }
+}

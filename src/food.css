@@ -9,13 +9,13 @@
 .meal-entry-body h2 { font-size: calc(18 * var(--type-unit)); margin: 0; }
 .meal-name-entry { min-height: 44px; font-size: calc(14 * var(--type-unit)); }
 .meal-entry-body:has(#food-results:not([hidden]) :is([data-action="quick-meal-entry"], [data-invalid-weight])) .meal-name-entry { display: none; }
-.meal-recent { padding: 0 12px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-soft); }
-.meal-recent-heading, .meal-recent-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.meal-recent-heading { color: var(--text-muted); font-size: calc(13 * var(--type-unit)); }
-.meal-recent-row { border-top: 1px solid var(--line); padding-block: 4px; }
-.meal-recent-row > div { min-width: 0; overflow-wrap: anywhere; }
-.meal-recent-row small { display: block; color: var(--text-muted); font-size: calc(13 * var(--type-unit)); }
-.meal-recent .text-button { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+.meal-recent { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; margin-bottom:12px; padding:4px 10px; border-radius:10px; background:var(--accent-soft); }
+.meal-recent-row { display:flex; flex:1 1 10em; align-items:center; gap:8px; min-width:0; min-height:48px; padding:4px 0; text-align:start; background:transparent; }
+.meal-recent-row > span:not(.record-mark) { min-width:0; overflow-wrap:anywhere; }
+.meal-recent-row .record-mark { flex:none; width:16px; height:16px; }
+.meal-recent-row > .icon { flex:none; width:14px; height:14px; color:var(--text-muted); }
+.meal-recent-row small { display:block; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
+.meal-recent .text-button { min-width:44px; min-height:44px; margin-inline-start:auto; padding-inline:4px; flex-shrink:0; }
 .meal-log-group { scroll-margin-top: 12px; margin-top: 16px; }
 .meal-log-group h3 { font-size: calc(16 * var(--type-unit)); }
 .meal-log-group h3 small { color: var(--text-muted); font-weight: normal; margin-left: 4px; }
@@ -41,7 +41,8 @@
 .meal-repeat p { font-size: calc(14 * var(--type-unit)); line-height: 1.55; overflow-wrap: anywhere; margin: 4px 0 10px; }
 .routine-meal:has(> summary) { padding-block: 4px; }
 .routine-meal[open] { padding-bottom: 12px; }
-.meal-choice select { display: block; width: 100%; min-height: 44px; margin-block: 4px 10px; padding: 6px 9px; background: var(--surface); color: var(--text); font-size: calc(16 * var(--type-unit)); border: 1px solid var(--line); border-radius: 8px; }
+.meal-choice select, .ingredient-picker select { display: block; width: 100%; min-height: 44px; padding: 6px 9px; background: var(--surface); color: var(--text); font-size: calc(16 * var(--type-unit)); border: 1px solid var(--line); border-radius: 8px; }
+.meal-choice select { margin-block: 4px 10px; }
 [data-reuse-preview] { padding: 8px 12px; border-radius: 8px; background: var(--surface); }
 [data-reuse-preview] dl { margin: 0; }
 .food-summary { background: var(--surface); margin: 16px 0 22px; }
@@ -58,7 +59,15 @@
 .food-section { margin: 22px 0; }
 .custom-food-add, .ingredient-picker [data-new-ingredient] { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .ingredient-picker { display: grid; gap: 10px; margin: 12px 0; }
-.ingredient-picker .field { display: grid; gap: 5px; min-width: 0; }
+.ingredient-picker .field { display: grid; gap: 5px; min-width: 0; margin:0; }
+.ingredient-picker .field-help, .ingredient-picker .field > input { margin:0; }
+#ingredient-meal-form [data-dish] { padding-block:12px; border-block:1px solid var(--line); margin-bottom:16px; }
+#ingredient-meal-form [data-used] { list-style:none; padding:0; margin:4px 0 14px; }
+#ingredient-meal-form [data-used] li {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px;
+  padding:4px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere;
+}
+#ingredient-meal-form [data-used] button { min-height:44px; padding-inline:8px; }
 .ingredient-picker input, .ingredient-picker select { width: 100%; min-width: 0; min-height: 44px; font-size: calc(16 * var(--type-unit)); }
 .ingredient-picker [hidden], .ingredient-picker [data-preview]:empty { display: none; }
 .ingredient-picker [data-more], #ingredient-link button { justify-self: start; min-height: 44px; }
@@ -129,3 +138,5 @@
 .photo-portion .field { flex: 1; min-width: 110px; }
 .photo-portion button { min-height: 44px; }
 #meal-photo-form [data-photo-totals]:not(:empty) { padding: 12px; margin: 12px 0; background: var(--surface); border-radius: 10px; }
+.meal-edit-delete.record-row { border:0; padding:4px 0 0; justify-content:center }
+.meal-edit-delete .danger { min-height:44px }

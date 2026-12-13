@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#f6f6f6">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" sizes="180x180" href="./src/assets/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="description" content="今日のひとがんばりが、相棒の力になる。筋トレと食事をかんたんに記録する育成ノート。">
+    <meta name="description" content="体重・食事・筋トレを記録して、続けた日を振り返るダイエット日誌。記録に合わせて相棒も育ちます。">
     <title>BODYARC — 続けた日が、弧になる。</title>
     <link rel="icon" href="./src/assets/app-icon.svg" type="image/svg+xml">
     <link rel="preload" as="image" href="./src/assets/bodyarc-logo.svg">
@@ -62,12 +63,16 @@
           <defs>
             <mask id="launch-letters" maskUnits="userSpaceOnUse" x="435" y="55" width="1042" height="160">
               <g class="launch-letter-brushes">
-                <path pathLength="1" d="M454 195V76H521Q559 76 553 106Q550 128 516 132H456H525Q565 132 557 166Q553 195 513 195H454"/>
+                <path pathLength="1" d="M454 195V76"/>
+                <path pathLength="1" d="M456 76H521Q559 76 553 106Q550 128 516 132H456"/>
+                <path pathLength="1" d="M456 132H525Q565 132 557 166Q553 195 513 195H456"/>
                 <path pathLength="1" d="M670 74Q731 73 731 134T670 195T607 134T670 74"/>
                 <path pathLength="1" d="M784 195V76H838Q892 76 890 135T837 194H784"/>
                 <path pathLength="1" d="M918 70L975 142L1035 70M975 142V200"/>
                 <path pathLength="1" d="M1042 201L1109 73L1178 201M1073 160H1148"/>
-                <path pathLength="1" d="M1224 201V76H1281Q1322 76 1315 109T1282 143H1227M1277 142L1324 200"/>
+                <path pathLength="1" d="M1224 201V76"/>
+                <path pathLength="1" d="M1226 76H1281Q1322 76 1315 109T1282 143H1227"/>
+                <path pathLength="1" d="M1277 142L1324 200"/>
                 <path pathLength="1" d="M1464 86Q1434 66 1400 80Q1360 89 1361 135T1400 191Q1436 202 1466 183"/>
               </g>
               <rect class="launch-letter-finish" x="435" y="55" width="1042" height="160"/>
@@ -78,6 +83,16 @@
       </div>
     </div>
     <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <dialog id="meal-delete-prompt" aria-labelledby="meal-delete-title" aria-describedby="meal-delete-description">
+      <div class="modal-header"><h2 id="meal-delete-title">この食事の記録を削除しますか？</h2></div>
+      <div class="modal-content">
+        <p class="confirm-description" id="meal-delete-description"></p>
+        <div class="form-actions">
+          <button type="button" class="button button-light" data-action="cancel-meal-delete" autofocus>戻る</button>
+          <button type="button" class="button button-primary" data-action="confirm-meal-delete">削除する</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="day-award" aria-labelledby="day-award-title" aria-describedby="day-award-words day-award-credit"></dialog>
     <dialog id="day-share" aria-labelledby="day-share-title"></dialog>
     <aside id="rest-timer" class="rest-timer" aria-label="ひと休みタイマー" hidden></aside>

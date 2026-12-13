@@ -31,13 +31,14 @@ export function refreshDateInputs(root, today) {
       input.max = today;
       continue;
     }
-    if (input.name !== 'date' || !['weight-form', 'workout-form', 'workout-sets-form', 'food-form'].includes(input.form?.id)) continue;
+    if (input.name !== 'date') continue;
     const original = input.dataset.originalDate || null;
     const limits = dateInputLimits(today, original);
     input.min = limits.min;
     input.max = limits.max;
-    const noticeId = `${input.form.id}-date-rollover`;
-    let notice = input.form.querySelector(`#${noticeId}`);
+    const container = input.form || root;
+    const noticeId = `${container.id}-date-rollover`;
+    let notice = container.querySelector(`#${noticeId}`);
     if (!notice) {
       notice = input.ownerDocument.createElement('p');
       notice.id = noticeId;
@@ -47,6 +48,6 @@ export function refreshDateInputs(root, today) {
       input.setAttribute('aria-describedby', [...new Set(`${input.getAttribute('aria-describedby') || ''} ${noticeId}`.trim().split(/\s+/))].join(' '));
     }
     notice.textContent = dateRolloverMessage(today, original);
-    if (input.form.id === 'workout-sets-form') refreshWorkoutSetDateLabels(input.form, today);
+    if (input.form?.id === 'workout-sets-form') refreshWorkoutSetDateLabels(input.form, today);
   }
 }

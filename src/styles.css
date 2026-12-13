@@ -18,7 +18,7 @@ html {
   --input-line: #828385;
   --shadow-ink: #171923;
   --text: #161616;
-  --text-muted: #6c6d6e;
+  --text-muted: #686969;
   --accent: #161616;
   --accent-ink: #ffffff;
   --accent-soft: #f0f0f0;
@@ -93,7 +93,7 @@ small { font-weight:500; }
 .brand img { display:block; width:170px; max-width:100%; height:auto; }
 #launch-screen:not([hidden]) {
   position:fixed; inset:0; z-index:60; overflow:hidden; background:var(--surface);
-  animation:launch-exit 140ms ease-out 2200ms both;
+  animation:launch-exit 140ms ease-out 2200ms forwards;
 }
 .launch-lockup {
   position:absolute; top:42%; left:50%; width:clamp(92px,25vw,116px);
@@ -119,7 +119,10 @@ small { font-weight:500; }
 @keyframes launch-thread-settle { from { stroke-opacity:1; } to { stroke-opacity:0; } }
 @keyframes launch-draw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
 @keyframes launch-appear { from { opacity:0; } to { opacity:1; } }
-@keyframes launch-exit { from { opacity:1; } to { opacity:0; } }
+@keyframes launch-exit {
+  from { opacity:1; pointer-events:none; }
+  to { opacity:0; pointer-events:none; }
+}
 .sidebar-tagline { color:var(--text-muted); font-size:calc(12 * var(--type-unit)); font-weight:500; letter-spacing:.08em; margin:30px 0 35px 7px; line-height:1.95; }
 .navigation { display:flex; flex-direction:column; gap:10px; }
 .nav-item { display:flex; align-items:center; gap:13px; padding:15px 18px; border-radius:13px; background:transparent; font-weight:700; font-size:calc(14 * var(--type-unit)); text-align:left; color:var(--text-muted); }
@@ -319,8 +322,9 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
 .xp-preview>span { font-weight:600; margin-top:5px; }
 .xp-preview>small { font-size:calc(9 * var(--type-unit)); margin-top:5px; color:var(--text-muted); }
 .field-help { font-size:calc(10 * var(--type-unit)); color:var(--text-muted); line-height:1.9; margin-top:10px; display:block; }
-.form-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
+.form-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:22px; }
 .form-actions .button { min-height:45px; }
+.form-actions .button, .settings-buttons .button { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 .form-error { color:var(--danger); font-size:calc(11 * var(--type-unit)); line-height:1.7; }
 .form-error:not(:empty) { margin-top:14px; background:var(--surface); padding:10px; border-radius:8px; }
 .checkbox-field { display:flex; align-items:center; gap:9px; font-size:calc(12 * var(--type-unit)); }
@@ -448,12 +452,14 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
 }
 @media (max-width:760px) {
   /* Reserve the fixed tab bar and extra space for its growing label. */
-  html { --mobile-bottom-space: calc(64px + 18 * var(--type-unit) + env(safe-area-inset-bottom)); }
+  html { --mobile-bottom-space: calc(var(--mobile-nav-height, 64px) + max(8px,env(safe-area-inset-bottom)) + 8px); }
   body { font-size:calc(13 * var(--type-unit)); }
   .sidebar {
-    inset:auto max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+    --nav-gutter:clamp(0px, calc(11vw - 1.5rem), 10px);
+    inset:auto max(var(--nav-gutter),env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(var(--nav-gutter),env(safe-area-inset-left));
     width:auto; max-width:550px; margin-inline:auto; padding:0 4px;
-    border:1px solid var(--line); border-radius:999px; background:var(--surface);
+    container:app-nav / inline-size;
+    border:1px solid var(--line); border-radius:28px; background:var(--surface);
     box-shadow:0 2px 8px color-mix(in srgb,var(--shadow-ink) 9%,transparent);
   }
   .sidebar>.brand,.sidebar-tagline,.sidebar-bottom { display:none; }
@@ -463,6 +469,8 @@ input[type=date] { font-size:calc(12 * var(--type-unit)) !important; }
   .nav-item .icon { width:21px; height:21px; }
   .nav-item.active { background:transparent; color:var(--accent); box-shadow:none; }
   .nav-item.active>.icon:first-child { color:var(--accent); }
+  /* Keyboard focus reads as a thin inset frame, not as the selected-tab bar. */
+  .nav-item:focus-visible { outline:2px solid var(--medal-ribbon); outline-offset:-4px; border-radius:12px; }
   .nav-item.active:before { content:''; position:absolute; width:24px; height:3px; background:var(--accent); top:0; left:calc(50% - 12px); border-radius:0 0 3px 3px; }
   .nav-arrow { display:none; }
   .mobile-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 9px; }

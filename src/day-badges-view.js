@@ -26,9 +26,20 @@ export function dayRecordWords(days, inAward = false) {
   const reading = entry.reading
     ? `<a class="day-words-reading" href="${entry.reading.url}" target="_blank" rel="noopener noreferrer">関連記事 · ${entry.reading.source} <span aria-hidden="true">↗</span></a>`
     : '';
-  const share = inAward ? '' : `<button class="record-share-open" type="button" data-action="share-day" data-id="${days}" aria-label="通算${days}日目の記録をシェア">${icon('share')}</button>`;
-  return `<figure class="${inAward ? 'day-quote' : 'record-day-words'}">${words}
-    <figcaption><span${creditId}>${entry.author}</span>${link}${reading}</figcaption>${share}</figure>`;
+  if (inAward) return `<figure class="day-quote">${words}
+    <figcaption><span${creditId}>${entry.author}</span>${link}${reading}</figcaption></figure>`;
+
+  const author = `<span class="record-words-author">${entry.author}</span>`;
+  let credit = author;
+  if (reading) {
+    credit = `<details class="record-words-sources"><summary>${author}<span>出典・関連記事</span></summary>
+      <div><a href="${entry.url}" target="_blank" rel="noopener noreferrer">出典 · ${entry.source} <span aria-hidden="true">↗</span></a>${reading}</div></details>`;
+  } else if (entry.url) {
+    credit += `<a href="${entry.url}" target="_blank" rel="noopener noreferrer" aria-label="出典 · ${entry.source}" title="${entry.source}">出典 <span aria-hidden="true">↗</span></a>`;
+  }
+  return `<figure class="record-day-words">${words}
+    <button class="record-share-open" type="button" data-action="share-day" data-id="${days}" aria-haspopup="dialog" aria-label="通算${days}日目の記録をシェア">${icon('share')}</button>
+    <figcaption>${credit}</figcaption></figure>`;
 }
 
 export function dayAwardContent({ days, date }) {

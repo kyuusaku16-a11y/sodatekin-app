@@ -2,7 +2,7 @@ import { FOODS, PORTIONS, mealNutrition, portionLabel } from './foods.js';
 import { groupedFoodOptions, nutritionGrid } from './food-view.js';
 import { mountIngredientPicker } from './ingredient-picker.js';
 import { PHOTO_FOODS } from './meal-photo-foods.js';
-import { PHOTO_SIZE, initialPhotoRows, photoCatalog } from './meal-photo.js';
+import { PHOTO_SIZE, initialPhotoRows, photoCatalog, updatePhotoRow } from './meal-photo.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const specificFoods = { '魚': ['salmon','mackerel','tuna'], '汁物': ['mext-17050','mext-18005'], '鶏肉・鴨肉': ['grilled-chicken','chicken'], '麺': ['udon','soba','pasta'], '卵': ['egg','boiled-egg','mext-12021'], '豆腐': ['silken-tofu','firm-tofu'] };
@@ -21,15 +21,17 @@ function letterboxedPixels(image) {
 export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', formActions, onSave }) {
   const catalog = photoCatalog(foods, PHOTO_FOODS);
   let options = groupedFoodOptions(catalog);
+  const addChoices = '<option value="">食品を選ぶ</option><option value="-1">料理名を直接入力</option>';
   host.innerHTML = `<div class="photo-source"><button type="button" class="button button-primary" data-pick="camera">カメラで撮る</button><button type="button" class="button button-light" data-pick="album">写真を選ぶ</button></div>
     <input hidden type="file" id="meal-camera" accept="image/*" capture="environment"><input hidden type="file" id="meal-album" accept="image/*">
     <p class="field-help">写真はこの端末で解析し、画面を閉じると破棄します。解析用データは約25 MBです。</p>
     <img class="photo-preview" alt="選んだ食事の写真" hidden>
     <p class="photo-status" role="status" aria-live="polite"></p>
+    <button type="button" class="text-button" data-photo-manual hidden>解析を待たずに手入力</button>
     <form id="meal-photo-form" hidden>
       <h3>今回食べたもの</h3><p class="field-help">食品と量を確認してください。個数は写真からの候補、重さやひと皿の量は食品の基準量です。</p>
       <div data-photo-rows></div>
-      <label class="field">食品を追加<select data-photo-add><option value="">食品を選ぶ</option><option value="-1">料理名を直接入力</option>${options}</select></label>
+      <label class="field">食品を追加<select data-photo-add>${addChoices}${options}</select></label>
       <details class="food-details"><summary>食材をグラムで追加</summary><div data-ingredient-picker></div></details>
       <div data-photo-totals aria-live="polite"></div>
       ${mealSlotField}<details class="food-details"><summary>記録日</summary>${dateFields}</details>
@@ -37,6 +39,7 @@ export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', fo
     </form>`;
   const form = host.querySelector('form'), list = host.querySelector('[data-photo-rows]');
   const status = host.querySelector('.photo-status'), preview = host.querySelector('img');
+  const manual = host.querySelector('[data-photo-manual]');
   let rows = [], generation = 0, worker = null, timeout = null, imageUrl = '';
   const ingredientHost = host.querySelector('[data-ingredient-picker]');
   mountIngredientPicker(ingredientHost, { label: '今回の食事に追加', foods: catalog,
@@ -45,7 +48,7 @@ export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', fo
       if (index === -1) {
         index = catalog.push(food) - 1;
         options = groupedFoodOptions(catalog);
-        form.querySelector('[data-photo-add]').add(new Option(food.name + ' · ' + food.amount, String(index)));
+        form.querySelector('[data-photo-add]').innerHTML = addChoices + options;
       }
       rows.push({ label: '', name: food.name, index, portions: 1 });
       renderRows(); ingredientHost.closest('details').open = false;
@@ -88,6 +91,7 @@ export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', fo
     releaseWorker();
     rows = initialPhotoRows(items, catalog, FOODS, PHOTO_FOODS);
     status.textContent = message;
+    manual.hidden = true;
     form.hidden = false;
     renderRows();
   }
@@ -95,16 +99,20 @@ export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', fo
     const active = ++generation;
     releaseWorker(); releaseImage();
     rows = []; form.hidden = true;
+    manual.hidden = true;
     if (file.size > 32 * 1024 * 1024 || (file.type && (!file.type.startsWith('image/') || file.type === 'image/svg+xml'))) {
       review('32 MB以下の食事写真を選んでください。食品を手動でも追加できます。'); return;
     }
-    imageUrl = URL.createObjectURL(file);
-    const image = new Image(); image.src = imageUrl;
+    const url = URL.createObjectURL(file);
+    imageUrl = url;
+    const image = new Image(); image.src = url;
     status.textContent = '写真を読み込み中…';
+    manual.hidden = false;
     try {
       await image.decode();
+      if (imageUrl !== url) return;
+      preview.src = url; preview.hidden = false;
       if (active !== generation) return;
-      preview.src = imageUrl; preview.hidden = false;
       const pixels = letterboxedPixels(image);
       status.textContent = 'この端末で写真を解析中…';
       worker = new Worker(new URL('./meal-photo-worker.js', import.meta.url), { type: 'module' });
@@ -124,6 +132,10 @@ export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', fo
       if (active === generation) review('この写真を解析できませんでした。JPEGなどの写真を選び直すか、食品を追加してください。');
     }
   }
+  manual.addEventListener('click', () => {
+    review('写真を見ながら、食べた食品と量を入力してください。');
+    form.querySelector('[data-photo-add]').focus();
+  });
   host.addEventListener('click', e => {
     const picker = e.target.closest('[data-pick]');
     if (picker) host.querySelector('#meal-' + picker.dataset.pick).click();
@@ -145,11 +157,14 @@ export function mountMealPhoto(host, { foods, dateFields, mealSlotField = '', fo
       (list.lastElementChild.querySelector('[data-field=name]') || list.lastElementChild.querySelector('[data-field=amount]')).focus();
     } else if (field.dataset.field === 'food') {
       const i = Number(field.closest('[data-row]').dataset.row);
-      rows[i].index = Number(field.value); rows[i].portions = 1;
+      rows[i] = updatePhotoRow(rows[i], 'food', field.value);
       renderRows();
+      if (rows[i].portionChosen) status.textContent = '選んだ割合を変更後の食品に適用しました。「食べた量」で分量を確認できます。';
       (list.children[i].querySelector('[data-field=name]') || list.children[i].querySelector('[data-field=food]')).focus();
     } else if (field.dataset.field === 'amount') {
-      rows[Number(field.closest('[data-row]').dataset.row)].portions = Number(field.value); refreshTotals();
+      const i = Number(field.closest('[data-row]').dataset.row);
+      rows[i] = updatePhotoRow(rows[i], 'amount', field.value);
+      refreshTotals();
     }
   });
   host.addEventListener('input', e => {

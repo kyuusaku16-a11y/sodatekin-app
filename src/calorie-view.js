@@ -11,8 +11,8 @@ export function calorieComparison({ value, missing }, target) {
   const qualifier = kcal !== null && missing ? '（入力分）' : '';
   if (target === null) return `<strong>${total}${kcal === null ? '' : ` <small>kcal${qualifier}</small>`}</strong>`;
   let difference = '';
-  if (kcal !== null) {
-    difference = kcal <= target ? `あと ${num(target - kcal)}` : `目安を ${num(kcal - target)} kcal 超えました`;
+  if (kcal !== null && !missing) {
+    difference = kcal <= target ? `あと ${num(target - kcal)} kcal` : `目安より +${num(kcal - target)} kcal`;
   }
   return `<strong>${total}<small>${qualifier} / ${num(target)} kcal</small></strong> ${difference ? `<span>${difference}</span>` : ''}`;
 }

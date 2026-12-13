@@ -1,5 +1,7 @@
 /* These layouts use BODYARC's type scale, journal rule, palette and existing controls. */
 .entry-composer, .entry-shelf { min-width:0 }
+.entry-draft-date .field { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.entry-draft-date .field input { width:auto; max-width:100%; margin:0; }
 .entry-composer { margin-top:10px }
 .entry-composer .food-search { display:flex; width:100%; height:52px; margin:0; padding:0 5px 0 13px; gap:9px; border:1px solid var(--line); border-radius:11px; background:var(--bg) }
 .entry-composer .food-search:focus-within { border-color:var(--medal-ribbon) }
@@ -32,12 +34,15 @@
 .entry-rail { display:flex; overflow:auto hidden; gap:8px; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none; padding:3px 2px; cursor:grab }
 .entry-rail::-webkit-scrollbar { display:none }
 .entry-rail.dragging { scroll-snap-type:none; cursor:grabbing }
-.entry-rail button { scroll-snap-align:start; min-width:0; flex:0 0 clamp(110px,43%,190px); display:grid; align-content:center; text-align:left; gap:3px; padding:9px 11px; min-height:60px; border-radius:10px; background:var(--bg); border:1px solid transparent; user-select:none; -webkit-user-select:none }
+.entry-rail button { scroll-snap-align:start; min-width:0; flex:0 0 clamp(110px,43%,190px); display:grid; align-content:start; text-align:left; gap:3px; padding:9px 11px; min-height:60px; border-radius:10px; background:var(--bg); border:1px solid transparent; user-select:none; -webkit-user-select:none }
 .entry-rail button:focus-visible { outline-offset:-3px }
-.entry-rail b { font-size:calc(14 * var(--type-unit)); line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.entry-rail b { font-size:calc(14 * var(--type-unit)); line-height:1.45; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-break:strict }
 .entry-rail small { font-size:calc(12 * var(--type-unit)); line-height:1.5; color:var(--text-muted) }
 .entry-rail button[aria-pressed=true] { background:color-mix(in srgb, var(--medal-ribbon) 10%, var(--surface)); border-color:var(--medal-ribbon) }
 #entry-save { width:100%; margin:15px 0 5px; min-height:48px; font-weight:650; font-size:calc(16 * var(--type-unit)) }
+#entry-save.entry-save-quiet { background:transparent; color:var(--text-muted); border:1px dashed var(--line); font-weight:500; font-size:calc(14 * var(--type-unit)) }
+.entry-pick { flex:none; display:flex; flex-direction:column; align-items:center; gap:1px; color:var(--text-muted) }
+.entry-match .entry-pick small { font-size:calc(10 * var(--type-unit)); line-height:1.2 }
 #entry-save:disabled { background:var(--accent-soft); color:var(--text-muted); opacity:1; border-color:transparent }
 .entry-management > summary { min-height:44px; align-content:center; cursor:pointer }
 #entry-detail-form .food-nutrition-fields { margin-block:12px }
@@ -76,13 +81,13 @@
 
 @media (max-width: 760px) {
   html.has-meal-dock {
-    --mobile-bottom-space: calc(var(--meal-dock-height, 106px) + 16px);
+    --mobile-bottom-space: calc(var(--mobile-nav-height, 106px) + 16px);
     --timer-bottom: var(--mobile-bottom-space);
     scroll-padding-bottom: var(--mobile-bottom-space);
   }
   .has-meal-dock .sidebar {
     inset: auto 0 0;
-    padding: 0 max(10px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    padding: 0 max(var(--nav-gutter), env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(var(--nav-gutter), env(safe-area-inset-left));
     border: 1px solid var(--line);
     border-bottom: 0;
     border-radius: 18px 18px 0 0;
@@ -133,6 +138,14 @@
   .has-meal-dock .sidebar .navigation { padding-block: 4px 0; }
   .has-meal-dock body:not(.has-rest-timer) .toast { bottom: var(--mobile-bottom-space); }
   .has-meal-dock:has(.has-rest-timer) { scroll-padding-bottom: var(--timer-clearance); }
-  html.meal-dock-typing { --mobile-bottom-space: 12px; }
-  .meal-dock-typing .sidebar { visibility: hidden; pointer-events: none; }
+  html.meal-dock-typing {
+    --mobile-bottom-space: calc(var(--meal-keyboard-inset, 0px) + var(--mobile-nav-height, 48px) + 8px);
+  }
+  .meal-dock-typing .sidebar { bottom:var(--meal-keyboard-inset, 0px); padding-bottom:0; }
+  .meal-dock-typing .sidebar .navigation { display:none; }
 }
+
+.entry-commit:has(#entry-save[hidden]) { display:none; }
+#entry-total { margin:10px 0 0; text-align:end; font-variant-numeric:tabular-nums; }
+#entry-total:not([hidden]) + #entry-save { margin-top:6px; }
+#entry-pending { margin:10px 0 0; overflow-wrap:anywhere; }

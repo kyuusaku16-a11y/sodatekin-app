@@ -2,6 +2,8 @@
 export const PROFILE_FIELDS = [
   { key: 'heightCm', label: '身長', unit: 'cm', min: 1, max: 300 },
   { key: 'weightKg', label: '体重', unit: 'kg', min: 1, max: 1000 },
+  // 目標体重は後から足した任意項目。旧データにキーがなければ未設定（null）として読む。
+  { key: 'goalKg', label: '目標体重', unit: 'kg', min: 20, max: 300 },
   { key: 'age', label: '年齢', unit: '歳', min: 10, max: 100, integer: true },
   { key: 'sex', label: '性別', options: { male: '男性', female: '女性', unspecified: '回答しない' } },
   { key: 'activity', label: '活動量', options: { low: '低い：座り仕事が多い', normal: 'ふつう：週に数回運動', high: '高い：毎日よく動く' } },

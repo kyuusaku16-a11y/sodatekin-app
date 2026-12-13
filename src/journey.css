@@ -235,18 +235,23 @@
 .chart-period [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 /* Month and view controls */
 .calendar-card { --accent:var(--calendar-accent); --accent-soft:var(--calendar-part-fill); padding:20px; }
-.calendar-card .calendar-month-title { display:grid; grid-template-columns:auto auto; align-items:baseline; gap:0 12px; color:var(--text); letter-spacing:0; line-height:1.2; }
+.calendar-heading-copy { display:flex; flex-wrap:wrap; align-items:flex-end; gap:4px 12px; min-width:0; max-width:100%; }
+.calendar-month-choice { position:relative; }
+.calendar-month-choice select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.calendar-month-choice:has(select:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
+.calendar-card .calendar-month-title { display:grid; margin:0; color:var(--text); letter-spacing:0; line-height:1.2; }
 .calendar-year { grid-column:1/-1; font-size:calc(13 * var(--type-unit)); color:var(--text-muted); font-weight:550; }
 .calendar-month-value { font:650 calc(38 * var(--type-unit))/1.15 var(--font-ui); letter-spacing:-.055em; }
 .calendar-month-value > span { margin-left:3px; font-size:.56em; }
-.calendar-month-title small { color:var(--text-muted); font-size:calc(13 * var(--type-unit)); white-space:nowrap; }
-.calendar-month-title strong { color:var(--text); font-weight:650; }
+.calendar-month-value .icon { vertical-align:middle; margin-left:3px; width:15px; height:15px; transform:rotate(90deg); color:var(--text-muted); }
+.calendar-count { padding-bottom:3px; color:var(--text-muted); font-size:calc(13 * var(--type-unit)); }
+.calendar-count strong { color:var(--text); font-weight:650; white-space:nowrap; }
 .month-nav { align-items:center; gap:0; }
 .month-nav button { min-width:44px; background:transparent; touch-action:manipulation; }
 .month-nav [data-id="current"] { color:var(--accent); font-weight:650; font-size:calc(14 * var(--type-unit)); }
 .month-nav .icon { width:17px; height:17px; }
 .calendar-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0 10px; margin-top:14px; }
-.calendar-views { display:inline-grid; grid-template-columns:repeat(3,minmax(0,1fr)); max-width:100%; padding:2px; background:var(--bg); border-radius:10px; }
+.calendar-views { display:inline-grid; grid-template-columns:repeat(4,minmax(0,1fr)); max-width:100%; padding:2px; background:var(--bg); border-radius:10px; }
 .calendar-views button { min-width:44px; min-height:44px; padding:2px 10px; border-radius:8px; color:var(--text-muted); font-size:calc(14 * var(--type-unit)); }
 .calendar-views button[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); font-weight:700; }
 .calendar-toolbar .chart-jump { min-height:44px; padding-inline:0; font-size:calc(13 * var(--type-unit)); color:var(--text-muted); }
@@ -398,3 +403,21 @@
 .record-badge .icon,.background-reward .icon { width:17px; height:17px; flex:none; }
 
 .background-reward small { display:block; color:var(--text-muted); font-size:calc(11 * var(--type-unit)); font-weight:500; }
+
+.calendar-disclosure { padding:0 16px; }
+.calendar-disclosure > summary {
+  display:flex; align-items:center; gap:8px; min-height:52px; cursor:pointer;
+  font-size:calc(18 * var(--type-unit)); font-weight:700; list-style:none;
+}
+.calendar-disclosure > summary::-webkit-details-marker { display:none; }
+.calendar-disclosure > summary::after {
+  content:""; margin-inline-start:auto; margin-inline-end:3px; width:8px; height:8px;
+  border:solid var(--text-muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+.calendar-disclosure[open] > summary::after { transform:rotate(225deg); }
+.calendar-disclosure > summary span { color:var(--text-muted); font-size:calc(13 * var(--type-unit)); font-weight:500; }
+.calendar-disclosure[open] { padding-bottom:16px; }
+.calendar-disclosure .chart-actions, .growth-facing { display:flex; justify-content:flex-end; }
+.calendar-disclosure > .comparison-card { border:0; box-shadow:none; margin:0; padding:0; }
+
+.calendar-meal-count { font-size:calc(12 * var(--type-unit)); color:var(--text-muted); font-variant-numeric:tabular-nums; }

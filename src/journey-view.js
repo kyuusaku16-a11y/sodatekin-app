@@ -4,6 +4,8 @@ import { dayNumber, isPaused, shiftDate, today } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
 import { pageTitle } from './home-view.js';
 import { weightChartSVG } from './weight-chart.js';
+import { mealSlotLabel } from './meal-diary.js';
+import { portionLabel } from './foods.js';
 import { notebookPages } from './training-notebook.js';
 import { notebookShelf } from './training-notebook-view.js';
 import { comparisonAt } from './comparison.js';
@@ -23,6 +25,24 @@ const fullDate = date => `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月${
 const dayWithWeekday = new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric', weekday:'short', timeZone:'Asia/Tokyo' });
 export const calendarDayLabel = day => dayWithWeekday.format(new Date(day + 'T00:00:00Z'));
 const number = n => new Intl.NumberFormat('ja-JP').format(n);
+
+export function historySearchText(record, exercise = null) {
+  const { date, kind, memo = '' } = record;
+  const dates = `${date} ${date.replaceAll('-', '/')} ${date.slice(0, 4)}/${shortDate(date)} ${fullDate(date)}`;
+  let detail;
+  if (kind === 'workout') {
+    const weight = record.weight != null ? `${record.weight}kg` : exercise?.usesWeight ? '重量未入力' : '';
+    detail = `筋トレ ${exercise ? exerciseDisplayName(exercise) : ''} ${record.count}${exercise?.unit || '回'} ${record.sets}セット ${weight}`;
+  } else if (kind === 'food') {
+    const kcal = record.kcal == null ? 'カロリー未入力' : `${Math.round(record.kcal * (record.portions ?? 1))}kcal`;
+    detail = `食事 ${mealSlotLabel(record.mealSlot)} ${record.name} ${portionLabel(record.amount, record.portions) || ''} ${kcal}`;
+  } else if (kind === 'weight') {
+    detail = `体重 ${record.kg}kg ${record.kg.toFixed(1)}kg`;
+  } else {
+    detail = '休養';
+  }
+  return `${detail} ${memo} ${dates}`;
+}
 
 export function dayHistoryScrollOffset(button, headerBottom, dialogBottom, noticeTop = button.top) {
   if (button.bottom > dialogBottom) return button.bottom - dialogBottom;
@@ -84,12 +104,13 @@ export function journeyPeek(journey) {
   return `<button class="journey-peek" data-action="journey-peek" data-id="memories">${icon('history')}<span><strong>ふたりのあゆみ</strong><small>${last ? `${shortDate(last.date)}　${esc(last.title)}` : '最初の記録が、ここに残ります。'}</small></span>${icon('chevron')}</button>`;
 }
 
-function weightSection(weights, date, range) {
+function weightSection(weights, date, range, goalKg = null) {
   const hasMeasurement = weights.some(row => row.date <= date);
   const controls = hasMeasurement
     ? `<div class="chart-period" role="group" aria-label="表示期間">${[30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}" aria-controls="weight-chart-content">${value === 'all' ? '全期間' : value + '日'}</button>`).join('')}</div>`
     : '<button type="button" class="button button-primary" data-action="weight-entry">最初の体重を記録</button>';
-  return `<section class="journey-diet-card" id="weight-chart-panel" aria-labelledby="weight-chart-title"><div class="diet-card-heading"><h2 id="weight-chart-title" tabindex="-1">体重グラフ</h2>${controls}</div><div id="weight-chart-content">${weightChartSVG(weights, date, range)}</div></section>`;
+  return `<details class="journey-diet-card calendar-disclosure" id="weight-chart-panel" data-journey-section="chart"><summary id="weight-chart-title">体重グラフ</summary>
+    <div class="chart-actions">${controls}</div><div id="weight-chart-content">${weightChartSVG(weights, date, range, { goalKg })}</div></details>`;
 }
 
 const shortPart = { chest:'胸', back:'背', shoulders:'肩', arms:'腕', abs:'腹', glutes:'尻', thighs:'脚', calves:'脚' };
@@ -143,11 +164,26 @@ export function calendarTrainingDetails(state, day, today) {
     return `<div class="calendar-routine"><h3>${esc(routine.name)}</h3><p>${parts}</p>
       <ol>${exercises.map(ex => `<li>${esc(exerciseDisplayName(ex))}</li>`).join('')}</ol></div>`;
   }).join('');
-  const heading = day === today ? '<p class="calendar-plan-heading">予定のメニュー</p>' : '';
-  return { recorded, plans: plans ? `<section class="calendar-plans" aria-label="予定のメニュー">${heading}${plans}</section>` : '' };
+  const heading = day === today ? '<p class="calendar-plan-heading">予定のルーティン</p>' : '';
+  return { recorded, plans: plans ? `<section class="calendar-plans" aria-label="予定のルーティン">${heading}${plans}</section>` : '' };
 }
 
-const calendarViews = { all:'すべて', workout:'筋トレ', weight:'体重' };
+const calendarViews = { all:'すべて', food:'食事', workout:'筋トレ', weight:'体重' };
+
+function monthChoices(state, date, month, view) {
+  const current = date.slice(0, 7);
+  const months = new Set([current, month]);
+  const include = day => { if (day <= date) months.add(day.slice(0, 7)); };
+  for (const [kind, rows] of [['food',state.meals], ['workout',state.workouts], ['weight',state.weights]]) {
+    if (view === 'all' || view === kind) for (const row of rows) include(row.date);
+  }
+  if (view === 'all') for (const day of state.restDays) include(day);
+  if (months.size === 1) return '';
+  return `<select id="calendar-month-picker" aria-label="表示する月を選ぶ" aria-controls="calendar-grid">${[...months].sort().reverse().map(value => {
+    const [year, number] = value.split('-').map(Number);
+    return `<option value="${value}"${value === month ? ' selected' : ''}>${year}年${number}月${value === current ? '（今月）' : ''}</option>`;
+  }).join('')}</select>`;
+}
 
 function calendarPlanLink(day, routines, today, month) {
   const label = day === today ? '今日の予定' : month === today.slice(0, 7) ? '次の予定' : 'この月の最初の予定';
@@ -161,10 +197,18 @@ function calendarSection(state, date, month, view) {
   const [year, monthNumber] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
   const through = date < last ? date : last;
-  const days = recordKindsByDate(state, first, through);
-  const weights = new Map(state.weights.filter(row => row.date >= first && row.date <= through).map(row => [row.date, row.kg]));
-  const rests = new Set(state.restDays);
-  const trainingDays = calendarWorkouts(state, first, last, date);
+  const showWeight = view === 'all' || view === 'weight';
+  const showTraining = view === 'all' || view === 'workout';
+  const days = showTraining ? recordKindsByDate(state, first, through) : new Map();
+  const weights = new Map(showWeight ? state.weights.filter(row => row.date >= first && row.date <= through).map(row => [row.date, row.kg]) : []);
+  const mealCounts = new Map();
+  if (view === 'food') {
+    for (const meal of state.meals) {
+      if (meal.date >= first && meal.date <= through) mealCounts.set(meal.date, (mealCounts.get(meal.date) || 0) + 1);
+    }
+  }
+  const rests = new Set(view === 'all' ? state.restDays : []);
+  const trainingDays = showTraining ? calendarWorkouts(state, first, last, date) : new Map();
   const marks = {
     meal: [icon('meal', 'calendar-mark-meal'), '食事'],
     rest: [icon('moon', 'calendar-mark-rest'), '休養'],
@@ -179,14 +223,16 @@ function calendarSection(state, date, month, view) {
     if (view === 'all' && days.get(day)?.has('meal')) kinds.push('meal');
     if (view === 'all' && day <= date && (rests.has(day) || isPaused(state, day))) kinds.push('rest');
     for (const kind of kinds) visibleMarks.add(kind);
-    const training = view === 'weight' ? null : trainingDays.get(day);
+    const training = trainingDays.get(day);
+    const meals = mealCounts.get(day);
     if (!firstPlan && training?.routines.length) firstPlan = day;
-    const kg = view === 'workout' ? undefined : weights.get(day);
-    const continued = view === 'all' ? days.has(day) : kg !== undefined || !!training?.recorded.size;
+    const kg = showWeight ? weights.get(day) : undefined;
+    const continued = view === 'all' ? days.has(day) : kg !== undefined || !!training?.recorded.size || !!meals;
     const recorded = continued || (view === 'all' && day <= date && rests.has(day));
     const labels = kinds.map(kind => kind === 'rest' && !rests.has(day) ? '休養モード' : marks[kind][1]);
     if (training?.recorded.size) labels.push('筋トレ ' + partNames(training.recorded));
     if (training?.planned.size) labels.push('予定 ' + partNames(training.planned));
+    if (meals) labels.push('食事' + meals + '品');
     if (kg !== undefined) labels.unshift('体重' + kg.toFixed(1) + 'kg');
     const emptyLabel = day > date ? 'これから' : view === 'all' ? '記録なし' : calendarViews[view] + 'の記録なし';
     const label = `${calendarDayLabel(day)} ${labels.join('・') || emptyLabel}`;
@@ -197,7 +243,8 @@ function calendarSection(state, date, month, view) {
     const sameParts = actual && training.recorded.size === training.planned.size && [...training.planned].every(id => training.recorded.has(id));
     const plan = !actual || (view === 'workout' && !sameParts) ? calendarPartLabel(training?.planned, true) : '';
     const planCaption = plan && view === 'workout' ? '<small class="calendar-plan-caption" aria-hidden="true">予定</small>' : '';
-    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${symbols}${actual}${plan}${planCaption}${measurement}`;
+    const mealCount = meals ? `<span class="calendar-meal-count" aria-hidden="true">${meals}品</span>` : '';
+    const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${symbols}${actual}${plan}${planCaption}${measurement}${mealCount}`;
     const cell = recorded || training?.routines.length
       ? `<button type="button" class="calendar-date ${continued ? 'calendar-continued' : recorded ? 'calendar-rest' : 'calendar-planned'}" data-action="calendar-day" data-id="${day}" aria-label="${label}${training?.routines.length ? 'の内訳を開く' : 'の記録を開く'}"${current}>${face}</button>`
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
@@ -205,19 +252,21 @@ function calendarSection(state, date, month, view) {
   }).join('');
   const padding = '<li aria-hidden="true" role="presentation"></li>';
   const workoutDays = [...days.values()].filter(kinds => kinds.has('workout')).length;
-  const hasWorkouts = view !== 'weight' && workoutDays > 0;
+  const hasWorkouts = showTraining && workoutDays > 0;
   const hasPlans = !!firstPlan;
-  const [countLabel, count] = view === 'workout' ? ['実施日数', workoutDays] : view === 'weight' ? ['測定日数', weights.size] : ['続いた日', days.size];
-  const hasWeights = view !== 'workout' && weights.size > 0;
-  const hasEntries = hasWeights || hasWorkouts || (view === 'all' && (days.size > 0 || state.restDays.some(day => day >= first && day <= through)));
-  const emptyHint = view === 'workout' ? 'この月の筋トレの記録・予定はありません。' : view === 'weight' ? 'この月の体重の記録はありません。' : 'この月の記録はまだありません。';
+  const [countLabel, count] = view === 'workout' ? ['実施日数', workoutDays] : view === 'weight' ? ['測定日数', weights.size] : view === 'food' ? ['食事の記録日数', mealCounts.size] : ['続いた日', days.size];
+  const hasWeights = showWeight && weights.size > 0;
+  const hasEntries = hasWeights || hasWorkouts || mealCounts.size > 0 || (view === 'all' && (days.size > 0 || state.restDays.some(day => day >= first && day <= through)));
+  const emptyHint = view === 'workout' ? 'この月の筋トレの記録・予定はありません。' : view === 'weight' ? 'この月の体重の記録はありません。' : view === 'food' ? 'この月の食事の記録はありません。' : 'この月の記録はまだありません。';
   const legend = [
     hasWorkouts && '<span><i class="part-key" aria-hidden="true"></i>実施部位</span>',
     hasPlans && '<span><i class="part-key planned-key" aria-hidden="true"></i>予定部位</span>',
     hasWeights && '<span>体重（kg）</span>',
     ...Object.entries(marks).filter(([kind]) => visibleMarks.has(kind)).map(([, [mark, label]]) => `<span>${mark} ${label}</span>`),
   ].filter(Boolean).join('');
-  return `<section class="journey-diet-card calendar-card" data-view="${view}" aria-labelledby="calendar-month-title"><div class="diet-card-heading"><h2 id="calendar-month-title" class="calendar-month-title" aria-label="${year}年${monthNumber}月の${countLabel}　${count}日"><span class="calendar-year">${year}年</span><span class="calendar-month-value">${monthNumber}<span>月</span></span><small>${countLabel} <strong>${count}日</strong></small></h2><div class="month-nav" role="group" aria-label="表示する月">
+  const picker = monthChoices(state, date, month, view);
+  const visibleCount = view === 'food' ? '食事' : countLabel;
+  return `<section class="journey-diet-card calendar-card" data-view="${view}" aria-labelledby="calendar-month-title"><div class="diet-card-heading"><div class="calendar-heading-copy"><div class="calendar-month-choice"><h2 id="calendar-month-title" class="calendar-month-title" aria-label="${year}年${monthNumber}月の${countLabel}　${count}日"><span class="calendar-year">${year}年</span><span class="calendar-month-value">${monthNumber}<span>月</span>${picker ? icon('chevron') : ''}</span></h2>${picker}</div><small class="calendar-count">${visibleCount} <strong>${count}日</strong></small></div><div class="month-nav" role="group" aria-label="表示する月">
     <button type="button" data-action="calendar-month" data-id="prev" aria-label="前月" aria-describedby="calendar-month-title">${icon('chevron', 'calendar-prev')}</button>
     <button type="button" data-action="calendar-month" data-id="current" aria-label="今月に戻る" aria-describedby="calendar-month-title">今月</button>
     <button type="button" data-action="calendar-month" data-id="next" aria-label="次月" aria-describedby="calendar-month-title">${icon('chevron')}</button></div></div>
@@ -254,9 +303,9 @@ function artAlbumCard(days) {
   const cover = latest
     ? `<span class="album-cover earned" style="${albumThumbnail(earned.length - 1)}" role="img" aria-label="${latest.title}"></span>`
     : '<span class="album-cover first" aria-hidden="true"></span>';
-  return `<section class="journey-diet-card art-album"><div>${cover}</div><div>
-    <h2>ラウンジのひとこま</h2><p class="album-count">届いた原画 <b>${earned.length}</b> / ${ALBUM_ART.length}枚</p>
-    <p>${albumNextText(days, next)}</p><a href="${latest ? albumURL() : GALLERY_PATH + '?from=calendar#illustrations'}" target="_blank" rel="noopener">${latest ? '届いた原画を見る' : 'ラウンジ原画を見る'} ↗</a></div></section>`;
+  return `<details class="journey-diet-card calendar-disclosure" data-journey-section="art"><summary>ラウンジのひとこま<span>画集</span></summary>
+    <div class="art-album"><div>${cover}</div><div><p class="album-count">届いた原画 <b>${earned.length}</b> / ${ALBUM_ART.length}枚</p>
+    <p>${albumNextText(days, next)}</p><a href="${latest ? albumURL() : GALLERY_PATH + '?from=calendar#illustrations'}" target="_blank" rel="noopener">${latest ? '届いた原画を見る' : 'ラウンジ原画を見る'} <small>（新しいタブ）</small></a></div></div></details>`;
 }
 
 export function badgeCollection(badges) {
@@ -281,7 +330,7 @@ function weeklyPace(week, digest) {
 export function journeyPage(state, summary, journey, week, back = false, memoryLimit = 12, digest = null, trainingDays = [], { partGrid = '', before = null, compareBefore = false, date = today(), range = 30, month = date.slice(0, 7), calendarView = 'all' } = {}) {
   const overview = `<header class="journey-heading">${pageTitle('カレンダー', date)}</header>
     ${calendarSection(state, date, month, calendarView)}
-    ${weightSection(state.weights, date, range)}
+    ${weightSection(state.weights, date, range, state.settings?.profile?.goalKg ?? null)}
     ${continuitySection(state, date)}`;
   if (state.settings.recordsOnly) return overview + exerciseHistoryEntry(trainingDays, state) + weeklyPace(week, null);
   const baseline = comparisonAt(compareBefore && before ? 'before' : 'initial', summary, before);
@@ -292,16 +341,17 @@ export function journeyPage(state, summary, journey, week, back = false, memoryL
     ? `XPが最も多い部位は${leaders.map(p => p.name).join('・')}。累計 ${number(topXP)} XP`
     : '最初の筋トレで、鍛えた部位にXPが届きます。';
   return `${overview}
-    ${artAlbumCard(journey.days)}
+    <details class="journey-diet-card calendar-disclosure" data-journey-section="growth"><summary id="comparison-title">${esc(partnerNameOf(state.settings))}の成長</summary>
     <section class="comparison-card" aria-labelledby="comparison-title">
-      <div class="section-heading"><h2 id="comparison-title" tabindex="-1">${esc(partnerNameOf(state.settings))}の成長</h2><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
+      <div class="growth-facing"><button class="facing-button" data-action="compare-turn" aria-pressed="${back}">${icon('turn')}${back ? '正面を見る' : '後ろ姿を見る'}</button></div>
       ${before ? `<div class="home-comparison" role="group" aria-label="いまの姿と比較する時点を選ぶ">${[['initial', 'はじめ'], ['before', 'この記録の前']].map(([id, label]) => `<button type="button" data-action="journey-compare" data-id="${id}" aria-pressed="${baseline.mode === id}">${label}</button>`).join('')}</div>` : ''}
       <div class="comparison-pair"><figure><figcaption>${baseline.label}の姿<span>Lv.${baseline.level}</span></figcaption><div class="comparison-figure">${characterSVG(baseline.parts, { back, bodyType: state.settings.bodyType })}</div></figure><span class="compare-arrow" aria-hidden="true">→</span><figure class="current-figure"><figcaption>いまの姿<span>Lv.${summary.level}</span></figcaption><div class="comparison-figure">${characterSVG(summary.parts, { back, bodyType: state.settings.bodyType })}</div></figure></div>
       <p class="comparison-caption">総合レベル <strong>Lv.${summary.level}</strong> · 次のレベルまで ${number(RULES.totalXP - summary.progress)} XP · 一緒に鍛えた日 累計${summary.workoutDays}日</p>
       <p class="comparison-caption">${growthCaption}</p>
       <div class="comparison-foot"><span>同じ大きさ・同じ向きで比較しています。</span><button class="text-button" data-action="preview">成長イメージを試す →</button></div>
     </section>
-    ${partGrid}
+    ${partGrid}</details>
+    ${artAlbumCard(journey.days)}
     <details class="partner-archive" data-journey-section="archive"><summary>相棒との記録</summary>
     <div class="archive-links"><button type="button" class="text-button" data-action="weekly-digest">今週の記録</button></div>
     ${weeklyPace(week, digest)}

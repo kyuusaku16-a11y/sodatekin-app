@@ -95,7 +95,9 @@ export function servingMillilitres(food) {
 }
 
 export function parseServingWeight(input) {
-  const text = String(input ?? '').trim().normalize('NFKC');
+  let text = String(input ?? '').trim().normalize('NFKC');
+  if (/^\d{1,3}(?:,\d{3})+(?:\.\d)?$/.test(text)) text = text.replaceAll(',', '');
+  else text = text.replace(',', '.');
   if (!/^(?:\d+(?:\.\d)?|\.\d)$/.test(text)) return null;
   const grams = Number(text);
   return grams >= 0.1 && grams <= 1000 ? grams : null;

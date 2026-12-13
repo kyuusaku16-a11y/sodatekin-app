@@ -2,19 +2,25 @@ const compact = matchMedia('(max-width: 760px)');
 const root = document.documentElement;
 const viewport = window.visualViewport;
 let dock = null;
+let observedNav = null;
 let lastSlot;
 
 const sizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-  if (dock) root.style.setProperty('--meal-dock-height', dock.offsetHeight + 'px');
+  if (observedNav) root.style.setProperty('--mobile-nav-height', observedNav.offsetHeight + 'px');
 });
 
-function observeDock(next) {
-  if (next === dock) return;
+function observeDock(next, nav) {
+  if (next === dock && nav === observedNav) return;
   sizeObserver?.disconnect();
   dock = next;
+  observedNav = nav;
   root.classList.toggle('has-meal-dock', Boolean(dock));
-  if (dock) sizeObserver?.observe(dock);
-  else root.style.removeProperty('--meal-dock-height');
+  if (observedNav) sizeObserver?.observe(observedNav);
+  else root.style.removeProperty('--mobile-nav-height');
+  if (!dock) {
+    root.style.removeProperty('--meal-keyboard-inset');
+    root.classList.remove('meal-dock-typing');
+  }
 }
 
 export function mountMealDock() {
@@ -34,7 +40,7 @@ export function mountMealDock() {
     heading.textContent = heading.dataset.pageTitle;
   }
   if (group?.contains(active) && active !== document.activeElement) active.focus({preventScroll: true});
-  observeDock(attach ? sidebar : null);
+  observeDock(attach ? sidebar : null, compact.matches ? sidebar : null);
   if (attach && lastSlot && lastSlot !== selected.dataset.id) {
     const previous = group.querySelector(`[data-id="${lastSlot}"]`);
     if (previous) {
@@ -53,21 +59,27 @@ const editor = 'textarea, [contenteditable="true"], input:is(:not([type]),[type=
 let lastWidth = window.innerWidth;
 let restingHeight = viewport?.height ?? window.innerHeight;
 function updateKeyboard() {
+  if (!dock) return;
   const height = viewport?.height ?? window.innerHeight;
-  const editing = document.activeElement?.matches(editor);
-  if (!dock) {
-    root.classList.remove('meal-dock-typing');
-    return;
-  }
-  if (viewport && Math.abs(viewport.scale - 1) > 0.02) return;
-  if (!editing || lastWidth !== window.innerWidth) {
-    restingHeight = height;
-    lastWidth = window.innerWidth;
-  }
+  const editing = document.activeElement?.matches(editor) && document.activeElement.closest('.view-food');
+  const zoomed = viewport && Math.abs(viewport.scale - 1) > 0.02;
   const covered = Math.max(restingHeight, window.innerHeight) - height;
-  root.classList.toggle('meal-dock-typing', Boolean(dock && editing && covered > 110));
+  const typing = !zoomed && lastWidth === window.innerWidth && covered > 110 &&
+    (editing || (root.classList.contains('meal-dock-typing') && !document.querySelector('dialog[open]')));
+  root.classList.toggle('meal-dock-typing', Boolean(typing));
+  if (typing) {
+    const inset = Math.max(0, window.innerHeight - height - (viewport?.offsetTop || 0));
+    root.style.setProperty('--meal-keyboard-inset', inset + 'px');
+  } else {
+    root.style.removeProperty('--meal-keyboard-inset');
+    if (!zoomed && (!editing || lastWidth !== window.innerWidth)) {
+      restingHeight = height;
+      lastWidth = window.innerWidth;
+    }
+  }
 }
 viewport?.addEventListener('resize', updateKeyboard);
+viewport?.addEventListener('scroll', updateKeyboard);
 window.addEventListener('resize', updateKeyboard);
 document.addEventListener('focusin', updateKeyboard);
 document.addEventListener('focusout', () => requestAnimationFrame(updateKeyboard));

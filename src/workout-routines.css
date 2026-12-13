@@ -134,10 +134,11 @@
   .view-workout .page-footer { margin-top:auto; }
   .view-workout .workout-log { width:100%; padding-bottom:24px; }
   .workout-navigation {
-    display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"logo date" "modes timer";
+    display:grid; grid-template-columns:minmax(0,1fr) 44px; grid-template-areas:"heading heading" "modes timer";
     align-items:center; gap:12px 8px; margin-bottom:18px;
   }
   .workout-navigation .workout-log-heading { display:contents; }
+  .workout-navigation .page-title-row { display:flex; grid-area:heading; }
   .workout-navigation .workout-log-heading h1 {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
@@ -160,10 +161,15 @@
     padding:16px clamp(12px,4vw,20px); background:var(--surface); border-radius:18px;
   }
   .favorite-picker, .favorite-choice { display:block; }
-  .favorite-choice { position:relative; }
+  .favorite-choice { position:relative; border-radius:6px; }
+  .favorite-name {
+    display:block; align-content:center; min-height:44px; padding:2px 28px 2px 0;
+    font-size:calc(26 * var(--type-unit)); font-weight:700; line-height:1.35; overflow-wrap:anywhere;
+  }
+  .favorite-choice:has(select:focus-visible) { outline:2px solid currentColor; outline-offset:2px; }
   .favorite-picker select {
-    appearance:none; width:100%; min-height:44px; padding:2px 32px 2px 0; border:0;
-    background:transparent; color:var(--text); font-size:calc(26 * var(--type-unit)); font-weight:700;
+    position:absolute; inset:0; z-index:1; width:100%; height:100%; padding:0; opacity:0; cursor:pointer;
+    font-size:max(16px, 1rem);
   }
   .favorite-picker .icon { position:absolute; right:2px; top:50%; width:18px; height:18px; transform:translateY(-50%) rotate(90deg); pointer-events:none; }
   .favorite-workspace .quick-set-grid { grid-template-columns:minmax(0,1fr); }
@@ -219,4 +225,41 @@
     .favorite-workspace .set-weight-field { width:auto; justify-self:center; border:0; padding:0; }
     .favorite-workspace .set-weight-field input { max-width:7ch; }
   }
+}
+.routine-order li.routine-order-empty { counter-increment: none; color: var(--text-muted); padding: 10px 0; }
+.routine-order li.routine-order-empty::before { content: none; }
+
+.routine-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.routine-help { display: flex; justify-content: flex-end; margin-top: 8px; }
+.routine-caption-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px; }
+.routine-caption-row .routine-caption { margin: 0; }
+
+/* 作成ダイアログの選択欄を、名前欄と同じ大きさ・枠・角丸に揃える */
+#routine-form .field select { display:block; width:100%; min-height:48px; margin-top:6px; padding:6px 10px; font-size:calc(16 * var(--type-unit)); font-weight:500; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:10px; }
+
+/* 上部タブは1語を2行に割らない。狭い画面では文字を少し小さくして1行に収める */
+.workout-navigation .workout-modes button { white-space:nowrap; }
+@media (max-width: 360px) {
+  .workout-navigation .workout-modes button { font-size:calc(13 * var(--type-unit)); padding-inline:1px; letter-spacing:-.02em; }
+}
+
+@media (max-width:760px) {
+  .workout-navigation .workout-toolbar { container: workout-tabs / inline-size; min-width:0; font-size:1rem; }
+  @container workout-tabs (max-width:13em) {
+    .workout-navigation .workout-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .workout-navigation .workout-modes button { min-width:0; white-space:normal; line-height:1.35; text-wrap:balance; }
+  }
+}
+
+.routine-overview { container-type: inline-size; }
+@container (max-width: 18rem) {
+  .routine-week { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+.routine-add-match, .favorite-picked .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.routine-add-match { margin-bottom: 10px; }
+.favorite-picked { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 10px; }
+#routine-form { container-type: inline-size; }
+@container (max-width: 16rem) {
+  .routine-order li[data-exercise-id] { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
+  .routine-order li[data-exercise-id] > div { grid-column: 2; }
 }

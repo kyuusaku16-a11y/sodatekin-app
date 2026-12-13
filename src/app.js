@@ -4,13 +4,13 @@ import { dailyPraise, dailyPraiseLine, earnedDayBadges } from './day-badges.js';
 import { menuPage as menuView } from './menu-view.js';
 import { openDayShare } from './day-share.js';
 import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-view.js';
-import { routineOverview, routineSession, routineEditor, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
+import { routineOverview, routineSession, routineEditor, bindRoutineExerciseSearch, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
 import { effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
-import { homeLogo, pageTitle, journalHeading, journalRule, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, homeMetrics } from './home-view.js';
-import { continuedDates, todayChecks } from './diet-summary.js';
-import { latestWeight, parseWeightText, upsertWeight, removeWeight } from './weights.js';
-import { refreshWeightEntry, refreshWeightStatus, weightReview } from './weight-entry-view.js';
+import { homeLogo, pageTitle, journalHeading, journalRule, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, homeMetrics, emptyTodayMessage } from './home-view.js';
+import { continuedDates, todayChecks, weightTrend } from './diet-summary.js';
+import { latestWeight, parseWeightText, upsertWeight, removeWeight, goalNote } from './weights.js';
+import { createWeightDrafts, startWeightEntry, refreshWeightEntry, refreshWeightStatus, weightChangeNote, renderWeightReview } from './weight-entry-view.js';
 import { weightChartSVG } from './weight-chart.js';
 import { xpSummaryLabel } from './xp-label.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
@@ -23,23 +23,24 @@ import { BREAKFAST, foodWithKcalOverride, mealNutrition, nutrientText, portionLa
 import { MEAL_SLOTS, mealSlotLabel, suggestedMealSlot, reusableMeals, previousMeal } from './meal-diary.js';
 import { mountMealPhoto } from './meal-photo-view.js';
 import { findIngredients } from './ingredients.js';
-import { mountIngredientPicker } from './ingredient-picker.js';
+import { mountIngredientMeal, mountIngredientPicker } from './ingredient-picker.js';
 import { matchingFood, registerAndRecordFood } from './food-entry.js';
 import { officialFoodSource } from './food-products.js';
 import { foodSearchQuantity } from './food-search.js';
-import { FOOD_PAGE_SIZE, foodRecipeView, updateRecipePortion, singlePortionField, mountMeasuredPortion, foodGroup, foodFilters, foodMatches, foodSearchResults, dailyNutrition, loggedServingText, nutritionGrid, nutritionFields, foodFormValues, foodSetRows, portionField, portionPreview, mealEntryCard, mealSlotField, mountMealReuse } from './food-view.js';
+import { FOOD_PAGE_SIZE, mealDeleteNote, foodRecipeView, updateRecipePortion, singlePortionField, mountEditablePortion, mountMeasuredPortion, foodGroup, foodFilters, findFoodCandidates, foodSearchResults, dailyNutrition, loggedServingText, nutritionGrid, nutritionFields, foodFormValues, foodSetRows, portionField, portionPreview, mealEntryCard, mealSlotField, mountMealReuse } from './food-view.js';
 import { characterSVG, datedScaleIcon, icon, paintCharacters, recordMark } from './character.js';
 import { partShape, clampShape, SHAPE_ANCHORS, SHAPE_NAMES } from './character-mesh.js';
 import { recordFeedback, recentFeedback, returningExercise } from './companion.js';
 import { journeyOf, weekOf, newestHistoryFirst } from './journey.js';
 import { continuityReview, continuityText } from './continuity.js';
-import { badgeCollection, journeyPage, exerciseHistoryContent, dayHistoryScrollOffset, calendarDayLabel, calendarTrainingDetails } from './journey-view.js';
+import { badgeCollection, journeyPage, exerciseHistoryContent, dayHistoryScrollOffset, calendarDayLabel, calendarTrainingDetails, historySearchText } from './journey-view.js';
 import { createRestTimer } from './timer-view.js';
 import { offlineState, watchOffline, enableOffline, installApp, updateOffline, checkOfflineUpdate } from './offline.js';
 import { APP_VERSION } from './version.js';
 import { albumProgress, albumURL } from './album.js';
 import { dailySpirit } from './spirit.js';
 import { settingsOnlyChange, undoRecordWithSettings } from './record-context.js';
+import { lockedWrite } from './record-write-lock.js';
 import { captureComparison } from './comparison.js';
 import { PROFILE_FIELDS, emptyProfile, profileFromForm } from './profile.js';
 import { personalBests, personalBestLabel } from './personal-bests.js';
@@ -64,7 +65,7 @@ import { partProgressView } from './part-progress-view.js';
 import { workoutSetTotals, createWorkoutSetDraft, addWorkoutSetRow, removeWorkoutSetRow, makeWorkoutSetRecords, parseWorkoutWeight, previousDaySet, previousWorkoutSetSummary, createPreviousWorkoutSetDraft } from './workout-sets.js';
 import { groupTodayRecords, reviseWorkoutSet } from './today-log.js';
 import { workoutSetsView, readWorkoutSetDraft, focusWorkoutSetField, previousWorkoutSetsEntry } from './workout-sets-view.js';
-import { createWorkoutSetDraftStore } from './workout-set-drafts.js';
+import { createQuickSetDraftStore, createWorkoutSetDraftStore, quickSetRecordValues } from './workout-set-drafts.js';
 import { needsPersistence, requestPersistence, shouldSuggestInstall, shouldRemindBackup, isIOSSafari, dataSafetyAfterRestore } from './data-safety.js';
 import { readBackupFile, serializeBackup } from './backup.js';
 import { studioReactionBack, studioVisibleParts } from './studio-character.js';
@@ -105,7 +106,15 @@ function repeatedQuickTap(action, itemId) {
   quickTaps.set(key, now);
   return false;
 }
-let summary = derive(state);
+let summaryState = state, summaryDate = today(), summary = derive(state, summaryDate);
+function currentSummary(date = today()) {
+  if (summaryState !== state || summaryDate !== date) {
+    summary = derive(state, date);
+    summaryState = state;
+    summaryDate = date;
+  }
+  return summary;
+}
 let previewStages = null, previewBack = false, bodyTypeBack = false, bodyStageSplit = null;
 let lastDate = today();
 let comparisonBack = false, memoryLimit = 12, journeyCache = null;
@@ -126,7 +135,11 @@ function stopRecordCelebration(redraw = false) {
   celebrationPlayer.cancel(); recordReaction = null;
   if (wasPlaying) { activeParts = []; if (redraw && tab === 'home') render(); }
 }
-const workoutDrafts = createWorkoutSetDraftStore();
+let draftStorage;
+try { draftStorage = window.sessionStorage; } catch { /* In-memory input remains available. */ }
+const weightDrafts = createWeightDrafts(draftStorage);
+const workoutDrafts = createWorkoutSetDraftStore({ storage:draftStorage, state });
+const quickSetDrafts = createQuickSetDraftStore({ storage:draftStorage, state });
 let timerDraftExercise = null;
 let chosenWorkoutView = '', selectedRoutineId = '', routineDate = '';
 function currentWorkoutView() {
@@ -147,7 +160,16 @@ let calendarHistoryDay = null;
 let calendarHistoryView = 'all';
 let restoringQuickFocus = false;
 let historyFilters = { query: '', kind: '', from: '', to: '' };
-const matchesQuery = (text, query) => query.normalize('NFKC').toLowerCase().trim().split(/\s+/).every(word => text.normalize('NFKC').toLowerCase().includes(word));
+const historyTextByRow = new WeakMap();
+function matchesHistoryWords(row, words) {
+  if (!words.length) return true;
+  let text = historyTextByRow.get(row);
+  if (text === undefined) {
+    text = historySearchText(row, row.kind === 'workout' ? exById(row.exerciseId) : null).normalize('NFKC').toLowerCase();
+    historyTextByRow.set(row, text);
+  }
+  return words.every(word => text.includes(word));
+}
 function currentJourney() {
   const date = today();
   if (journeyCache?.state !== state || journeyCache.date !== date) journeyCache = { state, date, journey: journeyOf(state, date, summary), week: weekOf(state, date) };
@@ -179,14 +201,26 @@ function clearComparison() { receiptExpanded = false; stopRecordCelebration(); r
 
 function captureWorkoutDraft() {
   const form = $('#workout-sets-form');
-  if (!form || form.dataset.draftCleared || !exById(form.dataset.exercise)) return false;
+  if (!form || !$('#modal').open || form.dataset.draftCleared || !exById(form.dataset.exercise)) return false;
   workoutDrafts.put(readWorkoutSetDraft(form), state);
   return true;
 }
 function workoutDraftEntries() {
-  const drafts = workoutDrafts.list().filter(draft => exById(draft.exerciseId));
-  if (!drafts.length) return '';
-  return `<section class="workout-drafts" aria-label="入力途中の筋トレ"><p>入力の続き <small>まだ記録していません</small></p><div>${drafts.map(draft => button('workout-resume', `${esc(exerciseDisplayName(exById(draft.exerciseId)))} <span>${draft.rows.length}セットの下書き →</span>`, { id: draft.exerciseId, class: 'button button-light' })).join('')}</div></section>`;
+  const view = currentWorkoutView();
+  const activeFavorite = state.settings.favorites.includes(currentSetExercise) ? currentSetExercise : state.settings.favorites[0];
+  const visible = view === 'routines' ? routineById(selectedRoutineId)?.exerciseIds || []
+    : [view === 'catalog' ? selectedExercise : activeFavorite];
+  const singles = quickSetDrafts.list().filter(d => {
+    const visibleRoutine = view === 'routines' ? selectedRoutineId : view === 'catalog' && detachedQuickDraft?.exerciseId === d.exerciseId ? detachedQuickDraft.routineId : '';
+    return !(visible.includes(d.exerciseId) && (d.routineId || '') === (visibleRoutine || '')) &&
+      (d.routineId || !workoutDrafts.has(d.exerciseId));
+  });
+  const entries = [...workoutDrafts.list(), ...singles].filter(d => exById(d.exerciseId)).map(d => {
+    const count = d.rows?.length || 1;
+    const routine = d.routineId ? (routineById(d.routineId)?.name || '以前のルーティン') + ' · ' : '';
+    return `<button type="button" class="button button-light" data-action="${d.rows ? 'workout-resume' : 'quick-set-resume'}" data-id="${esc(d.exerciseId)}"${d.routineId ? ` data-routine-id="${esc(d.routineId)}"` : ''}>${esc(exerciseDisplayName(exById(d.exerciseId)))} <span>${esc(routine)}${!d.rows && d.date !== today() ? shortDate(d.date) + '入力 · ' : ''}${count}セットの下書き →</span></button>`;
+  });
+  return entries.length ? `<section class="workout-drafts" aria-label="入力途中の筋トレ"><p>入力の続き <small>未記録</small></p><div>${entries.join('')}</div></section>` : '';
 }
 function openPreviousWorkout(exerciseId) {
   try { workoutSetsModal(workoutDrafts.get(exerciseId) || createPreviousWorkoutSetDraft(state, exerciseId)); }
@@ -353,8 +387,8 @@ function partGrid() {
   }).join('')}</div><div class="status-summary"><span>今日 <b>+${num(summary.todayXP)}XP</b></span><span>一緒に鍛えて <b>${summary.workoutDays}日</b></span><span class="meal-indicator ${summary.mealBonus ? 'enabled' : ''}">${icon('meal')}${summary.mealBonus ? summary.todayWorkouts.length ? '食事ボーナス +10%' : '食事を記録済み' : '食事の記録なし'}</span></div></section>`;
 }
 // Keep the count and its weight together while another tab updates the training history.
-const quickSetDrafts = new Map();
 let currentSetExercise = '';
+let detachedQuickDraft = null;
 function selectSetCard(event) {
   const card = event.target.closest('.quick-set-grid .quick-set-card');
   if (card) activateSetCard(card);
@@ -365,7 +399,10 @@ function activateSetCard(card) {
   card.parentElement.querySelector('[data-current-set]')?.removeAttribute('data-current-set');
   card.setAttribute('data-current-set', '');
   const picker = card.closest('.favorite-exercises')?.querySelector('#favorite-exercise');
-  if (picker) picker.value = currentSetExercise;
+  if (picker) {
+    picker.value = currentSetExercise;
+    picker.parentElement.querySelector('.favorite-name').textContent = picker.selectedOptions[0].text;
+  }
 }
 function weightStep(reference) {
   // Imported weights may be more precise than the normal 0.1 kg entry step.
@@ -414,12 +451,15 @@ function quickSetCard(ex, inList = false, routine = null, active = currentSetExe
   const currentRecord = feedback?.current && ['workout', 'edit'].includes(feedback.kind) && todayRows.findLast(row =>
     feedback.recordIds?.includes(row.id) && (!routine || row.routineId === routine.id));
   const savedRows = savedSetRows(todayRows, todaySets, ex, currentRecord?.id);
-  const draft = !routine && workoutDrafts.get(ex.id);
+  const detached = !routine && inList && detachedQuickDraft?.exerciseId === ex.id ? detachedQuickDraft : null;
+  const draftRoutineId = routine?.id || detached?.routineId;
+  const draft = !routine && !detached && workoutDrafts.get(ex.id);
   const previous = !routine && last && !todaySets && !draft ? previousWorkoutSetSummary(state, ex.id) : null;
   const matched = last && !draft ? previousDaySet(state, ex.id, todaySets + 1) : null;
   const suggested = matched || last;
-  const pending = quickSetDrafts.get(ex.id);
-  const typed = pending?.date === today() ? pending : null;
+  const typed = quickSetDrafts.get(ex.id, draftRoutineId);
+  const inputDate = typed?.date || today();
+  const needsDate = inputDate !== today();
   const source = typed ? typed.source : suggested;
   const value = typed ? typed.count : source?.count ?? ex.count;
   const weight = typed ? typed.weight : source?.weight ?? '';
@@ -430,24 +470,27 @@ function quickSetCard(ex, inList = false, routine = null, active = currentSetExe
   const basis = changedSource ? '入力開始時' : matched ? `前回の${todaySets + 1}セット目` : '直前';
   const previousText = source ? `${basis}　${source.weight !== null ? `${source.weight}kg × ` : ''}${source.count}${unit}` : '';
   const routineSets = routine ? todayRows.filter(row => row.routineId === routine.id).reduce((n, row) => n + row.sets, 0) : 0;
-  const todayLink = routine ? (routineSets ? `<small class="routine-set-total">メニュー内 ${routineSets}セット</small>` : '') : todayRows.length > 1 ? button('today-workouts', `今日 ${todaySets}セット ›`, { id:ex.id, class:'set-today', label:`${name}の今日の記録を確認` }) : '';
-  const detailLabel = !last && ex.sets > 1 ? `${ex.sets}セット分を入力` : '詳細';
+  const todayLink = routine ? (routineSets ? `<small class="routine-set-total">このルーティンで ${routineSets}セット</small>` : '') : todayRows.length > 1 ? button('today-workouts', `今日 ${todaySets}セット ›`, { id:ex.id, class:'set-today', label:`${name}の今日の記録を確認` }) : '';
+  const detailLabel = !needsDate && !last && ex.sets > 1 ? `${ex.sets}セットまとめて入力` : '詳細';
   const details = routine ? '' : button('workout-form', detailLabel, { id:ex.id, class:'set-details', label:`${name}の${detailLabel}（セット数・日付・重さを変更できます）` });
   let controls;
   if (draft) {
     controls = savedRows + button('workout-resume', `${draft.rows.length}セットの入力を再開 ›`, { id:ex.id, class:'set-submit' });
   } else {
+    const submitLabel = needsDate ? '実施日を選んで記録' : `${todaySets + 1}セット目を記録`;
+    const dateNote = needsDate ? `<p class="set-reference"><time datetime="${inputDate}">${shortDate(inputDate)}</time>に入力した下書き · 未記録</p>` : '';
     const hasMultipleRows = !todaySets && previous?.copyable && previous.recordCount > 1;
     const repeat = routine ? '' : hasMultipleRows ? button('workout-previous-sets', `前回の${previous.sets}セットを確認 ›`, { id:ex.id, class:'set-repeat' })
       : last?.sets > 1 ? button('quick-workout', `前回の${last.weight !== null ? `${last.weight}kg × ` : ''}${last.count}${unit} × ${last.sets}セットをまとめて記録`, { id:ex.id, class:'set-repeat' }) : '';
     const weightField = showWeight ? `<label class="set-weight-field"><span class="active-weight-label" aria-hidden="true">${weightLabel}</span><input name="weight" type="text" inputmode="decimal" autocomplete="off" data-original="${source?.weight ?? ''}" aria-describedby="quick-weight-error-${ex.id}" aria-label="${esc(name)}の${weightLabel}（kg、任意）" value="${esc(weight)}" placeholder="任意"><span class="active-weight-unit" aria-hidden="true">kg</span></label>` : '';
     const labels = `<div class="set-column-labels"><span>セット</span>${showWeight ? `<span>${weightLabel} <small>kg</small></span>` : ''}<span>${measure}</span></div>`;
-    controls = `<div class="set-log-table${showWeight ? ' has-weight' : ''}">${!inList && !routine ? journalRule : ''}${savedRows}${labels}<form class="quick-set-form${showWeight ? ' with-weight' : ''}" data-exercise="${ex.id}" data-date="${today()}" ${routine ? `data-routine-id="${esc(routine.id)}"` : ''} data-source-id="${esc(source?.id ?? '')}">
-      <div class="current-set-row"><div class="set-ordinal"><b>${todaySets + 1}</b><span class="sr-only">セット目、入力中</span></div>${weightField}<div class="set-reps-field">
+    controls = `<div class="set-log-table${showWeight ? ' has-weight' : ''}">${!inList && !routine ? journalRule : ''}${savedRows}${detached ? '<p class="set-reference">ルーティンの変更前の下書きです。今回は種目単独で記録します。</p>' : ''}${dateNote}${labels}<form class="quick-set-form${showWeight ? ' with-weight' : ''}" data-exercise="${ex.id}" data-date="${inputDate}" ${routine ? `data-routine-id="${esc(routine.id)}"` : ''} data-draft-routine="${esc(draftRoutineId || '')}" data-source-id="${esc(source?.id ?? '')}">
+      <div class="current-set-row"><div class="set-ordinal"><b>${needsDate ? '–' : todaySets + 1}</b><span class="sr-only">${needsDate ? '実施日未選択' : 'セット目、入力中'}</span></div>${weightField}<div class="set-reps-field">
       <div class="set-stepper"><button type="button" data-action="count-down" data-id="${ex.id}" aria-label="${esc(name)}を${countStep(unit)}${unit}減らす">−</button>
       <label class="set-count"><input type="number" data-quick-count="${ex.id}" name="count" aria-label="${esc(name)}のできた${measure}" inputmode="numeric" min="1" max="86400" step="1" required value="${esc(value)}" placeholder="${measure}"><span>${unit}</span></label>
       <button type="button" data-action="count-up" data-id="${ex.id}" aria-label="${esc(name)}を${countStep(unit)}${unit}増やす">＋</button></div></div><label class="set-mark-target" for="save-set-${ex.id}" aria-hidden="true">${recordMark(false)}</label></div><output class="sr-only" aria-live="polite"></output>
-      <button type="submit" class="set-submit" id="save-set-${ex.id}" aria-label="${esc(name)}の今日の${todaySets + 1}セット目を記録">${todaySets + 1}セット目を記録</button>
+      <button type="submit" class="set-submit" id="save-set-${ex.id}" aria-label="${esc(name)}の${needsDate ? '' : '今日の'}${submitLabel}">${submitLabel}</button>
+      <button type="button" class="text-button quick-draft-reset" data-action="quick-set-reset"${typed ? '' : ' hidden'}>入力を戻す</button>
     </form></div>${showWeight ? `<p class="quick-weight-error" id="quick-weight-error-${ex.id}" hidden>重量は0〜2000kg、小数1桁までで入力してください。</p>` : ''}${repeat}`;
   }
   const referenceDate = inList && source?.date ? `<time datetime="${source.date}">${labelDate(source.date)}</time> · ` : '';
@@ -475,12 +518,30 @@ function validateQuickSet(form) {
   form.querySelector('[data-action=count-up]').disabled = count.valueAsNumber >= 86400;
   form.querySelector('[type=submit]').disabled = !count.validity.valid || Boolean(weight && !weight.validity.valid);
 }
-function updateQuickSet(form) {
-  const exerciseId = form.dataset.exercise, prior = quickSetDrafts.get(exerciseId);
+function readQuickSetDraft(form) {
+  const exerciseId = form.dataset.exercise, prior = quickSetDrafts.get(exerciseId, form.dataset.draftRoutine);
   const source = prior?.date === form.dataset.date ? prior.source : state.workouts.find(record => record.id === form.dataset.sourceId);
   const count = form.elements.count, weight = form.elements.weight;
-  quickSetDrafts.set(exerciseId, { date:form.dataset.date, source, count:count.value, weight:weight?.value ?? '' });
+  return {exerciseId, date:form.dataset.date, count:count.value, weight:weight?.value ?? '',
+    routineId:form.dataset.draftRoutine, source:source && {id:source.id, date:source.date, count:source.count, weight:source.weight ?? null}};
+}
+function updateQuickSet(form) {
+  quickSetDrafts.set(readQuickSetDraft(form));
+  form.querySelector('[data-action="quick-set-reset"]').hidden = false;
   validateQuickSet(form);
+}
+function quickSetDateModal(draft, routineId) {
+  const now = today(), ex = exById(draft.exerciseId);
+  const originalAllowed = withinInputWindow(draft.date, now);
+  const weight = parseWorkoutWeight(draft.weight, draft.source?.weight);
+  const detail = [routineById(routineId)?.name, exerciseDisplayName(ex), weight != null ? `${weight}kg × ${draft.count}${ex.unit}` : `${draft.count}${ex.unit}`, '1セット'].filter(Boolean).join(' · ');
+  openModal('どの日の筋トレですか？', detail, `<form id="quick-set-date-form" data-exercise="${esc(ex.id)}" data-draft-routine="${esc(draft.routineId || '')}" data-routine-id="${esc(routineId || '')}" data-review-date="${now}">
+    <p>入力日（${draft.date.replaceAll('-', '/')}）をまたいだ下書きです。実際に行った日を選んでください。</p>
+    ${!originalAllowed ? '<p class="field-help">入力日は記録できる期間（今日から7日前まで）の範囲外です。</p>' : ''}
+    ${errorField()}<div class="form-actions">
+    <button type="submit" name="date" value="${draft.date}" class="button button-light"${originalAllowed ? '' : ' disabled'}>入力日（${shortDate(draft.date)}）に記録</button>
+    <button type="submit" name="date" value="${now}" class="button button-light">今日（${shortDate(now)}）に記録</button>
+    ${button('close-modal', '下書きに戻る', { class:'button button-light' })}</div></form>`);
 }
 function recordText(r, inMealGroup = false) {
   if (r.kind === 'workout') {
@@ -489,7 +550,8 @@ function recordText(r, inMealGroup = false) {
   }
   if (r.kind === 'rest') return { title:'休養日の記録', detail:'ゆっくり整える日。' };
   if (r.kind === 'weight') return { title:r.name, detail:'' };
-  return { title:r.name, detail:inMealGroup ? loggedServingText(r, true) : mealSlotLabel(r.mealSlot) + ' · ' + mealDetail([r]) };
+  const serving = loggedServingText(r, inMealGroup || r.protein != null);
+  return { title:r.name, detail:inMealGroup ? serving : mealSlotLabel(r.mealSlot) + ' · ' + serving };
 }
 function recordsList(records, inMealGroup = false) {
   if (!records.length) return `<div class="empty-state">${icon('sprout')}<p>まだ、まっさらな1ページ。</p><span>記録すると、ここに積み重なっていきます。</span></div>`;
@@ -514,8 +576,12 @@ function homeRecordList(groups) {
     return button(workout ? 'home-workout-sets' : 'edit-record', copy, { id:workout ? r.exerciseId : r.id, class:'record-row home-record-link' });
   }).join('')}</div>`;
 }
+let historyState, historyRows;
 function allRecords() {
-  return [...state.weights.map(r => ({ ...r, kind: 'weight', name: `体重 ${r.kg.toFixed(1)}kg` })), ...state.workouts.map(r => ({ ...r, kind: 'workout' })), ...state.meals.map(r => ({ ...r, kind: 'food' })), ...state.restDays.map(date => ({ id: `rest:${date}`, date, createdAt: date, kind: 'rest' }))].sort(newestHistoryFirst);
+  if (historyState === state) return historyRows;
+  historyRows = [...state.weights.map(r => ({ ...r, kind: 'weight', name: `体重 ${r.kg.toFixed(1)}kg` })), ...state.workouts.map(r => ({ ...r, kind: 'workout' })), ...state.meals.map(r => ({ ...r, kind: 'food' })), ...state.restDays.map(date => ({ id: `rest:${date}`, date, createdAt: date, kind: 'rest' }))].sort(newestHistoryFirst);
+  historyState = state;
+  return historyRows;
 }
 function latestKg() {
   return latestWeight(state, today())?.kg;
@@ -546,14 +612,15 @@ function homeToday(weightResult) {
   const { lastDate, days } = currentJourney().journey;
   const weightStatus = state.settings.recordsOnly && weightResult ? `体重 ${weightResult.detail} を` : '体重を';
   const reward = rewardReceipt(weightResult) + (weightResult?.badge ? albumReceipt(weightResult.albumArt) : '');
-  const metrics = homeMetrics(todayChecks(state, date), summary.nutrition.kcal);
+  const lastWeight = latestWeight(state, date);
+  const metrics = homeMetrics(todayChecks(state, date), summary.nutrition.kcal, weightTrend(state.weights, date), currentCalorieTarget(), goalNote(lastWeight?.kg, state.settings.profile.goalKg), lastWeight);
   const rows = homeRecordList(groups.slice(0, 3)) + more;
   const calories = calorieCard(summary.nutrition, currentCalorieTarget(), summary.todayMeals.length);
   const log = metrics ? `${metrics}<details class="home-record-details" ${homeDetailsOpen ? 'open' : ''}>
     <summary>${summary.todayMeals.length ? '記録と栄養の内訳' : '記録の内訳'}<span>${groups.length}項目 ${icon('chevron')}</span></summary>${rows}${calories}</details>` : rows;
   return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録</h2><a href="#journey" class="text-button">${icon('calendar')}カレンダー</a></div>
-    ${groups.length ? log : '<p class="daily-empty"><span class="mobile-nav-hint">下のバー</span><span class="desktop-nav-hint">左のメニュー</span>から記録できます。</p>'}
-    ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${esc(weightStatus)}${weightResult.kind === 'edit' ? '更新しました' : '保存しました'}${dailyPraiseNote(weightResult.praise)}</span>${undo}</div>` : ''}
+    ${groups.length ? log : emptyTodayMessage({ returning: all.length > 0 && !continuedDates(state, date, shiftDate(date, -2)).length })}
+    ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${esc(weightStatus)}${weightResult.kind === 'edit' ? '更新しました' : '保存しました'}${weightChangeNote(state.weights, weightResult.recordIds?.[0])}${dailyPraiseNote(weightResult.praise)}</span>${undo}</div>` : ''}
     ${reward}${lastDate === date ? dayRecordWords(days) : ''}
     ${previous || history ? `<div class="home-history-links">${previous}${history}</div>` : ''}</section>`;
 }
@@ -592,7 +659,7 @@ function favoriteExercises() {
   const ids = state.settings.favorites;
   const selected = ids.includes(currentSetExercise) ? currentSetExercise : ids[0];
   const picker = ids.length > 1 ? `<label class="favorite-picker" for="favorite-exercise"><span class="sr-only">記録する種目</span>
-    <span class="favorite-choice"><select id="favorite-exercise">${ids.map(id => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(exerciseDisplayName(exById(id)))}</option>`).join('')}</select>${icon('chevron')}</span></label>` : '';
+    <span class="favorite-choice"><span class="favorite-name" aria-hidden="true">${esc(exerciseDisplayName(exById(selected)))}</span><select id="favorite-exercise">${ids.map(id => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(exerciseDisplayName(exById(id)))}</option>`).join('')}</select>${icon('chevron')}</span></label>` : '';
   return `<section class="favorite-exercises" aria-label="いつもの種目">
     <div class="favorite-workspace">${picker}<div class="quick-set-grid">${ids.map(id => quickSetCard(exById(id), false, null, id === selected)).join('')}</div></div>
     <div class="favorite-actions">${button('favorites', ids.length ? '種目を入れ替える' : 'いつもの種目を選ぶ', { class:'text-button', icon:'edit' })}${recordHelpButton()}</div></section>`;
@@ -601,16 +668,16 @@ function workoutPage() {
   const tools = `<div class="workout-heading-tools">${button('history','記録を見る',{class:'button button-light workout-history',icon:'history'})}${button('timer','タイマー',{class:'button button-light',icon:'timer',label:'休憩タイマー'})}</div>`;
   const heading = `<header class="workout-log-heading">${pageTitle('筋トレを記録')}${tools}</header>`;
   const view = currentWorkoutView();
-  const modes = [['favorites', 'いつもの種目'], ['catalog', '種目を探す'], ['routines', 'メニュー']];
+  const modes = [['favorites', 'いつもの種目'], ['catalog', '種目を探す'], ['routines', 'ルーティン']];
   const tabs = modes.map(([id, label]) => `<button type="button" data-action="workout-view" data-id="${id}" aria-pressed="${id === view}">${label}</button>`).join('');
   let picker;
   if (view === 'catalog') picker = workoutCatalog();
   else if (view === 'favorites') picker = favoriteExercises();
-  else if (routineById(selectedRoutineId)) picker = routineSession(routineById(selectedRoutineId), state, { esc, button, quickSetCard });
+  else if (routineById(selectedRoutineId)) picker = routineSession(routineById(selectedRoutineId), state, { esc, button, quickSetCard, help:recordHelpButton() });
   else {
-    picker = routineOverview({ state, date:routineDate || today(), today:today(), week:currentJourney().week.days, esc, button });
+    picker = routineOverview({ state, date:routineDate || today(), today:today(), week:currentJourney().week.days, esc, button, help:recordHelpButton() });
   }
-  return `<div class="workout-log"><div class="workout-navigation">${heading}<div class="workout-toolbar"><div class="workout-modes" role="group" aria-label="筋トレの入力方法">${tabs}</div></div></div>${workoutDraftEntries()}${view === 'favorites' ? '' : recordHelpButton()}${picker}</div>`;
+  return `<div class="workout-log"><div class="workout-navigation">${heading}<div class="workout-toolbar"><div class="workout-modes" role="group" aria-label="筋トレの入力方法">${tabs}</div></div></div>${workoutDraftEntries()}${view === 'catalog' ? recordHelpButton() : ''}${picker}</div>`;
 }
 function workoutCatalog() {
   const options = PARTS.map(part => `<option value="${part.id}" ${part.id === exercisePart ? 'selected' : ''}>${part.name}</option>`).join('');
@@ -629,7 +696,7 @@ function workoutCatalog() {
     const items = catalog.filter(ex => exerciseGroup(ex) === group.id);
     return `<details class="exercise-group" data-group="${group.id}"><summary data-action="toggle-exercise-group" data-id="${group.id}"><span class="group-icon">${icon(group.icon)}</span><span class="group-title"><strong>${group.name}</strong><small>${group.hint}</small></span><span class="group-count">${items.length}種目</span>${icon('chevron')}</summary><div class="exercise-group-items">${items.map(card).join('')}</div></details>`;
   });
-  return `<section class="workout-search" aria-label="種目を探す"><form id="exercise-search-form" class="exercise-search-controls" role="search"><label class="search-field">${icon('search')}<input id="exercise-search" type="search" enterkeyhint="search" placeholder="種目を検索" aria-label="種目・部位・器具を検索" value="${esc(exerciseQuery)}"></label><select id="exercise-part" aria-label="部位で絞り込む"><option value="">全部位</option>${options}</select></form>
+  return `<section class="workout-search" aria-label="種目を探す"><form id="exercise-search-form" class="exercise-search-controls" role="search"><label class="search-field">${icon('search')}<input id="exercise-search" type="search" enterkeyhint="search" placeholder="例：腕立て・ダンベル・おなか" aria-label="種目・部位・器具を検索" value="${esc(exerciseQuery)}"></label><select id="exercise-part" aria-label="部位で絞り込む"><option value="">全部位</option>${options}</select></form>
     <div class="catalog-tools"><div class="exercise-match-count"><p id="exercise-count" class="finder-count" role="status"></p>${button('clear-exercise-search','解除',{class:'text-button clear-exercise-search',label:'検索条件を解除'})}</div><label class="custom-scope" ${state.customExercises.length || customOnly ? '' : 'hidden'}><input id="exercise-custom-only" type="checkbox" ${customOnly ? 'checked' : ''}>自作のみ</label>${button('new-exercise','種目を作成',{class:'button button-light',icon:'plus'})}</div></section>
     ${recent.length ? `<section class="recent-exercises"><h2>最近やった種目</h2><div>${shortcuts.join('')}</div></section>` : ''}
     <div class="exercise-picker">${groups.join('')}</div>
@@ -667,7 +734,8 @@ function foodPage() {
     <div id="food-results" aria-label="料理・食品の候補" role="region"${foodBrowseOpen ? '' : ' hidden'}>${results.html}</div></div>`;
   const entryTools = `<div class="meal-input-options"><details class="meal-entry-methods"><summary>写真・包装表示・食材から入力</summary><div class="food-entry-tools">
     ${button('meal-photo', '写真から記録 <small class="photo-trial">試験中</small>', { class: 'text-button', icon: 'camera' })}
-    ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span></div></details>${recordHelpButton()}</div>`;
+    ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span>
+    ${button('ingredient-meal', '複数の食材で料理を記録', { class: 'text-button' })}</div></details>${recordHelpButton()}</div>`;
   const canReuse = !mobile && state.meals.some(meal => meal.date !== lastDate || meal.mealSlot !== selectedMealSlot);
   return `${pageHeading('食事を記録', '食べたものと量から、栄養を自動で集計します。')}
     ${mealEntryCard({ meals: todaysMeals, selected: selectedMealSlot, search, catalog, catalogOpen: foodBrowseOpen, entryTools, previous, previousDateLabel: previous && labelDate(previous.date), canReuse, button })}
@@ -743,6 +811,19 @@ function ingredientLink() {
   const label = `食材をグラムで記録（${count.toLocaleString('ja-JP')}件）`;
   return button('ingredient-picker', foodQuery.trim() ? label : '食材をグラムで記録', { class: 'text-button', icon: 'search', label });
 }
+function openIngredientMeal() {
+  const { name, grams } = foodSearchQuantity(foodQuery);
+  openModal('複数の食材で料理を記録', '料理全体に使った食材を加え、食べた割合を選びます。', '<div id="ingredient-meal"></div>');
+  mountIngredientMeal($('#ingredient-meal'), {
+    foods: state.foods, query:name, grams, mealSlotField:mealSlotField(selectedMealSlot), dateFields:dateFields(today()), formActions,
+    onSave(foods, portions, form) {
+      const date = form.elements.date.value;
+      if (!withinInputWindow(date)) return formError(form, '記録日は今日から7日前までを選んでください。');
+      const records = foods.map(food => makeMeal(food, date, portions, form.elements.mealSlot.value));
+      saveMeals(clone(state), records, records.length + '品', true);
+    },
+  });
+}
 function openIngredientPicker() {
   openModal('食材をグラムで記録', '生・ゆで・焼きなどの状態と、食べた部分の重さを選びます。', `
     <details class="food-details"><summary>記録日</summary>${dateFields(today())}</details>
@@ -773,8 +854,8 @@ function render() {
     journeyDestination = null;
   }
   const weightPanel = $('#modal[open] #weight-review:not([hidden])');
-  if (weightPanel) weightPanel.innerHTML = weightReview(state.weights, today());
-  summary = derive(state);
+  if (weightPanel) renderWeightReview(weightPanel, state.weights, today(), state.settings.profile.goalKg);
+  currentSummary();
   document.documentElement.classList.toggle('reduce-motion', state.settings.reducedMotion);
   const active = document.activeElement;
   const weightSelection = active?.matches('.quick-set-form [name=weight]') ? [active.selectionStart, active.selectionEnd] : null;
@@ -826,12 +907,18 @@ function toast(message, undo = false, undoLabel = '取り消す', praise = null)
   toastOrigin = tab;
   $('#toast').hidden = false;
   clearTimeout(toastTimer);
-  $('#toast').innerHTML = `${icon('check')}<span>${esc(message)}${dailyPraiseNote(praise)}</span>${undo ? button('undo', esc(undoLabel), { class: 'toast-undo' }) : ''}${button('dismiss-toast', icon('close'), { class: 'toast-close', label: '通知を閉じる' })}`;
+  const savedMark = undo || praise ? icon('check') : '';
+  $('#toast').innerHTML = `${savedMark}<span>${esc(message)}${dailyPraiseNote(praise)}</span>${undo ? button('undo', esc(undoLabel), { class: 'toast-undo' }) : ''}${button('dismiss-toast', icon('close'), { class: 'toast-close', label: '通知を閉じる' })}`;
   $('#toast').classList.add('visible');
   toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), undo ? 15000 : 6500);
 }
 
-function saveSafety(patch) {
+async function saveSafety(patch) {
+  const expected = sourceRaw;
+  try { return await lockedWrite(() => expected === sourceRaw && saveSafetyNow(patch)); }
+  catch { return false; }
+}
+function saveSafetyNow(patch) {
   if (storageError) return false;
   try {
     if (localStorage.getItem(STORAGE_KEY) !== sourceRaw) return false;
@@ -848,13 +935,13 @@ function installAdvice() {
 async function showInstallHelp() {
   try {
     if (await installApp() !== 'manual') return;
-    if (isIOSSafari()) { saveSafety({ installDismissed: true }); render(); }
+    if (isIOSSafari()) { await saveSafety({ installDismissed: true }); render(); }
     openModal('ホーム画面に追加', state.settings.recordsOnly ? '' : 'いつもの場所から、相棒に会えるように。', `<p>Safariでは「共有」メニューから「ホーム画面に追加」を選び、「追加」を押してください。ほかのブラウザではメニューの「アプリをインストール」などを確認してください。</p><p>追加前に、記録をJSONで書き出しておくと安心です。追加したアプリに記録が表示されない場合は、設定の「JSONから復元」で引き継げます。</p><p class="field-help">ホーム画面への追加や保存領域の永続化は、バックアップの代わりにはなりません。</p>${button('export', 'バックアップを書き出す', { class: 'button button-primary', icon: 'download' })}`);
   } catch { toast('追加できませんでした。ブラウザの共有メニューからお試しください。'); }
 }
-function maybeBackupReminder() {
+async function maybeBackupReminder() {
   if (storageError || document.visibilityState !== 'visible' || shareDialog.open || dayAward.open || $('#modal').open || $('#toast').classList.contains('visible') || !shouldRemindBackup(state)) return;
-  if (!saveSafety({ backupReminderShown: true, backupReminderAt: new Date().toISOString() })) return;
+  if (!await saveSafety({ backupReminderShown: true, backupReminderAt: new Date().toISOString() })) return;
   toast('積み重ねた記録を、ファイルにも残しませんか。しばらくバックアップを書き出していません。');
   clearTimeout(toastTimer);
   $('#toast').insertAdjacentHTML('beforeend', button('export', '書き出す', { class: 'toast-undo' }));
@@ -873,14 +960,14 @@ function backupMessage(message, error = true) {
   if (error) { notice.tabIndex = -1; notice.focus(); }
   else notice.removeAttribute('tabindex');
 }
-function exportBackup() {
+async function exportBackup() {
   if (storageError) { backupMessage('元データの保存ボタンから、読み込めなかったデータを書き出してください。'); return; }
   try {
     if (localStorage.getItem(STORAGE_KEY) !== sourceRaw) { backupMessage('別の画面で更新されています。最新の記録を読み込んでから書き出してください。'); return; }
     const patch = { lastBackupAt: new Date().toISOString(), backupReminderShown: false, backupReminderAt: null };
     const exported = clone(state); Object.assign(exported.settings.dataSafety, patch);
     download(serializeBackup(exported), `BODYARC-backup-${today()}.json`);
-    const saved = saveSafety(patch);
+    const saved = await saveSafety(patch);
     if (saved && tab === 'menu') render();
     if ($('#modal[open] #import-file')) backupModal();
     backupMessage(saved ? '書き出しを開始しました。ファイルが保存されたことを確認してください。' : '書き出しを開始しましたが、最終日時を保存できませんでした。保存したファイルをご確認ください。', !saved);
@@ -898,7 +985,7 @@ function sound() {
 }
 const editingDrafts = new WeakMap();
 function activeEntryForm() {
-  return $('#modal').open ? $('#modal form:is(#weight-form,#home-set-form,#workout-sets-form,#workout-form,#food-form,#portion-form,#entry-detail-form,#custom-exercise-form,#routine-form)') : null;
+  return $('#modal').open ? $('#modal form:is(#weight-form,#home-set-form,#quick-set-date-form,#workout-sets-form,#workout-form,#food-form,#portion-form,#entry-detail-form,#custom-exercise-form,#routine-form)') : null;
 }
 function currentEditRow(edit) {
   return edit.list === 'workoutRoutines' ? routineById(edit.original.id) : state[edit.list].find(row => row.id === edit.original.id);
@@ -910,6 +997,10 @@ function checkEditTarget(form) {
   const conflict = JSON.stringify(latest) !== JSON.stringify(edit.original) || edit.ingredients?.some(food =>
     JSON.stringify(state.foods.find(row => row.id === food.id)) !== JSON.stringify(food));
   const submit = form.querySelector('[type=submit]');
+  if (edit.list === 'meals' && form.id === 'food-form') {
+    const remove = $('#modal .meal-edit-delete button');
+    if (remove) remove.disabled = conflict;
+  }
   let notice = form.querySelector('.draft-conflict');
   if (!conflict) {
     if (notice) { notice.remove(); submit.disabled = false; edit.refresh?.(); }
@@ -923,6 +1014,12 @@ function checkEditTarget(form) {
   notice.innerHTML = latest
     ? `別の画面でこの内容が更新されました。入力中の内容は下に残っています。${button('reload-edit', '最新の内容を開き直す', { class: 'text-button' })}`
     : '別の画面でこの内容が削除されました。入力中の内容は下で確認できます。';
+  const prompt = $('#meal-delete-prompt[open]');
+  if (prompt && form.id === 'food-form') {
+    prompt.close();
+    notice.tabIndex = -1;
+    notice.focus();
+  }
   return false;
 }
 function noticeDraftUpdate(form, message) {
@@ -930,7 +1027,8 @@ function noticeDraftUpdate(form, message) {
   if (!notice) { notice = document.createElement('p'); notice.className = 'draft-update-notice'; notice.setAttribute('role', 'status'); form.prepend(notice); }
   notice.textContent = message;
 }
-function saveFailure(message) {
+function saveFailure(message, sameView = true) {
+  if (!sameView) { toast('先ほどの保存：' + message); return false; }
   // Native dialogs cover toasts; forms and non-form settings both need an inline error.
   const form = $('#modal').open ? $('#modal form') : null;
   if (form?.querySelector('.form-error')) formError(form, message);
@@ -946,26 +1044,84 @@ function saveFailure(message) {
   toast(message);
   return false;
 }
-function commit(next, message, { allowRecovery = false, celebrate = false, close = true, event = null, resetContext = false, undoable = true } = {}) {
-  if (storageError && !allowRecovery) return saveFailure('保存データを保護中です。入力内容は残っています。メニューの「バックアップとオフライン」から復元してください。');
+// Dialogs reuse the same <dialog>. Its content identifies the particular form
+// or confirmation that submitted a save, even when the next title is identical.
+function captureSaveView() {
+  const dialog = $('#modal'), route = location.hash, open = dialog.open;
+  const content = open ? dialog.querySelector('.modal-content') : null;
+  return () => location.hash === route && dialog.open === open &&
+    (!open || dialog.querySelector('.modal-content') === content);
+}
+let pendingRecordWrite = false;
+async function commit(next, message, options = {}) {
+  if (pendingRecordWrite) return saveFailure('先ほどの保存を処理しています。入力は残っています。');
+  const expected = sourceRaw, stillHere = captureSaveView();
+  const form = $('#modal[open] form');
+  const controls = form?.closest('.modal-content')?.querySelectorAll('input, select, textarea, button') || [];
+  const fields = [...controls].filter(field => !field.disabled &&
+    !field.matches('[data-action="close-modal"],[data-action="history-back"],[data-action="history-delete-back"]'));
+  if (form) form.setAttribute('aria-busy', 'true');
+  for (const field of fields) field.disabled = true;
+  function releaseFields() {
+    for (const field of fields.splice(0)) field.disabled = false;
+    form?.removeAttribute('aria-busy');
+  }
+  pendingRecordWrite = true;
+  function protectPendingSave(event) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+  window.addEventListener('beforeunload', protectPendingSave);
+  let status;
+  const waiting = setTimeout(() => {
+    if (!stillHere()) return;
+    const heading = $('#modal[open] .modal-header > div');
+    if (heading) {
+      status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = '保存中…';
+      heading.append(status);
+    } else {
+      toast('保存中…');
+      status = $('#toast > span');
+    }
+  }, 200);
+  try {
+    return await lockedWrite(() => {
+      releaseFields();
+      return commitNow(expected, next, message, options, stillHere());
+    });
+  }
+  catch { return saveFailure('このブラウザでは記録の保存を開始できませんでした。入力は残っています。', stillHere()); }
+  finally {
+    releaseFields();
+    pendingRecordWrite = false;
+    window.removeEventListener('beforeunload', protectPendingSave);
+    clearTimeout(waiting);
+    if (status?.isConnected && status.parentElement === $('#toast')) $('#toast').classList.remove('visible');
+    else status?.remove();
+  }
+}
+function commitNow(expected, next, message, { allowRecovery = false, celebrate = false, close = true, event = null, resetContext = false, undoable = true } = {}, sameView = true) {
+  if (storageError && !allowRecovery) return saveFailure('保存データを保護中です。入力内容は残っています。メニューの「バックアップとオフライン」から復元してください。', sameView);
   try {
     const currentRaw = localStorage.getItem(STORAGE_KEY);
-    if (currentRaw !== sourceRaw) {
+    if (currentRaw !== sourceRaw || currentRaw !== expected) {
       const draft = activeEntryForm();
       sourceRaw = currentRaw; undoState = null; feedback = null; activeParts = []; clearComparison();
       try { state = currentRaw ? validateState(JSON.parse(currentRaw)) : emptyState(); }
       catch { storageError = '別の画面の保存データを読み込めませんでした。元データを保護しています。メニューの「バックアップとオフライン」を確認してください。'; }
       render();
-      if (!draft) closeModal();
-      else if (!storageError && !checkEditTarget(draft)) return false;
-      return saveFailure(storageError || (draft ? '別の画面の変更を反映しました。入力内容は残っています。記録が重複しないか確認して、もう一度保存してください。' : '別の画面で記録が更新されました。内容を確認してもう一度操作してください。'));
+      if (!draft && sameView) closeModal();
+      else if (draft && !storageError && !checkEditTarget(draft)) return false;
+      return saveFailure(storageError || (draft ? '別の画面の変更を反映しました。入力内容は残っています。記録が重複しないか確認して、もう一度保存してください。' : '別の画面で記録が更新されました。内容を確認してもう一度操作してください。'), sameView);
     }
     const valid = validateState(next);
     if (allowRecovery && state.settings.praisedOn === today()) valid.settings.praisedOn = today();
     valid.collection = mergeCollections(state.collection, valid.collection);
     const persistNow = needsPersistence(valid, event);
     if (persistNow) valid.settings.dataSafety.persistRequested = true;
-    const before = derive(state), after = derive(valid);
+    const date = today(), before = currentSummary(date), after = derive(valid, date);
     const preserveContext = !event && !allowRecovery && !resetContext && settingsOnlyChange(state, valid);
     const nextFeedback = event ? recordFeedback(state, valid, event, today()) : null;
     const snapshot = captureComparison(state, valid, event, before, after);
@@ -987,11 +1143,21 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     } catch { /* A cosmetic failure cannot block a valid record. */ }
     const raw = JSON.stringify(valid);
     localStorage.setItem(STORAGE_KEY, raw);
-    if (allowRecovery) workoutDrafts.clear();
-    if (allowRecovery || (resetContext && !$('.favorite-exercises'))) quickSetDrafts.clear();
-    else if (event?.kind === 'workout') {
+    if (allowRecovery) weightDrafts.clear();
+    else weightDrafts.reconcile(valid.weights);
+    if (allowRecovery) {
+      detachedQuickDraft = null;
+      workoutDrafts.clear();
+      mealEntry.clearDrafts();
+      restoreFoodLookup();
+    }
+    if (allowRecovery) quickSetDrafts.clear();
+    else if (event?.kind === 'workout' && Object.hasOwn(event, 'draftRoutineId')) {
       const saved = valid.workouts.find(row => row.id === event.id);
-      if (saved) quickSetDrafts.delete(saved.exerciseId);
+      if (saved) {
+        quickSetDrafts.remove(saved.exerciseId, event.draftRoutineId);
+        if (saved.exerciseId === detachedQuickDraft?.exerciseId && event.draftRoutineId === detachedQuickDraft.routineId) detachedQuickDraft = null;
+      }
     }
     undoState = undoable ? clone(state) : null; undoWasSettings = preserveContext;
     if (!preserveContext) {
@@ -1003,6 +1169,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     }
     if (homeFacingChanged(state.settings, valid.settings)) homeBackOverride = null;
     sourceRaw = raw; state = valid; storageError = '';
+    summaryState = valid; summaryDate = date; summary = after;
     if (reaction && !preserveContext) {
       const back = homeBack();
       recordReaction = { ...reaction, reducedMotion: reducedMotion(), scrollX: window.scrollX, scrollY: window.scrollY };
@@ -1030,7 +1197,7 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
       catch { stopRecordCelebration(); }
     }
     if (persistNow) void requestPersistence();
-    if (close) closeModal();
+    if (close && sameView) closeModal();
     render();
     const gained = Math.round((after.totalXP - before.totalXP) * 10) / 10;
     const leveled = PARTS.filter(p => after.parts[p.id].level > before.parts[p.id].level).map(p => p.name);
@@ -1062,8 +1229,8 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
         $('#toast').insertAdjacentHTML('beforeend', link);
       }
     }
-    if (nextFeedback?.praise?.milestone) queueMicrotask(() => {
-      if (feedback !== nextFeedback || nextFeedback.date !== today()) return;
+    if (sameView && nextFeedback?.praise?.milestone) queueMicrotask(() => {
+      if (feedback !== nextFeedback || nextFeedback.date !== today() || $('#modal').open) return;
       restoreModalFocus();
       showDayAward(nextFeedback.praise);
     });
@@ -1083,10 +1250,11 @@ function commit(next, message, { allowRecovery = false, celebrate = false, close
     if (celebrate) sound();
     if (!preserveContext && !recordReaction && activeParts.length) animationTimer = setTimeout(() => { activeParts = []; if (tab === 'home') render(); }, 1600);
     return true;
-  } catch (error) { return saveFailure(`保存できませんでした。${error.name === 'QuotaExceededError' ? '保存容量が不足しています。入力内容は残っています。バックアップを書き出してください。' : error.message}`); }
+  } catch (error) { return saveFailure(`保存できませんでした。${error.name === 'QuotaExceededError' ? '保存容量が不足しています。入力内容は残っています。バックアップを書き出してください。' : error.message}`, sameView); }
 }
 function releaseMealPhoto() { disposeMealPhoto?.(); disposeMealPhoto = null; }
 function openModal(title, subtitle, content, wide = false) {
+  $('#meal-delete-prompt[open]')?.close();
   releaseMealPhoto();
   if (recordReaction) stopRecordCelebration(true);
   const hadWorkoutDraft = captureWorkoutDraft();
@@ -1103,7 +1271,22 @@ function openModal(title, subtitle, content, wide = false) {
   if (hadWorkoutDraft) render();
   if (openingNewView) modal.scrollTop = 0;
 }
-function closeModal() { releaseMealPhoto(); captureWorkoutDraft(); if ($('#modal').open) $('#modal').close(); pendingConfirm = null; }
+function closeModal({ returnFocus = true } = {}) {
+  $('#meal-delete-prompt[open]')?.close();
+  releaseMealPhoto();
+  captureWorkoutDraft();
+  if (!returnFocus) modalOrigin = null;
+  if ($('#modal').open) $('#modal').close();
+  pendingConfirm = null;
+}
+function startRestTimer(seconds, origin) {
+  if ($('#modal').open) {
+    closeModal();
+    restoreModalFocus();
+    origin = document.activeElement;
+  }
+  restTimer.start(seconds, origin);
+}
 function restoreModalFocus() {
   // A close event can arrive after the next dialog has already opened.
   if (shareDialog.open || $('#modal').open || dayAward.open) return;
@@ -1118,7 +1301,25 @@ function restoreModalFocus() {
 }
 function confirmAction(title, description, action, label = '削除する') {
   openModal(title, '', `<p class="confirm-description">${esc(description)}</p><div class="form-actions">${button('close-modal', '戻る', { class: 'button button-light' })}${button('confirm', label, { class: 'button button-primary' })}</div>`);
-  pendingConfirm = action;
+  const openedAt = sourceRaw;
+  pendingConfirm = () => openedAt === sourceRaw ? action() : saveFailure('別の画面で内容が更新されました。最新の内容を開き直してください。');
+}
+function confirmBackupRestore(fileName, imported, restore) {
+  const rows = [
+    ['体重', state.weights.length, imported.weights.length],
+    ['食事', state.meals.length, imported.meals.length],
+    ['筋トレ', state.workouts.length, imported.workouts.length],
+    ['休養日の記録', state.restDays.length, imported.restDays.length],
+    ['自作種目', state.customExercises.length, imported.customExercises.length],
+    ['ルーティン', state.settings.workoutRoutines.length, imported.settings.workoutRoutines.length],
+  ];
+  const table = rows.filter(([, current, restored], i) => i < 3 || current || restored).map(([name, current, restored]) =>
+    `<tr><th scope="row">${name}</th><td>${storageError ? '読取不可' : num(current) + '件'}</td><td>${num(restored)}件</td></tr>`).join('');
+  openModal('バックアップから復元', '', `<p class="restore-file">${esc(fileName)}</p>
+    <table class="restore-counts"><caption class="sr-only">復元前後の件数</caption><thead><tr><th scope="col">項目</th><th scope="col">現在</th><th scope="col">復元後</th></tr></thead><tbody>${table}</tbody></table>
+    <p class="confirm-description">現在の記録・プロフィール・設定を、このバックアップで置き換えます。${state.settings.recordsOnly ? '' : '聞いたことばと以前に読んだお話のしおりは、現在のものとまとめて残します。'}</p>
+    <div class="form-actions">${button('backup-back','戻る',{class:'button button-light'})}${button('confirm','置き換えて復元',{class:'button button-primary'})}</div>`);
+  pendingConfirm = restore;
 }
 function storyModal(id) {
   const content = storyContent(state, readStories(state), id);
@@ -1142,8 +1343,9 @@ function formError(form, message) { const error = form.querySelector('.form-erro
 function errorField() { return '<p class="form-error" role="alert" tabindex="-1"></p>'; }
 function formActions(label = '記録する') { return `${errorField()}<div class="form-actions">${button('close-modal', 'キャンセル', { class: 'button button-light' })}<button type="submit" class="button button-primary">${icon('check')}${label}</button></div>`; }
 function routineModal(row = null) {
-  openModal(row ? 'メニューを編集' : 'メニューを作る', '', routineEditor(row, state, { esc, button, formActions, today:today() }));
+  openModal(row ? 'ルーティンを編集' : 'ルーティンを作る', '', routineEditor(row, state, { esc, button, formActions, today:today(), selectedDate:routineDate || today() }));
   const form = $('#routine-form');
+  bindRoutineExerciseSearch(form, state);
   syncScheduleFields(form);
   updateRoutineOrder(form, row?.exerciseIds || [], state, esc);
   if (row) editingDrafts.set(form, { list:'workoutRoutines', original:clone(row) });
@@ -1163,7 +1365,7 @@ function customExerciseModal(row = null) {
     <label class="field">種目名<input name="name" required maxlength="60" autocomplete="off" placeholder="例：リュック加重スクワット" value="${esc(row?.name ?? exerciseQuery.trim().slice(0,60))}"></label>
     <div class="form-row"><label class="field">種類<select name="category" ${locked ? 'disabled' : ''}>${groups}</select></label><label class="field">主に鍛える部位<select name="part" required ${locked ? 'disabled' : ''}><option value="">選んでください</option>${parts}</select></label></div>
     <label class="field">記録の単位<select name="unit" ${locked ? 'disabled' : ''}><option value="回">回数（回）</option><option value="秒" ${row?.unit === '秒' ? 'selected' : ''}>時間（秒）</option></select></label>
-    ${locked ? '<p class="field-help">記録・入力中のセット・メニューで使っている種目は、種類・部位・単位を固定します。</p>' : ''}
+    ${locked ? '<p class="field-help">記録・入力中のセット・ルーティンで使っている種目は、種類・部位・単位を固定します。</p>' : ''}
     <div class="form-row"><label class="field">初回の目安<div class="input-unit"><input name="count" type="number" inputmode="numeric" required min="1" max="86400" value="${row?.count ?? 10}"><span data-count-unit>${row?.unit || '回'}</span></div></label>
     <label class="field">セット数<div class="input-unit"><input name="sets" type="number" inputmode="numeric" required min="1" max="100" value="${row?.sets ?? 3}"><span>セット</span></div></label></div>
     ${formActions(row ? '変更を保存' : '種目を作成')}${row && !locked ? button('remove-custom-exercise','この種目を削除',{id:row.id,class:'text-button'}) : ''}</form>`);
@@ -1193,8 +1395,8 @@ function weightForm(record = null) {
     <button type="button" aria-controls="weight-form" aria-pressed="true">記録する</button>
     <button type="button" aria-controls="weight-review" aria-pressed="false">推移・履歴</button></div>`;
   openModal(record ? '体重の記録を編集' : '体重', '', `<form id="weight-form">
-    <div class="weight-field-heading"><label for="measured-kg">測った体重</label>${record ? '' : `<span class="weight-status">${recordMark(true)}<span data-weight-status id="weight-saved-value" role="status"></span></span>`}</div>
-    <label class="weight-value" for="measured-kg"><input id="measured-kg" type="text" name="kg" aria-label="測った体重（kg）" aria-describedby="weight-error${record ? '' : ' weight-saved-value'}" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="例 62.4" autofocus required value="${esc(kg)}"><span aria-hidden="true">kg</span></label>
+    <div class="weight-field-heading"><label for="measured-kg">測った体重</label><span class="weight-status">${recordMark(true)}<span data-weight-status id="weight-saved-value" role="status"></span></span></div>
+    <label class="weight-value" for="measured-kg"><input id="measured-kg" type="text" name="kg" aria-label="測った体重（kg）" aria-describedby="weight-error weight-saved-value" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="例 62.4" autofocus required value="${esc(kg)}"><span aria-hidden="true">kg</span></label>
     ${record ? '' : '<button type="button" data-previous-weight class="text-button" hidden></button>'}
     ${dateFields(date, record?.date, '記録日')}
     ${record ? formActions('変更を保存') : `${errorField()}
@@ -1209,11 +1411,17 @@ function weightForm(record = null) {
       error.textContent = '';
     }
   };
-  form.elements.kg.addEventListener('input', clearInputError);
-  if (record) editingDrafts.set(form, { list: 'weights', original: record });
-  else {
-    refreshWeightEntry(form, state);
-    form.elements.kg.addEventListener('input', () => refreshWeightStatus(form));
+  form.elements.kg.addEventListener('input', () => {
+    clearInputError();
+    refreshWeightStatus(form);
+  });
+  if (record) {
+    editingDrafts.set(form, { list: 'weights', original: record });
+    form.dataset.savedKg = String(record.kg);
+    form.elements.date.addEventListener('input', () => refreshWeightStatus(form));
+    refreshWeightStatus(form);
+  } else {
+    startWeightEntry(form, state, weightDrafts);
     const review = $('#weight-review');
     $('#modal .modal-header .icon-button').insertAdjacentHTML('beforebegin', modeButtons);
     const modes = $('#modal .weight-modes');
@@ -1222,7 +1430,7 @@ function weightForm(record = null) {
       if (!choice) return;
       const reviewing = choice.getAttribute('aria-controls') === review.id;
       for (const button of modes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button === choice));
-      if (reviewing) review.innerHTML = weightReview(state.weights, today());
+      if (reviewing) renderWeightReview(review, state.weights, today(), state.settings.profile.goalKg);
       review.hidden = !reviewing;
       form.hidden = reviewing;
       if (reviewing) choice.focus({ preventScroll: true });
@@ -1243,6 +1451,7 @@ function weightForm(record = null) {
     form.querySelector('[data-previous-weight]').addEventListener('click', event => {
       clearInputError();
       form.elements.kg.value = event.currentTarget.value;
+      refreshWeightStatus(form);
       form.elements.kg.focus();
       form.elements.kg.select();
     });
@@ -1256,25 +1465,28 @@ function workoutForm(exerciseId, record = null, setValues) {
   if (!record && workoutDrafts.has(exerciseId)) { workoutSetsModal(workoutDrafts.get(exerciseId)); return; }
   const ex = exById(exerciseId), last = lastWorkout(state, exerciseId);
   const v = { ...(record || last || ex), ...setValues };
-  if (setValues && last) v.sets = 1;
+  const fromDraft = setValues && quickSetDrafts.get(exerciseId, setValues.draftRoutineId);
+  const carriedOver = fromDraft && fromDraft.date !== today();
+  if (setValues && (last || carriedOver)) v.sets = 1;
   const prominentWeight = ex.usesWeight || v.weight != null || last?.weight != null;
   const weightField = `<label class="field">${exerciseGroup(ex) === 'weighted' ? '追加重量' : '重量'} <span class="optional">任意</span><div class="input-unit"><input type="number" name="weight" min="0" max="2000" step="${weightStep(v.weight)}" value="${esc(v.weight ?? '')}" inputmode="decimal" placeholder="未入力"><span>kg</span></div></label>`;
   const adding = !record && summary.todayWorkouts.some(r => r.exerciseId === exerciseId);
-  const description = !last ? `初回の目安は${ex.count}${ex.unit} × ${ex.sets}セットです。行った分に合わせて変更できます。`
+  const description = carriedOver ? '下書きの1セットを引き継ぎました。実施日を確認してください。' : !last ? `初回の目安は${ex.count}${ex.unit} × ${ex.sets}セットです。行った分に合わせて変更できます。`
     : setValues ? '入力中の1セットを引き継ぎました。' : adding ? '今日の分にもう1件追加します。' : `${shortDate(last.date)}の前回値です。今日できた分に合わせてください。`;
   const name = exerciseDisplayName(ex);
-  openModal(record ? '筋トレの記録を編集' : adding ? `${name}を追加` : name, record ? name : description, `<form id="workout-form" data-exercise="${ex.id}" ${record ? `data-record="${esc(record.id)}"` : ''}>
+  openModal(record ? '筋トレの記録を編集' : adding ? `${name}を追加` : name, record ? name : description, `<form id="workout-form" data-exercise="${ex.id}" ${fromDraft ? `data-draft-routine="${esc(fromDraft.routineId || '')}"` : ''} ${record ? `data-record="${esc(record.id)}"` : ''}>
     <div class="form-row workout-main-fields${prominentWeight ? ' with-weight' : ''}">${prominentWeight ? weightField : ''}<label class="field">${ex.unit === '秒' ? '秒数' : '回数'}<div class="input-unit"><input type="number" name="count" min="1" max="86400" step="1" value="${v.count}" required inputmode="numeric"><span>${ex.unit}</span></div></label><label class="field sets-field">セット数<div class="input-unit"><input type="number" name="sets" min="1" max="100" step="1" value="${v.sets}" required inputmode="numeric"><span>セット</span></div></label></div>
-    <p class="field-help">続けて行ったひとまとまりが1セットです。実際にできた分だけを入力してください。</p>${!record ? button('workout-by-set', '回数・重さが違うときは、セットごとに入力 →', { class: 'text-button workout-by-set-link' }) : ''}<details class="workout-extras" ${record ? 'open' : ''}><summary>${prominentWeight ? '日付・メモ' : '日付・重さ・メモ'} <span id="workout-extra-summary"></span></summary><div class="form-row">${dateFields(record?.date || today(), record?.date)}${prominentWeight ? '' : weightField}</div>
+    <p class="field-help">続けて行ったひとまとまりが1セットです。実際にできた分だけを入力してください。</p>${!record ? button('workout-by-set', '回数・重さが違うときは、セットごとに入力 →', { class: 'text-button workout-by-set-link' }) : ''}<details class="workout-extras" ${record || (setValues?.date && setValues.date !== today()) ? 'open' : ''}><summary>${prominentWeight ? '日付・メモ' : '日付・重さ・メモ'} <span id="workout-extra-summary"></span></summary><div class="form-row">${dateFields(record?.date || setValues?.date || today(), record?.date)}${prominentWeight ? '' : weightField}</div>
     <label class="field">メモ <span class="optional">任意</span><textarea name="memo" maxlength="500" rows="2" placeholder="今日の気づきをひとこと">${esc(record?.memo || '')}</textarea></label>
     ${record ? '<div class="xp-preview" id="xp-preview"></div>' : ''}<p class="field-help">今日から7日前まで入力できます。保存済みの記録は、元の日付のまま編集できます。</p></details>${record ? '' : '<div class="xp-preview" id="xp-preview"></div>'}${formActions(record ? '変更を保存' : adding ? 'この内容で追加' : '記録する')}</form>${!record ? previousWorkoutSetsEntry(previousWorkoutSetSummary(state, exerciseId)) : ''}`);
   if (record) editingDrafts.set($('#workout-form'), { list: 'workouts', original: state.workouts.find(row => row.id === record.id) });
   updateWorkoutPreview();
 }
 function workoutSetsModal(draft, error = null, focus = null) {
-  openModal(`${exById(draft.exerciseId).name}をセットごとに入力`, '実施日をそろえ、できた分をまとめて記録。', workoutSetsView(draft, { error, state }), true);
+  openModal(exerciseDisplayName(exById(draft.exerciseId)), '', workoutSetsView(draft, { error, state }), true);
   $('#modal').scrollTop = 0;
   workoutDrafts.put(draft, state);
+  if (!workoutDrafts.retained()) $('#workout-sets-form .workout-sets-resume-note').textContent = 'このページを開いている間、入力の続きを残せます。';
   updateSetGrowthPreview();
   if (focus || error) focusWorkoutSetField($('#workout-sets-form'), focus || error);
 }
@@ -1384,37 +1596,35 @@ function foodForm(food = null, record = null, draft = queryMealDraft('1個')) {
     ${nutrients}`;
   const title = record ? '食事の記録を編集' : food ? '定番の食品を編集' : '包装の表示から登録';
   openModal(title, food ? '今後この食品を選ぶときに使う値です。' : '', `<form id="food-form" ${isNew ? 'data-package-entry' : ''} ${food ? `data-food="${esc(food.id)}"` : ''} ${record ? `data-record="${esc(record.id)}"` : ''}>
-    ${record ? `<h3>${esc(record.name)}</h3>${singlePortionField(v, record.portions)}<details class="food-details"><summary>食品名・基準量・栄養値</summary>${baseFields}</details>` : baseFields}
-    ${isNew ? portionField({ ...v, name: '食べた量' }) : ''}
+    ${record ? `<h3>${esc(record.name)}</h3><div data-editable-portion>${singlePortionField(v, record.portions)}</div><details class="food-details"><summary>食品名・基準量・栄養値</summary>${baseFields}</details>` : baseFields}
+    ${isNew ? `<div data-editable-portion>${singlePortionField(v)}</div>` : ''}
     ${!food ? `${mealSlotField(record ? record.mealSlot : selectedMealSlot, !!record)}<div id="food-form-preview" aria-live="polite"></div><details class="food-details" ${record && record.date !== today() ? 'open' : ''}><summary>記録日</summary>${dateFields(record?.date || today(), record?.date)}</details>` : ''}
-    ${isNew ? `${errorField()}<div class="form-actions"><button type="submit" class="button button-primary">登録して記録</button><button type="submit" class="button button-light" name="registerOnly" formnovalidate>一覧に追加だけ</button></div>` : formActions('変更を保存')}</form>`);
+    ${isNew ? `${errorField()}<div class="form-actions"><button type="submit" class="button button-primary">登録して記録</button><button type="submit" class="button button-light" name="registerOnly" formnovalidate>一覧に追加だけ</button></div>` : formActions('変更を保存')}</form>${record ? `<div class="record-row meal-edit-delete" data-kind="food">${button('delete-record', 'この記録を削除', { id:record.id, class:'text-button danger', label:record.name + 'の記録を削除' })}</div>` : ''}`);
   if (food || record) editingDrafts.set($('#food-form'), { list: record ? 'meals' : 'foods', original: record || food, refresh:updateFoodFormPreview });
-  if (record) {
+  if (record || isNew) {
     const form = $('#food-form');
-    mountMeasuredPortion(form, updateFoodFormPreview, () => ({ ...record, name:form.elements.name.value, amount:form.elements.amount.value }));
+    mountEditablePortion(form, updateFoodFormPreview, () => ({ ...record, name:form.elements.name.value, amount:form.elements.amount.value }));
   }
   updateFoodFormPreview();
 }
 function updateFoodFormPreview() {
   if (!$('#food-form-preview')) return;
   const form = $('#food-form'), food = foodFormValues(new FormData(form)), select = form.elements.portions;
-  for (const option of select.options) option.textContent = portionLabel(food.amount || '1食分', Number(option.value));
-  if (form.elements.grams || form.elements.volume) {
-    const preview = $('#food-form-preview'), save = form.querySelector('[type=submit]');
-    try {
-      const record = state.meals.find(meal => meal.id === form.dataset.record);
-      const item = readSingleServing(form, { ...food, foodId:record?.foodId });
-      preview.innerHTML = portionPreview([item.food], [{ value:item.portions }]);
-      save.disabled = !!form.querySelector('.draft-conflict');
-    } catch (error) {
-      preview.textContent = error.message;
-      save.disabled = true;
-    }
-    return;
+  for (const option of select.options) {
+    if (option.value) option.textContent = portionLabel(food.amount || '1食分', Number(option.value));
   }
+  const preview = $('#food-form-preview'), save = form.querySelector('[type=submit]');
   const existing = form.hasAttribute('data-package-entry') && matchingFood(state.foods, food);
-  const note = existing ? '<p class="field-help">同名・同じ基準量の定番があるので、登録済みの栄養値で記録します。</p>' : '';
-  $('#food-form-preview').innerHTML = note + portionPreview([existing || food], [select]);
+  const note = existing ? '<p class="field-help">登録済みの定番と一致します。</p>' : '';
+  try {
+    const record = state.meals.find(meal => meal.id === form.dataset.record);
+    const item = readSingleServing(form, existing || { ...food, foodId:record?.foodId });
+    preview.innerHTML = note + portionPreview([item.food], [{ value:item.portions }]);
+    save.disabled = !!form.querySelector('.draft-conflict');
+  } catch (error) {
+    preview.textContent = error.message;
+    save.disabled = true;
+  }
 }
 function readKcalOverride(form) {
   const field = form.elements.kcalOverride;
@@ -1429,7 +1639,7 @@ function readSingleServing(form, food) {
     weight.setAttribute('aria-invalid', String(Boolean(weight.value.trim() && !food)));
     if (!food) throw new Error((weight.dataset.unit === 'ml' ? '容量は0.1〜1000ml' : '食べた重さは0.1〜1000g') + '、小数1桁までです。基準量と栄養値も確認してください。');
     portions = 1;
-  }
+  } else if (!portions) throw new Error('基準量が変わりました。食べた量を選んでください。');
   return { food:foodWithKcalOverride(food, portions, readKcalOverride(form)), portions };
 }
 function portionForm(key, mode, initialQuantity = null, unit = 'g') {
@@ -1437,6 +1647,8 @@ function portionForm(key, mode, initialQuantity = null, unit = 'g') {
   const foods = set ? set.foodIds.map(id => state.foods.find(f => f.id === id)) : [state.foods.find(f => f.id === key)];
   if (foods.some(f => !f)) return;
   const source = !set && officialFoodSource(foods[0]);
+  const lookup = $('#entry-query');
+  const date = lookup && mode === 'food' ? mealEntry.entryDate() : today();
   openModal(set?.name || foods[0].name, '今回食べた量を選んでください。', `<form id="portion-form" data-id="${esc(key)}" data-mode="${mode}">
     ${mealSlotField(selectedMealSlot)}
     ${set ? foods.map((food, i) => portionField(food, i, set.portions?.[i] ?? 1, true)).join('') : singlePortionField(foods[0], 1, initialQuantity, unit)}
@@ -1446,9 +1658,8 @@ function portionForm(key, mode, initialQuantity = null, unit = 'g') {
     ${mode === 'food' ? `<details class="food-details"><summary>カロリーを直接入力（任意）</summary>
       <label class="field">食べた量の合計 kcal<input name="kcalOverride" type="number" inputmode="decimal" min="0" max="5000" step="any" aria-describedby="kcal-override-help"></label>
       <p class="field-help" id="kcal-override-help">表示にある合計kcalを入力できます。たんぱく質・脂質・炭水化物は料理の栄養比率から推定します。空欄なら選んだ量で計算します。</p></details>` : ''}
-    <details class="food-details"><summary>記録日</summary>${dateFields(today())}</details>${formActions('この量で記録')}</form>
+    <details class="food-details"${date !== today() ? ' open' : ''}><summary>記録日</summary>${dateFields(date)}</details>${formActions('この量で記録')}</form>
     ${set ? '' : button('food-edit', '定番の内容を編集', { id: key, class: 'text-button' })}`);
-  const lookup = $('#entry-query');
   if (mode === 'food' && lookup) {
     $('#portion-form').dataset.entrySlot = selectedMealSlot;
     $('#portion-form').dataset.entryQuery = lookup.value;
@@ -1540,7 +1751,8 @@ function filterExercises(openSingle = false) {
       const ex = exById(selectedExercise), panel = selected.querySelector('.exercise-editor');
       selected.querySelector('.exercise-toggle').setAttribute('aria-expanded', 'true');
       panel.hidden = false;
-      panel.innerHTML = quickSetCard(ex, true) + (ex.custom ? button('edit-custom-exercise', '自作種目を編集', {id:ex.id, class:'text-button custom-edit'}) : '');
+      const favoriteAction = state.settings.favorites.includes(ex.id) ? '' : button('favorites', 'いつもの種目に追加', { id:ex.id, class:'text-button', label:exerciseDisplayName(ex) + 'をいつもの種目に追加' });
+      panel.innerHTML = quickSetCard(ex, true) + favoriteAction + (ex.custom ? button('edit-custom-exercise', '自作種目を編集', {id:ex.id, class:'text-button custom-edit'}) : '');
       const form = panel.querySelector('.quick-set-form');
       if (form) validateQuickSet(form);
       void paintCharacters(panel);
@@ -1551,27 +1763,38 @@ function filterExercises(openSingle = false) {
   const groupedCards = new Map(groupOrder.map(id => [id, []]));
   for (const ex of matches) groupedCards.get(exerciseGroup(ex)).push(cards.get(ex.id));
   for (const [id, children] of groupedCards) orderVisibleChildren(groups.get(id).querySelector('.exercise-group-items'), children);
-  $('#exercise-count').textContent = matches.length ? `${matches.length}種目` : customOnly && !state.customExercises.length ? '自作種目はまだありません。「種目を作成」から追加できます。' : '一致する種目がありません。';
+  $('#exercise-count').textContent = matches.length ? `${matches.length}種目` : customOnly && !state.customExercises.length ? '自作種目はまだありません。「種目を作成」から追加できます。' : exercisePart || customOnly ? '一致する種目がありません。「解除」で絞り込みを外すと全部位から探せます。' : '一致する種目がありません。ひらがなや部位名（例：むね、ふっきん）、器具名でも探せます。';
   $('.clear-exercise-search').hidden = !(exerciseQuery || exercisePart || customOnly);
 }
 function historyResults() {
   const {query,kind,from,to} = calendarHistoryDay ? {query:'', kind:'', from:calendarHistoryDay, to:calendarHistoryDay} : historyFilters;
   if (from && to && from > to) return '<p class="history-empty" role="status">開始日は終了日より前にしてください。</p>';
   const future = calendarHistoryDay && calendarHistoryDay > today();
-  const records = future ? [] : allRecords().filter(r => (!kind || r.kind === kind) && (!from || r.date >= from) && (!to || r.date <= to) && matchesQuery(`${r.kind === 'workout' ? exById(r.exerciseId).name : r.kind === 'rest' ? '休養' : r.name} ${r.memo || ''} ${r.date}`,query));
+  const words = query?.trim() ? query.normalize('NFKC').toLowerCase().trim().split(/\s+/) : [];
+  const records = future ? [] : allRecords().filter(r => (!kind || r.kind === kind) && (!from || r.date >= from) && (!to || r.date <= to) && matchesHistoryWords(r, words));
   if (calendarHistoryDay) {
     const training = calendarTrainingDetails(state, calendarHistoryDay, today());
     const selected = calendarHistoryView === 'all' ? records : records.filter(row => row.kind === calendarHistoryView);
-    const showTraining = calendarHistoryView !== 'weight';
+    const showTraining = calendarHistoryView === 'all' || calendarHistoryView === 'workout';
     const plans = showTraining ? training.plans : '';
     const showAll = selected.length < records.length || (!showTraining && training.plans)
       ? button('calendar-day-all', 'この日の全記録を見る', { class:'text-button calendar-day-all' }) : '';
     if (!selected.length) {
-      const empty = future ? '予定' : calendarHistoryView === 'weight' ? '体重の記録' : calendarHistoryView === 'workout' ? '筋トレの記録' : '記録';
+      const empty = future ? '予定' : calendarHistoryView === 'weight' ? '体重の記録' : calendarHistoryView === 'workout' ? '筋トレの記録' : calendarHistoryView === 'food' ? '食事の記録' : '記録';
       return (plans || `<p class="history-empty">この日の${empty}はありません。</p>`) + showAll;
     }
     const more = selected.length > historyLimit ? button('more-history', 'さらに30件を見る', { class:'button button-light history-more' }) : '';
     const dayNumber = continuedDates(state, today()).indexOf(calendarHistoryDay) + 1;
+    if (calendarHistoryView === 'food') {
+      const kcal = mealNutrition(selected).kcal;
+      const total = kcal.value === null ? 'カロリー未入力' : nutrientText(kcal, 'kcal');
+      const mealRows = selected.slice(0, historyLimit);
+      const groups = [...Object.keys(MEAL_SLOTS), ''].map(slot => {
+        const items = mealRows.filter(row => (row.mealSlot || '') === slot);
+        return items.length ? `<section class="meal-log-group"><h3>${mealSlotLabel(slot)}</h3>${recordsList(items, true)}</section>` : '';
+      });
+      return `<p class="history-result-count">${selected.length}品 · ${total}</p>` + groups.join('') + more + showAll + dayRecordWords(dayNumber);
+    }
     return (showTraining ? training.recorded : '') + recordsList(selected.slice(0, historyLimit)) + more + plans + showAll + dayRecordWords(dayNumber);
   }
   const groups = new Map();
@@ -1586,7 +1809,7 @@ function historyModal(day = null, view = 'all') {
   calendarHistoryDay = day;
   calendarHistoryView = view;
   if (day) {
-    const suffix = day > today() ? 'の予定' : view === 'weight' ? 'の体重' : view === 'workout' ? 'の筋トレ' : day === today() ? '' : 'の記録';
+    const suffix = day > today() ? 'の予定' : view === 'weight' ? 'の体重' : view === 'workout' ? 'の筋トレ' : view === 'food' ? 'の食事' : day === today() ? '' : 'の記録';
     openModal(calendarDayLabel(day) + suffix, '', '<div id="history-results" class="day-history" tabindex="-1"></div>', true);
     updateHistory();
     return;
@@ -1597,41 +1820,56 @@ function historyModal(day = null, view = 'all') {
     openModal('記録の履歴', '', `<div id="history-results" tabindex="-1" class="history-empty">${message}</div>`);
     return;
   }
-  openModal('記録の履歴', state.settings.recordsOnly ? '' : '編集や削除をすると、経験値と思い出も計算し直します。', `<div class="history-summary"><span>体重 <b>${state.weights.length}</b> 件</span><span>筋トレ <b>${state.workouts.length}</b> 件</span><span>食事 <b>${state.meals.length}</b> 件</span><span>続いた日 <b>${currentJourney().journey.days}</b> 日</span></div><div class="history-filters"><label class="search-field">${icon('search')}<input type="search" id="history-search" aria-label="記録を検索" placeholder="体重・種目・食品・メモで検索" value="${esc(historyFilters.query)}"></label><div class="history-filter-row"><label>種類<select id="history-kind">${[['','すべて'],['weight','体重'],['food','食事'],['workout','筋トレ'],['rest','休養']].map(([id,name])=>`<option value="${id}" ${historyFilters.kind===id?'selected':''}>${name}</option>`).join('')}</select></label><label>開始日<input id="history-from" type="date" value="${historyFilters.from}" max="${today()}"></label><label>終了日<input id="history-to" type="date" value="${historyFilters.to}" max="${today()}"></label></div>${button('clear-history','検索条件をリセット',{class:'text-button'})}</div><div id="history-results"></div>`, true);
+  openModal('記録の履歴', state.settings.recordsOnly ? '' : '編集や削除をすると、経験値と思い出も計算し直します。', `<div class="history-summary"><span>体重 <b>${state.weights.length}</b> 件</span><span>筋トレ <b>${state.workouts.length}</b> 件</span><span>食事 <b>${state.meals.length}</b> 件</span><span>続いた日 <b>${currentJourney().journey.days}</b> 日</span></div><div class="history-filters"><label class="search-field">${icon('search')}<input type="search" id="history-search" aria-label="記録を検索" placeholder="食品名・種目・日付など" value="${esc(historyFilters.query)}"></label><div class="history-filter-row"><label>種類<select id="history-kind">${[['','すべて'],['weight','体重'],['food','食事'],['workout','筋トレ'],['rest','休養']].map(([id,name])=>`<option value="${id}" ${historyFilters.kind===id?'selected':''}>${name}</option>`).join('')}</select></label><label>開始日<input id="history-from" type="date" value="${historyFilters.from}" max="${today()}"></label><label>終了日<input id="history-to" type="date" value="${historyFilters.to}" max="${today()}"></label></div>${button('clear-history','検索条件をリセット',{class:'text-button'})}</div><div id="history-results"></div>`, true);
   updateHistory();
 }
-function attachHistoryReturn(scroll) {
+function historyRowIndex(list, id) {
+  return list ? [...list.querySelectorAll('[data-action="delete-record"]')].findIndex(button => button.dataset.id === id) : undefined;
+}
+function attachHistoryReturn(scroll, index) {
   const form = activeEntryForm(), edit = editingDrafts.get(form);
   if (!edit || scroll === undefined) return;
   edit.historyScroll = scroll;
+  edit.historyIndex = index;
   const cancel = form.querySelector('.form-actions [data-action="close-modal"]');
   cancel.dataset.action = 'history-back';
   cancel.textContent = '一覧に戻る';
 }
-function restoreHistory(id, scroll, { message = '', undo = false, focusAction = 'edit-record' } = {}) {
+function restoreHistory(id, scroll, { message = '', undo = false, focusAction = 'edit-record', deletedIndex } = {}) {
   historyModal(calendarHistoryDay, calendarHistoryView);
   const results = $('#history-results');
-  const row = [...results.querySelectorAll(`[data-action="${focusAction}"]`)].find(el => el.dataset.id === id);
+  const buttons = [...results.querySelectorAll(`[data-action="${focusAction}"]`)];
+  const deleted = deletedIndex !== undefined;
+  const row = deleted ? buttons[Math.min(Math.max(0, deletedIndex), buttons.length - 1)] : buttons.find(el => el.dataset.id === id);
   let notice;
   if (message) {
     notice = document.createElement('div');
     notice.className = 'history-edit-notice';
-    notice.innerHTML = `<span role="status">${esc(message)}${row ? '' : ' 現在の表示範囲から外れました。'}</span>${undo ? button('history-undo-edit', '訂正を取り消す', { id, class:'text-button' }) : ''}`;
+    const undoButton = deleted ? button('history-undo-delete', '削除を取り消す', {id, class:'text-button'})
+      : undo ? button('history-undo-edit', '訂正を取り消す', {id, class:'text-button'}) : '';
+    notice.innerHTML = `<span role="status">${esc(message)}${row || deleted ? '' : ' 現在の表示範囲から外れました。'}</span>${undoButton}`;
     if (row) row.closest('.record-row').before(notice); else results.prepend(notice);
   }
   const modal = $('#modal');
   modal.scrollTop = row ? scroll : 0;
-  (row || $('#history-search') || results).focus({ preventScroll:true });
+  const focus = deleted ? notice.querySelector('button') : row;
+  (focus || $('#history-search') || results).focus({ preventScroll:true });
   if (row) {
     const headerBottom = modal.querySelector('.modal-header').getBoundingClientRect().bottom;
     const dialogBottom = modal.getBoundingClientRect().bottom;
     modal.scrollTop += dayHistoryScrollOffset(row.getBoundingClientRect(), headerBottom + 4, dialogBottom - 4, notice?.getBoundingClientRect().top);
   }
 }
-function saveRecordEdit(form, next, record, date, message) {
-  const scroll = editingDrafts.get(form)?.historyScroll;
-  const saved = commit(next, message, { close: scroll === undefined, event: { kind:'edit', id:record.id, date } });
-  if (saved && scroll !== undefined) restoreHistory(record.id, scroll, { message, undo:true });
+async function saveRecordDeletion(next, id, scroll, index, message) {
+  const stillHere = captureSaveView();
+  if (await commit(next, message, {close:scroll === undefined}) && scroll !== undefined && stillHere()) {
+    restoreHistory(id, scroll, {message, deletedIndex:index, focusAction:'delete-record'});
+  }
+}
+async function saveRecordEdit(form, next, record, date, message) {
+  const scroll = editingDrafts.get(form)?.historyScroll, stillHere = captureSaveView();
+  const saved = await commit(next, message, { close: scroll === undefined, event: { kind:'edit', id:record.id, date } });
+  if (saved && scroll !== undefined && stillHere()) restoreHistory(record.id, scroll, { message, undo:true });
 }
 function forecastMarkup(id) {
   const f = growthForecast(state, id, today(), summary);
@@ -1655,15 +1893,25 @@ function partModal(id, more = false, keepView = false) {
   if (more) [...$('#modal').querySelectorAll('[data-action="edit-record"]')].find(el => el.dataset.id === records[previousLimit]?.id)?.focus({ preventScroll: true });
   if (keepView) (comparisonFocused ? $('#modal .part-progress-comparison>summary') : [...$('#modal').querySelectorAll('[data-action]')].find(element => element.dataset.action === focusAction && element.dataset.id === focusId))?.focus({ preventScroll: true });
 }
-function favoritesModal() {
-  const choices = exercisesFor(state).map(ex => `<label class="choice"><input type="checkbox" name="favorite" value="${ex.id}" ${state.settings.favorites.includes(ex.id) ? 'checked' : ''}><span>${esc(exerciseDisplayName(ex))}</span></label>`);
+function favoritesModal(candidateId = null) {
+  const choices = exercisesFor(state).map(ex => `<label class="choice"><input type="checkbox" name="favorite" value="${ex.id}" ${(state.settings.favorites.includes(ex.id) || ex.id === candidateId) ? 'checked' : ''}><span>${esc(exerciseDisplayName(ex))}</span></label>`);
   openModal('いつもの種目', 'お気に入りにする種目を、3つまで選んでください。', `<label class="search-field">${icon('search')}<input type="search" id="favorite-search" placeholder="種目を検索" aria-label="お気に入りにする種目を検索"></label>
-    <form id="favorites-form"><p id="favorite-selection" class="finder-count" role="status"></p><div class="choice-grid">${choices.join('')}</div><p id="favorite-empty" class="field-help" hidden>一致する種目がありません。</p>${formActions('お気に入りを保存')}</form>`);
+    <form id="favorites-form"><p id="favorite-selection" class="finder-count" role="status"></p><div id="favorite-picked" class="favorite-picked" role="group" aria-label="選択した種目を外す"></div><div class="choice-grid">${choices.join('')}</div><p id="favorite-empty" class="field-help" hidden>一致する種目がありません。</p>${formActions('お気に入りを保存')}</form>`);
   updateFavoriteSelection();
+  if (candidateId) {
+    $('#favorite-search').value = exById(candidateId).name;
+    $('#favorite-search').dispatchEvent(new Event('input', { bubbles:true }));
+  }
 }
 function updateFavoriteSelection() {
-  const selected = [...$('#favorites-form').querySelectorAll('input:checked')].map(input => exById(input.value).name);
-  $('#favorite-selection').textContent = `選択中 ${selected.length}/3${selected.length ? '　' + selected.join('・') : ''}`;
+  const form = $('#favorites-form');
+  const selected = [...form.querySelectorAll('input:checked')].map(input => exById(input.value));
+  const extra = selected.length - 3;
+  $('#favorite-selection').textContent = extra > 0 ? `あと${extra}種目外すと保存できます。` : `選択中 ${selected.length}/3`;
+  $('#favorite-picked').innerHTML = selected.map(ex => button('favorite-remove', esc(exerciseDisplayName(ex)) + ' ×', {
+    id:ex.id, class:'button button-light', label:exerciseDisplayName(ex) + 'を選択から外す',
+  })).join('');
+  form.querySelector('[type=submit]').disabled = extra > 0;
 }
 function partnerNameModal() {
   openModal('パートナーの名前', '呼びたくなる名前を、ひとつ。あとから変更できます。', `<form id="partner-name-form"><label class="field">名前<input name="partnerName" maxlength="12" value="${esc(partnerNameOf(state.settings))}" required autocomplete="off"></label>${formActions('この名前にする')}</form>`);
@@ -1748,7 +1996,7 @@ function profileModal() {
   const profile = state.settings.profile;
   const hasValues = Object.values(profile).some(value => value !== null);
   const targetField = PROFILE_FIELDS.find(field => field.key === 'calorieTarget');
-  openModal('目標カロリー・プロフィール', 'どの項目も任意です。', `<form id="profile-form" class="profile-form">
+  openModal('目標とプロフィール', 'どの項目も任意です。', `<form id="profile-form" class="profile-form">
     ${profileField(targetField, profile)}
     <div class="form-row">${PROFILE_FIELDS.filter(field => field !== targetField).map(field => profileField(field, profile)).join('')}</div>
     ${caloriePreviewPanel(profile)}
@@ -1783,10 +2031,10 @@ function updateCaloriePreview(form) {
     preview.textContent = error.message;
   }
 }
-function saveProfile(next, message) {
-  const saved = commit(next, message);
-  const form = $('#profile-form, #calorie-setup-form');
-  if (!saved && form && $('#modal').open) {
+async function saveProfile(next, message) {
+  const form = $('#profile-form, #calorie-setup-form'), stillHere = captureSaveView();
+  const saved = await commit(next, message);
+  if (!saved && form && stillHere()) {
     // モーダルの外の通知だけでは保存失敗に気づけないため、入力欄のそばにも残す。
     formError(form, $('#toast > span')?.textContent || 'プロフィールを保存できませんでした。');
   }
@@ -1795,7 +2043,7 @@ function setForm(existing = null) {
   openModal(existing ? '食事セットを編集' : '食事セットを作る', 'よく食べる食品と、いつもの量を選んでください。', `<form id="set-form" ${existing ? `data-id="${esc(existing.id)}"` : ''}>
     <label class="field">セット名<input name="name" maxlength="60" value="${esc(existing?.name || '')}" placeholder="例：いつもの朝食" required></label>
     <label class="food-search">${icon('search')}<input type="search" id="set-search" aria-label="セットの食品を検索" placeholder="食品名で検索"></label>
-    <div class="set-choices">${foodSetRows(state.foods, existing)}</div><p id="set-selection" class="field-help" role="status"></p>
+    <p class="field-help" id="set-search-estimate" hidden>一般的な料理の目安</p><div class="set-choices">${foodSetRows(state.foods, existing)}</div><p id="set-selection" class="field-help" role="status"></p>
     <details class="food-details"><summary>食材をグラムで追加</summary><div data-set-ingredients></div></details>
     ${formActions('セットを保存')}</form>${existing ? button('delete-set', 'このセットを削除', { id: existing.id, class: 'text-button danger' }) : ''}`);
   const form = $('#set-form'), foods = [...state.foods];
@@ -1819,10 +2067,13 @@ function setForm(existing = null) {
 }
 function updateSetChoices() {
   const form = $('#set-form');
-  const selected = [];
+  const selected = [], foods = setDraftFoods.get(form);
+  const found = findFoodCandidates(foods, $('#set-search').value);
+  const candidates = new Set(found.matches);
+  $('#set-search-estimate').hidden = !found.estimate || !candidates.size;
   for (const row of form.querySelectorAll('.set-choice')) {
-    const food = setDraftFoods.get(form)[Number(row.dataset.index)], checked = row.querySelector('input').checked;
-    row.hidden = !foodMatches(food, $('#set-search').value);
+    const food = foods[Number(row.dataset.index)], checked = row.querySelector('input').checked;
+    row.hidden = !candidates.has(food);
     row.querySelector('select').hidden = !checked;
     row.querySelector('select').disabled = !checked;
     if (checked) selected.push(food.name);
@@ -1833,11 +2084,11 @@ function saveMeals(next, records, name, close) {
   next.meals.push(...records);
   return commitMeals(next, records, name, close);
 }
-function commitMeals(next, records, name, close) {
-  const { date, mealSlot } = records[0];
+async function commitMeals(next, records, name, close) {
+  const { date, mealSlot } = records[0], slotAtStart = selectedMealSlot;
   const destination = (date === today() ? '' : labelDate(date) + 'の') + mealSlotLabel(mealSlot);
-  const saved = commit(next, `${destination}に${name}を記録。`, { celebrate: true, undoable: true, close, event: { kind: 'meal', ids: records.map(r => r.id), name } });
-  if (saved && tab === 'food' && date === today() && selectedMealSlot !== mealSlot) { selectedMealSlot = mealSlot; render(); }
+  const saved = await commit(next, `${destination}に${name}を記録。`, { celebrate: true, undoable: true, close, event: { kind: 'meal', ids: records.map(r => r.id), name } });
+  if (saved && tab === 'food' && !$('#modal').open && selectedMealSlot === slotAtStart && date === today() && selectedMealSlot !== mealSlot) { selectMealSlot(mealSlot); render(); }
   return saved;
 }
 function offlineMarkup() {
@@ -1874,7 +2125,7 @@ function download(data, filename) {
   const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const target = event.target.closest('[data-action]');
   if (!target) return;
   event.preventDefault();
@@ -1888,7 +2139,7 @@ document.addEventListener('click', event => {
     for (const button of target.parentElement.querySelectorAll('[data-action="chart-range"]')) {
       button.setAttribute('aria-pressed', String(button === target));
     }
-    $('#weight-chart-content').innerHTML = weightChartSVG(state.weights, today(), chartRange);
+    $('#weight-chart-content').innerHTML = weightChartSVG(state.weights, today(), chartRange, { goalKg: state.settings.profile.goalKg });
     return;
   }
   if (action === 'count-up' || action === 'count-down') {
@@ -1901,7 +2152,6 @@ document.addEventListener('click', event => {
   }
   if (['quick-workout', 'quick-food', 'log-set'].includes(action) && repeatedQuickTap(action, itemId)) return;
   if (recordReaction && !['quick-workout', 'quick-food', 'log-set'].includes(action)) stopRecordCelebration(true);
-  const next = clone(state);
   switch (action) {
     case 'home': case 'tab': {
       const route = action === 'home' ? 'home' : itemId;
@@ -1931,11 +2181,11 @@ document.addEventListener('click', event => {
     case 'routine-delete': {
       const row = routineById(itemId);
       if (!row || !checkEditTarget(activeEntryForm())) break;
-      confirmAction('メニューを削除', `「${row.name}」を予定から削除します。記録したセットは履歴に残ります。`, () => {
-        if (JSON.stringify(row) !== JSON.stringify(routineById(itemId))) return saveFailure('メニューが更新されました。開き直してください。');
+      confirmAction('ルーティンを削除', `「${row.name}」を予定から削除します。記録したセットは履歴に残ります。`, async () => {
+        if (JSON.stringify(row) !== JSON.stringify(routineById(itemId))) return saveFailure('ルーティンが更新されました。開き直してください。');
         const updated = clone(state);
         updated.settings.workoutRoutines = updated.settings.workoutRoutines.filter(r => r.id !== itemId);
-        if (commit(updated, 'メニューを削除しました。') && selectedRoutineId === itemId) selectedRoutineId = '';
+        if (await commit(updated, 'ルーティンを削除しました。') && selectedRoutineId === itemId) selectedRoutineId = '';
       }); break;
     }
     case 'routine-up': case 'routine-down': case 'routine-remove': {
@@ -1946,10 +2196,11 @@ document.addEventListener('click', event => {
       updateRoutineOrder(form, ids, state, esc);
       const focusId = action === 'routine-remove' ? ids[Math.min(from, ids.length - 1)] : row.dataset.exerciseId;
       const controls = Array.from(form.querySelectorAll('[data-exercise-id]')).find(el => el.dataset.exerciseId === focusId);
-      (controls?.querySelector(`[data-action="${action}"]:enabled`) || controls?.querySelector('button:enabled') || form.elements.exercise).focus();
+      (controls?.querySelector(`[data-action="${action}"]:enabled`) || controls?.querySelector('button:enabled') || form.elements.exerciseQuery).focus();
       break;
     }
     case 'workout-view':
+      detachedQuickDraft = null;
       if (itemId === currentWorkoutView() && !selectedRoutineId) break;
       chosenWorkoutView = itemId; selectedRoutineId = ''; render();
       document.querySelector(`[data-action="workout-view"][data-id="${itemId}"]`).focus({ preventScroll:true });
@@ -1962,7 +2213,7 @@ document.addEventListener('click', event => {
     case 'calorie-setup': calorieSetupModal(); break;
     case 'enable-offline': enableOffline(); break;
     case 'install-app': showInstallHelp(); break;
-    case 'dismiss-install': if (saveSafety({ installDismissed: true })) render(); break;
+    case 'dismiss-install': if (await saveSafety({ installDismissed: true })) render(); break;
     case 'check-update': checkOfflineUpdate().then(found => toast(found ? '新版を準備しています。準備後に「新版を読み込む」が表示されます。' : '最新の状態です。')).catch(() => toast('更新を確認できませんでした。通信を確認してください。')); break;
     case 'update-offline': updateOffline(); break;
     case 'settings': backupModal(); break;
@@ -2036,7 +2287,11 @@ document.addEventListener('click', event => {
       revealBodyPreview(card);
       break;
     }
-    case 'clear-profile': next.settings.profile = emptyProfile(); saveProfile(next, 'プロフィールを消去しました。'); break;
+    case 'clear-profile': {
+      const next = clone(state);
+      next.settings.profile = emptyProfile();
+      saveProfile(next, 'プロフィールを消去しました。'); break;
+    }
     case 'record-help': target.focus({ preventScroll:true }); recordHelp(); break;
     case 'sakura-guide': usageGuide(); break;
     case 'partner-name': partnerNameModal(); break;
@@ -2062,6 +2317,13 @@ document.addEventListener('click', event => {
       break;
     }
     case 'history': historyLimit = 30; historyModal(); break;
+    case 'weight-history': {
+      historyFilters = { query:'', kind:'weight', from:'', to:'' };
+      historyLimit = 30;
+      historyModal();
+      if (itemId) [...document.querySelectorAll('#history-results [data-action="edit-record"]')].find(row => row.dataset.id === itemId)?.click();
+      break;
+    }
     case 'receipt-history': { const result = visibleFeedback(); if (!result) break; historyFilters = { query: '', kind: result.kind === 'workout' ? 'workout' : result.kind === 'meal' ? 'food' : '', from: result.date, to: result.date }; historyLimit = 30; historyModal(); break; }
     case 'more-history': historyLimit += 30; updateHistory(); break;
     case 'clear-history': historyFilters = {query:'',kind:'',from:'',to:''}; historyLimit=30; historyModal(); $('#history-search').focus(); break;
@@ -2102,6 +2364,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'select-exercise': {
+      detachedQuickDraft = null;
       selectedExercise = selectedExercise === itemId ? '' : itemId;
       filterExercises();
       if (target.getBoundingClientRect().top < 0) target.scrollIntoView({block:'start', behavior:'instant'});
@@ -2123,6 +2386,7 @@ document.addEventListener('click', event => {
       break;
     }
     case 'show-weight-chart':
+      $('#weight-chart-panel').open = true;
       $('#weight-chart-title').focus({ preventScroll: true });
       $('#weight-chart-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
       break;
@@ -2145,8 +2409,10 @@ document.addEventListener('click', event => {
     case 'exercise-history': exerciseHistoryModal(itemId); break;
     case 'compare-turn': comparisonBack = !comparisonBack; render(); break;
     case 'more-memories': memoryLimit += 12; render(); break;
-    case 'timer': openModal('ひと休みタイマー', '次のセットまで、好きな時間でひと休み。', `<div class="timer-presets">${[30,60,90,120,180].map(n=>button('timer-start',`${n}秒`,{id:String(n),class:'button button-light'})).join('')}</div><form id="timer-form"><label class="field">時間を決める<div class="input-unit"><input type="number" name="seconds" value="90" min="1" max="3600" step="1" inputmode="numeric" required><span>秒</span></div></label><p class="field-help">音は設定でオンにできます。画面を閉じている間の通知には対応していません。</p>${formActions('タイマーを開始')}</form>`); break;
-    case 'timer-start': closeModal(); restTimer.start(Number(itemId)); break;
+    case 'timer':
+      if (!$('#modal').open) target.focus({preventScroll:true});
+      openModal('ひと休みタイマー', '次のセットまで、好きな時間でひと休み。', `<div class="timer-presets">${[30,60,90,120,180].map(n=>button('timer-start',`${n}秒`,{id:String(n),class:'button button-light'})).join('')}</div><form id="timer-form"><label class="field">時間を決める<div class="input-unit"><input type="number" name="seconds" value="90" min="1" max="3600" step="1" inputmode="numeric" required><span>秒</span></div></label><p class="field-help">音は設定でオンにできます。画面を閉じている間の通知には対応していません。</p>${formActions('タイマーを開始')}</form>`); break;
+    case 'timer-start': startRestTimer(Number(itemId), target); break;
     case 'weekly-goal': weeklyGoalModal(); break;
     case 'weekly-digest': digestOffset = 0; digestBack = false; weeklyDigestModal(); break;
     case 'weekly-digest-week': if (itemId === '0' || itemId === '-1') { digestOffset = Number(itemId); weeklyDigestModal(action); } break;
@@ -2179,6 +2445,7 @@ document.addEventListener('click', event => {
         closeModal();
         break;
       }
+      const next = clone(state);
       next.settings.backgroundMode = background.mode;
       if (background.mode === 'journey') next.settings.landscape = background.id;
       if (background.mode === 'souvenir') next.settings.scene = background.id;
@@ -2192,19 +2459,50 @@ document.addEventListener('click', event => {
     case 'preview-mixed': previewStages = Object.fromEntries(PARTS.map(p => [p.id, { shape: p.id === 'chest' ? 800 : p.id === 'shoulders' ? 200 : 500 }])); previewBack = false; updatePreview(); break;
     case 'preview-current': previewStages = Object.fromEntries(PARTS.map(p => [p.id, { shape: Math.round(partShape(summary.parts[p.id])) }])); previewBack = homeBack(); updatePreview(); break;
     case 'close-modal': closeModal(); break;
-    case 'confirm': { const run = pendingConfirm; pendingConfirm = null; run?.(); break; }
+    case 'confirm': { const run = pendingConfirm; pendingConfirm = null; await run?.(); break; }
     case 'dismiss-stage': if (feedback) feedback = { ...feedback, stageChanges: [] }; render(); break;
     case 'dismiss-toast': $('#toast').classList.remove('visible'); break;
-    case 'quick-workout': { if (workoutDrafts.has(itemId)) { workoutSetsModal(workoutDrafts.get(itemId)); break; } const record = makeWorkout(state, itemId); next.workouts.push(record); commit(next, `${exById(itemId).name}を記録。`, { celebrate: true, close: false, event: { kind: 'workout', id: record.id } }); break; }
+    case 'quick-workout': { if (workoutDrafts.has(itemId)) { workoutSetsModal(workoutDrafts.get(itemId)); break; } const record = makeWorkout(state, itemId), next = clone(state); next.workouts.push(record); commit(next, `${exById(itemId).name}を記録。`, { celebrate: true, close: false, event: { kind: 'workout', id: record.id } }); break; }
     case 'workout-by-set': {
       const form = $('#workout-form'); if (!form || form.dataset.record) break;
-      try { const draft = createWorkoutSetDraft(form.dataset.exercise, Object.fromEntries(new FormData(form)), state); workoutSetsModal(draft, null, { field: 'count', rowIndex: 0 }); }
+      try {
+        const draft = createWorkoutSetDraft(form.dataset.exercise, Object.fromEntries(new FormData(form)), state);
+        workoutSetsModal(draft, null, { field: 'count', rowIndex: 0 });
+        if (form.hasAttribute('data-draft-routine')) quickSetDrafts.remove(draft.exerciseId, form.dataset.draftRoutine);
+      }
       catch (error) { formError(form, error.message); form.elements.namedItem(error.field)?.focus(); }
       break;
     }
     case 'workout-set-add': case 'workout-set-remove': changeWorkoutSetRows(action, Number(target.dataset.index)); break;
     case 'workout-previous-sets': openPreviousWorkout(itemId); break;
     case 'workout-resume': if (workoutDrafts.has(itemId)) workoutSetsModal(workoutDrafts.get(itemId)); break;
+    case 'quick-set-reset': {
+      const form = target.form;
+      quickSetDrafts.remove(form.dataset.exercise, form.dataset.draftRoutine);
+      detachedQuickDraft = null;
+      render();
+      document.querySelector(`main .quick-set-form[data-exercise="${CSS.escape(form.dataset.exercise)}"]`)?.elements.count.focus();
+      break;
+    }
+    case 'quick-set-resume': {
+      const pending = quickSetDrafts.get(itemId, target.dataset.routineId);
+      if (!pending || !exById(itemId)) break;
+      const routine = routineById(pending.routineId);
+      detachedQuickDraft = pending.routineId && !routine?.exerciseIds.includes(itemId) ? pending : null;
+      if (routine?.exerciseIds.includes(itemId)) {
+        chosenWorkoutView = 'routines'; selectedRoutineId = routine.id;
+      } else if (!detachedQuickDraft && state.settings.favorites.includes(itemId)) {
+        chosenWorkoutView = 'favorites'; currentSetExercise = itemId;
+      } else {
+        chosenWorkoutView = 'catalog'; selectedExercise = itemId;
+        exerciseQuery = ''; exercisePart = ''; customOnly = false;
+        openExerciseGroups.add(exerciseGroup(exById(itemId)));
+      }
+      render();
+      const form = document.querySelector(`main .quick-set-form[data-exercise="${CSS.escape(itemId)}"]`);
+      form?.elements.count.focus();
+      break;
+    }
     case 'workout-set-discard': {
       const form = $('#workout-sets-form'); if (!form) break;
       form.dataset.draftCleared = 'true'; workoutDrafts.remove(form.dataset.exercise); closeModal(); render(); toast('この下書きを破棄しました。保存済みの記録はそのままです。'); break;
@@ -2212,19 +2510,27 @@ document.addEventListener('click', event => {
     case 'workout-set-timer': {
       const form = $('#workout-sets-form'); if (!form) break;
       timerDraftExercise = form.dataset.exercise; captureWorkoutDraft();
-      openModal('ひと休みタイマー', '入力したセットは下書きに残っています。', `<div class="timer-presets">${[30,60,90,120,180].map(seconds => button('timer-start', `${seconds}秒`, { id: String(seconds), class: 'button button-light' })).join('')}</div>${button('workout-resume', 'セットの入力に戻る', { id: timerDraftExercise, class: 'button button-light' })}<p class="field-help">ページを閉じずに、筋トレの「入力の続き」から戻れます。入力はまだ実績に保存していません。</p>`);
+      openModal('ひと休みタイマー', '入力したセットは下書きに残っています。', `<div class="timer-presets">${[30,60,90,120,180].map(seconds => button('timer-start', `${seconds}秒`, { id: String(seconds), class: 'button button-light' })).join('')}</div>${button('workout-resume', 'セットの入力に戻る', { id: timerDraftExercise, class: 'button button-light' })}<p class="field-help">休憩後は筋トレの「入力の続き」から再開できます。</p>`);
       break;
     }
     case 'workout-form': {
       const setForm = target.closest('.quick-set-card')?.querySelector('.quick-set-form');
       const weight = setForm?.elements.weight;
       if (weight && !weight.reportValidity()) break;
-      const values = setForm ? { count:setForm.elements.count.value, weight:readQuickWeight(setForm) } : undefined;
+      const values = setForm ? { count:setForm.elements.count.value, weight:readQuickWeight(setForm), date:setForm.dataset.date,
+        draftRoutineId:setForm.dataset.draftRoutine } : undefined;
       workoutForm(itemId, null, values);
       break;
     }
-    case 'favorites': favoritesModal(); break;
-    case 'meal-slot': if (Object.hasOwn(MEAL_SLOTS, itemId)) { selectedMealSlot = itemId; render(); } break;
+    case 'favorites': favoritesModal(itemId || null); break;
+    case 'favorite-remove': {
+      const input = [...target.form.elements.favorite].find(field => field.value === itemId);
+      if (input) input.checked = false;
+      updateFavoriteSelection();
+      ($('#favorite-picked button') || $('#favorite-search')).focus({ preventScroll:true });
+      break;
+    }
+    case 'meal-slot': if (Object.hasOwn(MEAL_SLOTS, itemId)) { selectMealSlot(itemId); render(); } break;
     case 'meal-log': {
       const group = document.getElementById('meal-log-' + itemId);
       if (group) { $('#today-meals').open = true; group.focus({ preventScroll: true }); group.scrollIntoView({ block: 'start' }); }
@@ -2236,13 +2542,14 @@ document.addEventListener('click', event => {
       const previous = previousMeal(state.meals, date, selectedMealSlot);
       if (previous?.date !== itemId) break;
       const records = previous.meals.map(meal => makeMeal(meal, date, meal.portions, selectedMealSlot));
-      if (saveMeals(next, records, records.length + '品', false)) $('.meal-slots [aria-pressed=true]')?.focus({ preventScroll: true });
+      if (await saveMeals(clone(state), records, records.length + '品', false)) $('.meal-slots [aria-pressed=true]')?.focus({ preventScroll: true });
       break;
     }
     case 'pick-meal-history': openMealReuse(); $('#meal-reuse-form [name=source]')?.focus(); break;
     case 'meal-reuse': openMealReuse(); break;
-    case 'quick-food': { const food = state.foods.find(f => f.id === itemId); if (food) saveMeals(next, [makeMeal(food, today(), 1, tab === 'food' ? selectedMealSlot : suggestedMealSlot())], food.name, false); break; }
+    case 'quick-food': { const food = state.foods.find(f => f.id === itemId); if (food) saveMeals(clone(state), [makeMeal(food, today(), 1, tab === 'food' ? selectedMealSlot : suggestedMealSlot())], food.name, false); break; }
     case 'ingredient-picker': openIngredientPicker(); break;
+    case 'ingredient-meal': openIngredientMeal(); break;
     case 'food-browse': toggleFoodResults(!foodBrowseOpen); break;
     case 'expand-foods': {
       const index = $('#food-results').querySelectorAll('.food-result').length;
@@ -2270,10 +2577,13 @@ document.addEventListener('click', event => {
     case 'food-edit': foodForm(state.foods.find(f => f.id === itemId)); break;
     case 'new-set': setForm(); break;
     case 'edit-set': setForm(state.mealSets.find(s => s.id === itemId)); break;
-    case 'delete-set': confirmAction('食事セットを削除', 'セットだけを削除します。記録済みの食事は残ります。', () => { next.mealSets = next.mealSets.filter(s => s.id !== itemId); commit(next, '食事セットを削除しました。'); }); break;
+    case 'delete-set': {
+      const next = clone(state);
+      confirmAction('食事セットを削除', 'セットだけを削除します。記録済みの食事は残ります。', () => { next.mealSets = next.mealSets.filter(s => s.id !== itemId); commit(next, '食事セットを削除しました。'); }); break;
+    }
     case 'log-set': {
       const set = state.mealSets.find(s => s.id === itemId);
-      if (set) saveMeals(next, set.foodIds.map((id, i) => makeMeal(state.foods.find(f => f.id === id), today(), set.portions?.[i], selectedMealSlot)), set.name, false);
+      if (set) saveMeals(clone(state), set.foodIds.map((id, i) => makeMeal(state.foods.find(f => f.id === id), today(), set.portions?.[i], selectedMealSlot)), set.name, false);
       break;
     }
     case 'reload-edit': {
@@ -2287,17 +2597,19 @@ document.addEventListener('click', event => {
       else if (current && edit.list === 'workoutRoutines') routineModal(current);
       else if (current && edit.list === 'customExercises') customExerciseModal(current);
       else if (current) foodForm(edit.list === 'foods' ? current : null, edit.list === 'meals' ? current : null);
-      if (current) attachHistoryReturn(edit.historyScroll);
+      if (current) attachHistoryReturn(edit.historyScroll, edit.historyIndex);
       break;
     }
     case 'edit-record': {
-      const scroll = target.closest('#history-results') ? $('#modal').scrollTop : undefined;
+      const list = target.closest('#history-results');
+      const scroll = list ? $('#modal').scrollTop : undefined;
+      const index = historyRowIndex(list, itemId);
       const workout = state.workouts.find(r => r.id === itemId), meal = state.meals.find(r => r.id === itemId);
       const weight = state.weights.find(r => r.id === itemId);
       if (weight) weightForm(weight);
       else if (workout) workoutForm(workout.exerciseId, workout);
       else if (meal) foodForm(null, meal);
-      if (workout || meal || weight) attachHistoryReturn(scroll);
+      if (workout || meal || weight) attachHistoryReturn(scroll, index);
       break;
     }
     case 'history-back': {
@@ -2310,23 +2622,53 @@ document.addEventListener('click', event => {
       restoreHistory(itemId, Number(target.dataset.scroll), { focusAction:'delete-record' });
       break;
     }
+    case 'history-undo-delete':
     case 'history-undo-edit': {
-      if (!recordUndoState) break;
-      const scroll = $('#modal').scrollTop;
-      if (commit(undoRecordWithSettings(recordUndoState, state), '訂正を取り消しました。', { close:false, resetContext:true, undoable:false })) {
-        quickTaps.clear(); restoreHistory(itemId, scroll, { message:'訂正を取り消しました。' });
+      const deletion = action === 'history-undo-delete';
+      const snapshot = deletion ? undoState : recordUndoState;
+      if (!snapshot) break;
+      const scroll = $('#modal').scrollTop, stillHere = captureSaveView();
+      const message = deletion ? '削除を取り消しました。' : '訂正を取り消しました。';
+      if (await commit(undoRecordWithSettings(snapshot, state), message, { close:false, resetContext:true, undoable:false })) {
+        quickTaps.clear();
+        if (stillHere()) restoreHistory(itemId, scroll, {message, focusAction:deletion ? 'delete-record' : 'edit-record'});
       }
       break;
     }
+    case 'cancel-meal-delete':
+      $('#meal-delete-prompt').close();
+      break;
+    case 'confirm-meal-delete': {
+      const prompt = $('#meal-delete-prompt'), form = activeEntryForm();
+      if (!prompt.open) break;
+      prompt.close();
+      if (!form || form.dataset.record !== prompt.dataset.record || !checkEditTarget(form)) break;
+      const next = clone(state);
+      next.meals = next.meals.filter(row => row.id !== form.dataset.record);
+      const edit = editingDrafts.get(form);
+      saveRecordDeletion(next, form.dataset.record, edit?.historyScroll, edit?.historyIndex, '記録を削除しました。');
+      break;
+    }
     case 'delete-record': {
+      if (target.closest('.meal-edit-delete')) {
+        const form = activeEntryForm();
+        if (!form || form.dataset.record !== itemId || !checkEditTarget(form)) break;
+        const prompt = $('#meal-delete-prompt');
+        prompt.dataset.record = itemId;
+        $('#meal-delete-description').textContent = mealDeleteNote(state.settings.recordsOnly);
+        prompt.showModal();
+        break;
+      }
       const kind = target.closest('.record-row').dataset.kind;
-      const scroll = target.closest('#history-results') ? $('#modal').scrollTop : undefined;
-      confirmAction('この記録を削除しますか？', state.settings.recordsOnly ? '削除直後は取り消せます。' : '記録を削除し、経験値・レベル・思い出を再計算します。削除直後は取り消せます。', () => {
-        if (kind === 'weight') return commit(removeWeight(next, itemId), '体重の記録を削除しました。');
+      const list = target.closest('#history-results');
+      const scroll = list ? $('#modal').scrollTop : undefined;
+      const index = historyRowIndex(list, itemId), next = clone(state);
+      confirmAction('この記録を削除しますか？', kind === 'food' ? mealDeleteNote(state.settings.recordsOnly) : state.settings.recordsOnly ? '削除直後は取り消せます。' : '記録を削除し、経験値・レベル・思い出を再計算します。削除直後は取り消せます。', () => {
+        if (kind === 'weight') return saveRecordDeletion(removeWeight(next, itemId), itemId, scroll, index, '体重の記録を削除しました。');
         if (kind === 'rest') next.restDays = next.restDays.filter(date => date !== itemId.slice(5));
         else if (kind === 'food') next.meals = next.meals.filter(row => row.id !== itemId);
         else if (kind === 'workout') next.workouts = next.workouts.filter(row => row.id !== itemId);
-        commit(next, '記録を削除しました。');
+        return saveRecordDeletion(next, itemId, scroll, index, '記録を削除しました。');
       });
       if (scroll !== undefined) {
         const back = $('#modal .form-actions [data-action="close-modal"]');
@@ -2335,22 +2677,26 @@ document.addEventListener('click', event => {
       break;
     }
     case 'pause': {
-      const period = next.restPeriods.find(p => p.end === null);
+      const next = clone(state);
+      const period = next.restPeriods.find(p => p.end === null), stillHere = captureSaveView();
       if (period) period.end = today();
       else { const last = next.restPeriods.find(p => p.end === today()); if (last) last.end = null; else next.restPeriods.push({ start: today(), end: null }); }
-      if (commit(next, period ? '休養モードを解除しました。' : '休養モードにしました。', { close: false })) preferencesModal('pause'); break;
+      if (await commit(next, period ? '休養モードを解除しました。' : '休養モードにしました。', { close: false }) && stillHere()) preferencesModal('pause'); break;
     }
-    case 'display-mode':
+    case 'display-mode': {
+      const next = clone(state);
+      const stillHere = captureSaveView();
       next.settings.recordsOnly = itemId === 'records';
-      if (next.settings.recordsOnly !== state.settings.recordsOnly && commit(next, '表示モードを変更しました。', { close:false })) preferencesModal(action);
+      if (next.settings.recordsOnly !== state.settings.recordsOnly && await commit(next, '表示モードを変更しました。', { close:false }) && stillHere()) preferencesModal(action);
       break;
-    case 'motion': case 'sound': { const key = action === 'motion' ? 'reducedMotion' : 'sound'; next.settings[key] = !next.settings[key]; if (commit(next, '設定を保存しました。', { close: false })) preferencesModal(action); break; }
+    }
+    case 'motion': case 'sound': { const next = clone(state), stillHere = captureSaveView(); const key = action === 'motion' ? 'reducedMotion' : 'sound'; next.settings[key] = !next.settings[key]; if (await commit(next, '設定を保存しました。', { close: false }) && stillHere()) preferencesModal(action); break; }
     case 'undo-record': {
       if (!recordUndoState) break;
       const exerciseId = target.closest('[data-set-exercise]')?.dataset.setExercise;
       const previous = undoRecordWithSettings(recordUndoState, state);
       const message = feedback?.kind === 'edit' ? '訂正を取り消しました。' : '直前の記録を取り消しました。';
-      if (commit(previous, message, { resetContext: true })) {
+      if (await commit(previous, message, { resetContext: true })) {
         undoState = null; quickTaps.clear(); $('#toast').querySelector('[data-action="undo"]')?.remove();
         if (exerciseId) document.querySelector(currentWorkoutView() === 'catalog' ? `.exercise-toggle[data-id="${exerciseId}"]` : `.quick-set-form[data-exercise="${exerciseId}"] [type=submit]`)?.focus({ preventScroll:true });
       }
@@ -2362,12 +2708,17 @@ document.addEventListener('click', event => {
       if (state.settings.praisedOn) previous.settings.praisedOn = state.settings.praisedOn;
       previous.settings.dataSafety = clone(state.settings.dataSafety);
       previous.settings.insightHistory = clone(state.settings.insightHistory);
-      if (commit(previous, '直前の操作を取り消しました。', { resetContext: !undoWasSettings })) { undoState = null; quickTaps.clear(); $('#toast').querySelector('[data-action="undo"]')?.remove(); }
+      if (await commit(previous, '直前の操作を取り消しました。', { resetContext: !undoWasSettings })) { undoState = null; quickTaps.clear(); $('#toast').querySelector('[data-action="undo"]')?.remove(); }
       break;
     }
     case 'export': exportBackup(); break;
     case 'export-raw': download(sourceRaw || '', `BODYARC-recovery-${today()}.json`); break;
     case 'import': $('#import-file').click(); break;
+    case 'backup-back':
+      pendingConfirm = null;
+      backupModal();
+      $('#modal [data-action="import"]').focus();
+      break;
   }
 });
 
@@ -2378,7 +2729,43 @@ document.addEventListener('toggle', event => {
   if (event.target.matches('.home-today-more')) homeTodayExpanded = event.target.open;
 }, true);
 
+// IME の確定 Enter でブラウザが暗黙送信しても、文字の確定操作はそのまま通す。
+let composingField = null, imeEnter = null;
+document.addEventListener('compositionstart', event => { composingField = event.target; }, true);
+function clearComposingField(event) {
+  if (composingField === event.target) composingField = null;
+}
+document.addEventListener('compositionend', clearComposingField, true);
+document.addEventListener('focusout', clearComposingField, true);
+document.addEventListener('keydown', event => {
+  imeEnter = null;
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || !field.form) return;
+  const enter = event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter' || event.keyCode === 13;
+  if ((enter || event.keyCode === 229) && (event.isComposing || event.keyCode === 229 || composingField === field)) {
+    imeEnter = event;
+    if (enter) event.stopPropagation();
+  }
+}, true);
+document.addEventListener('keyup', () => {
+  const key = imeEnter;
+  if (key) setTimeout(() => { if (imeEnter === key) imeEnter = null; }, 0);
+}, true);
+document.addEventListener('pointerdown', () => { imeEnter = null; }, true);
+function cancelImeSubmit(event) {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+document.addEventListener('click', event => {
+  if (!imeEnter || event.detail !== 0) return;
+  const submitter = event.target.closest?.('button,input');
+  if (submitter?.form === imeEnter.target.form && ['submit','image'].includes(submitter.type)) cancelImeSubmit(event);
+}, true);
 document.addEventListener('submit', event => {
+  if (imeEnter && event.target === imeEnter.target.form) cancelImeSubmit(event);
+}, true);
+
+document.addEventListener('submit', async event => {
   const form = event.target; event.preventDefault();
   if (form.id === 'exercise-search-form') {
     filterExercises(true);
@@ -2393,7 +2780,7 @@ document.addEventListener('submit', event => {
     if (form.id === 'routine-form') {
       const original = editingDrafts.get(form)?.original, mode = data.get('mode');
       const name = data.get('name').trim(), exerciseIds = routineOrder(form);
-      if (!name) return formError(form, 'メニュー名を入力してください。');
+      if (!name) return formError(form, 'ルーティン名を入力してください。');
       if (!exerciseIds.length) return formError(form, '種目を1つ以上追加してください。');
       const schedule = { mode };
       if (mode === 'weekday') {
@@ -2403,7 +2790,7 @@ document.addEventListener('submit', event => {
       const row = { id:original?.id || 'routine-' + id(), name, exerciseIds, schedule };
       if (original) next.settings.workoutRoutines = next.settings.workoutRoutines.map(old => old.id === row.id ? row : old);
       else next.settings.workoutRoutines.push(row);
-      commit(next, 'メニューを保存しました。');
+      commit(next, 'ルーティンを保存しました。');
     } else if (form.id === 'weight-form') {
       const date = data.get('date');
       let kg;
@@ -2438,14 +2825,14 @@ document.addEventListener('submit', event => {
       const original = editingDrafts.get(form)?.original;
       const row = { id: original?.id || `custom-${id()}`, name: data.get('name'), category: form.elements.category.value, part: form.elements.part.value, unit: form.elements.unit.value, count: Number(data.get('count')), sets: Number(data.get('sets')) };
       if (original && ['category','part','unit'].some(key => original[key] !== row[key])) {
-        if (customExerciseInUse(original.id)) return formError(form, 'この種目は記録・下書き・メニューで使用中です。種類・部位・単位を変更するには新しい種目を作成してください。');
+        if (customExerciseInUse(original.id)) return formError(form, 'この種目は記録・下書き・ルーティンで使用中です。種類・部位・単位を変更するには新しい種目を作成してください。');
         // A draft open in another tab must not be saved under a different unit or body part.
         row.id = `custom-${id()}`;
         next.settings.favorites = next.settings.favorites.map(id => id === original.id ? row.id : id);
       }
       const rows = original ? next.customExercises.map(ex => ex.id === original.id ? row : ex) : [...next.customExercises, row];
       next.customExercises = validateCustomExercises(rows, { checkStandardName: item => item === row && item.name !== original?.name });
-      if (commit(next, original ? '自作種目を更新しました。' : '種目を作成しました。')) {
+      if (await commit(next, original ? '自作種目を更新しました。' : '種目を作成しました。')) {
         exerciseQuery = ''; exercisePart = ''; customOnly = true; selectedExercise = row.id;
         openExerciseGroups.clear(); openExerciseGroups.add(row.category); render();
         const toggle = document.querySelector(`.exercise-toggle[data-id="${row.id}"]`);
@@ -2455,22 +2842,32 @@ document.addEventListener('submit', event => {
           toggle.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
       }
-    } else if (form.matches('.quick-set-form')) {
-      const exerciseId = form.dataset.exercise, input = form.elements.count;
-      if (form.dataset.date !== today()) { refreshDate(); toast('日付が変わりました。今日の内容を確認してください。'); return; }
-      if (!form.reportValidity() || repeatedQuickTap('quick-workout', exerciseId)) return;
-      const weight = readQuickWeight(form);
-      const routineId = form.dataset.routineId;
-      if (routineId && !routineById(routineId)?.exerciseIds.includes(exerciseId)) { render(); toast('メニューが更新されました。種目を選び直してください。'); return; }
-      const record = makeWorkout(state, exerciseId, { count:input.valueAsNumber, sets:1, weight, ...(routineId && { routineId }) });
+    } else if (form.matches('.quick-set-form, #quick-set-date-form')) {
+      const choosingDate = form.id === 'quick-set-date-form';
+      const { exercise: exerciseId, routineId, draftRoutine: draftRoutineId } = form.dataset;
+      if (!form.isConnected || !form.reportValidity()) return;
+      const draft = choosingDate ? quickSetDrafts.get(exerciseId, draftRoutineId) : readQuickSetDraft(form);
+      if (!draft) { closeModal(); render(); toast('下書きが見つかりません。記録を確認してください。'); return; }
+      if (choosingDate ? form.dataset.reviewDate !== today() : draft.date !== today()) {
+        if (!choosingDate) quickSetDrafts.set(draft);
+        quickSetDateModal(draft, routineId);
+        refreshDate();
+        return;
+      }
+      if (routineId && !routineById(routineId)?.exerciseIds.includes(exerciseId)) { closeModal(); render(); toast('ルーティンが更新されました。「入力の続き」から種目を確認してください。'); return; }
+      const date = choosingDate ? event.submitter?.value : draft.date;
+      const values = quickSetRecordValues(draft, date);
+      if (repeatedQuickTap('quick-workout', exerciseId)) return;
+      const record = makeWorkout(state, exerciseId, { ...values, ...(routineId && { routineId }) });
       next.workouts.push(record);
       // 初回の記録で上に「最近やった種目」が出ると入力欄が下がり、下部タブの裏に隠れる。記録前と同じ画面位置に戻す。
       const anchorTop = form.closest('#modal') ? null : form.getBoundingClientRect().top;
-      commit(next, `${exById(exerciseId).name}を1セット記録。`, { celebrate:true, close:false, event:{ kind:'workout', id:record.id } });
+      const message = choosingDate ? `${shortDate(date)}に${exById(exerciseId).name} ${values.count}${exById(exerciseId).unit}を1セット記録。` : `${exById(exerciseId).name}を1セット記録。`;
+      if (!await commit(next, message, { celebrate:date === today(), close:choosingDate, event:{ kind:'workout', id:record.id, draftRoutineId } })) return;
       const moved = anchorTop === null ? null : document.querySelector(`main .quick-set-form[data-exercise="${exerciseId}"]`);
       const shift = moved ? moved.getBoundingClientRect().top - anchorTop : 0;
       if (Math.abs(shift) > 1) window.scrollBy({ top: shift, behavior: 'instant' });
-    } else if (form.id === 'timer-form') { restTimer.start(Number(data.get('seconds'))); closeModal();
+    } else if (form.id === 'timer-form') { startRestTimer(Number(data.get('seconds')));
     } else if (form.id === 'home-set-form') {
       const { original, offset } = editingDrafts.get(form);
       const count = form.elements.count.valueAsNumber;
@@ -2491,7 +2888,8 @@ document.addEventListener('submit', event => {
       } else {
         const record = makeWorkout(state, form.dataset.exercise, values);
         next.workouts.push(record);
-        commit(next, `${exById(form.dataset.exercise).name}を記録。`, { celebrate:true, event:{ kind:'workout', id:record.id } });
+        const draftContext = form.hasAttribute('data-draft-routine') ? { draftRoutineId:form.dataset.draftRoutine } : {};
+        commit(next, `${exById(form.dataset.exercise).name}を記録。`, { celebrate:true, event:{ kind:'workout', id:record.id, ...draftContext } });
       }
     } else if (form.id === 'workout-sets-form') {
       const draft = readWorkoutSetDraft(form);
@@ -2501,7 +2899,7 @@ document.addEventListener('submit', event => {
       catch (error) { workoutSetsModal(draft, error); return; }
       next.workouts.push(...records);
       form.dataset.draftCleared = 'true';
-      if (commit(next, `${exById(draft.exerciseId).name}の${records.length}セットを記録。`, { celebrate: true, event: { kind: 'workout', id: records.at(-1).id, ids: records.map(record => record.id) } })) { workoutDrafts.remove(draft.exerciseId); render(); }
+      if (await commit(next, `${exById(draft.exerciseId).name}の${records.length}セットを記録。`, { celebrate: true, event: { kind: 'workout', id: records.at(-1).id, ids: records.map(record => record.id) } })) { workoutDrafts.remove(draft.exerciseId); render(); }
       else delete form.dataset.draftCleared;
     } else if (form.id === 'portion-form') {
       const date = data.get('date');
@@ -2510,7 +2908,7 @@ document.addEventListener('submit', event => {
       if (form.dataset.mode === 'food') {
         const source = state.foods.find(food => food.id === form.dataset.id);
         const item = readSingleServing(form, source);
-        const saved = saveMeals(next, [makeMeal(item.food, date, item.portions, slot)], source.name, true);
+        const saved = await saveMeals(next, [makeMeal(item.food, date, item.portions, slot)], source.name, true);
         if (saved && form.dataset.entrySlot) mealEntry.finishLookup(form.dataset.entrySlot, form.dataset.entryQuery);
         return;
       }
@@ -2523,7 +2921,7 @@ document.addEventListener('submit', event => {
       const existing = state.meals.find(r => r.id === form.dataset.record);
       const food = state.foods.find(f => f.id === form.dataset.food);
       const registerOnly = event.submitter?.name === 'registerOnly';
-      if (registerOnly && [...form.querySelectorAll('input:not([type=date])')].some(field => !field.reportValidity())) return;
+      if (registerOnly && [...form.querySelectorAll('input:not([type=date]):not([name=grams]):not([name=volume])')].some(field => !field.reportValidity())) return;
       const date = data.get('date');
       if (!food && !registerOnly && !withinInputWindow(date) && date !== existing?.date) return formError(form, '記録日は今日から7日前までを選んでください。');
       const values = foodFormValues(data);
@@ -2541,15 +2939,17 @@ document.addEventListener('submit', event => {
         if (match) closeModal();
         else {
           next.foods.unshift(item);
-          if (!commit(next, `「${item.name}」を自分の食品に追加しました。`)) return;
+          if (!await commit(next, `「${item.name}」を自分の食品に追加しました。`)) return;
         }
         if (mobileLayout.matches) mealEntry.revealFood(item);
         foodBrowseOpen = true; foodCategory = foodGroup(item); foodQuery = item.name; extraFoodRows = 0;
         render();
       } else if (form.hasAttribute('data-package-entry')) {
+        const field = form.elements.grams || form.elements.volume;
+        const measured = field && !field.disabled ? {value:field.value, unit:field.dataset.unit} : null;
         const registered = registerAndRecordFood(next, {
-          ...values, portions: Number(data.get('portions')), mealSlot: data.get('mealSlot'), date, createdAt: new Date().toISOString(),
-        });
+          ...values, portions: Number(form.elements.portions.value), mealSlot: data.get('mealSlot'), date, createdAt: new Date().toISOString(),
+        }, measured);
         commitMeals(registered, [registered.meals.at(-1)], values.name, true);
       } else {
         const newFood = { ...values, id: id(), icon: 'meal' };
@@ -2645,7 +3045,7 @@ document.addEventListener('input', event => {
     $('#favorite-empty').hidden = ids.size > 0;
   }
   if (event.target.matches('#favorites-form [name=favorite]')) updateFavoriteSelection();
-  if (event.target.id === 'exercise-search') { exerciseQuery = event.target.value; filterExercises(true); }
+  if (event.target.id === 'exercise-search') { detachedQuickDraft = null; exerciseQuery = event.target.value; filterExercises(true); }
   if (event.target.id === 'entry-query') showFoodCandidateAboveKeyboard();
   if (event.target.id === 'food-search') { foodQuery = event.target.value; extraFoodRows = 0; toggleFoodResults(true); updateFoodResults(); showFoodCandidateAboveKeyboard(); }
   if (event.target.closest('#food-form')) updateFoodFormPreview();
@@ -2662,6 +3062,15 @@ document.addEventListener('input', event => {
   if (event.target.matches('.preview-range input') && event.target.value !== '') { previewStages[event.target.name].shape = Math.round(clampShape(event.target.value)); updatePreview(); }
 });
 document.addEventListener('change', async event => {
+  if (event.target.id === 'calendar-month-picker') {
+    const month = event.target.value;
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      calendarMonth = month === today().slice(0,7) ? null : month;
+      render();
+      $('#calendar-month-picker')?.focus({preventScroll:true});
+    }
+    return;
+  }
   if (event.target.id === 'favorite-exercise') {
     const card = event.target.closest('.favorite-exercises').querySelector(`[data-set-exercise="${CSS.escape(event.target.value)}"]`);
     if (card) activateSetCard(card);
@@ -2709,12 +3118,17 @@ document.addEventListener('change', async event => {
   try {
     const imported = await readBackupFile(file);
     if (!input.isConnected || !$('#modal').open) return;
-    const restore = () => {
+    const previewedAt = sourceRaw;
+    const restore = async () => {
+      if (previewedAt !== sourceRaw) {
+        backupMessage('別の画面で内容が更新されました。ファイルをもう一度選んで、復元内容を確認してください。');
+        return;
+      }
       imported.settings.dataSafety = dataSafetyAfterRestore(imported.settings.dataSafety, state.settings.dataSafety);
-      if (commit(imported, 'バックアップを復元しました。', { allowRecovery: true })) { undoState = null; $('#toast').querySelector('[data-action="undo"]')?.remove(); }
+      if (await commit(imported, 'バックアップを復元しました。', { allowRecovery: true })) { undoState = null; $('#toast').querySelector('[data-action="undo"]')?.remove(); }
       else { backupMessage($('#toast').textContent || '復元できませんでした。元の記録は変更していません。'); if ($('#modal').open) pendingConfirm = restore; }
     };
-    confirmAction('バックアップから復元', `現在の記録・プロフィール・設定を、筋トレ${imported.workouts.length}件・食事${imported.meals.length}件・自作種目${imported.customExercises.length}件・筋トレメニュー${imported.settings.workoutRoutines.length}件のバックアップで置き換えます。必要なら先に現在のデータを書き出してください。${state.settings.recordsOnly ? '' : '聞いたことばと、以前に読んだお話のしおりは、現在のものとまとめて残します。'}`, restore, '置き換えて復元');
+    confirmBackupRestore(file.name, imported, restore);
   } catch (error) { if (input.isConnected && $('#modal').open) backupMessage(`復元できませんでした。${error instanceof SyntaxError ? 'JSON形式のファイルを選んでください。' : error.message}`); }
   finally { input.value = ''; input.disabled = false; }
 });
@@ -2731,7 +3145,7 @@ dayAward.addEventListener('click', event => {
 });
 $('#modal').addEventListener('click', event => { if (event.target === $('#modal')) { const rect = $('#modal').getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeModal(); } });
 $('#modal').addEventListener('cancel', event => {
-  const back = event.currentTarget.querySelector('[data-action="history-back"], [data-action="history-delete-back"]');
+  const back = event.currentTarget.querySelector('[data-action="history-back"], [data-action="history-delete-back"], [data-action="backup-back"]');
   if (back) { event.preventDefault(); back.click(); }
 });
 $('#modal').addEventListener('close', () => {
@@ -2740,7 +3154,7 @@ $('#modal').addEventListener('close', () => {
     releaseMealPhoto();
   }
   pendingConfirm = null;
-  if (captureWorkoutDraft()) render();
+  if (!$('#modal').open && $('#workout-sets-form')) render();
   restoreModalFocus();
 });
 window.addEventListener('storage', event => {
@@ -2783,14 +3197,18 @@ function showRoute() {
   if (shareDialog.open) shareDialog.close();
   if (dayAward.open) dayAward.close();
   stopRecordCelebration();
-  if (tab !== 'food') selectedMealSlot = suggestedMealSlot();
-  tab = tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+  const destinationTab = tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+  if (tab === 'food' && destinationTab !== 'food') keepFoodDraft();
+  if (tab !== 'food' && destinationTab === 'food' && !mealEntry.hasInput()) selectMealSlot(suggestedMealSlot());
+  tab = destinationTab;
   $('#toast').hidden = toastOrigin !== tab;
   closeModal(); render();
   let destination = $('#main');
   if (tab === 'journey' && journeyDestination && !state.settings.recordsOnly) {
-    if (journeyDestination === 'comparison') destination = $('#comparison-title');
-    else {
+    if (journeyDestination === 'comparison') {
+      $('[data-journey-section="growth"]').open = true;
+      destination = $('#comparison-title');
+    } else {
       $('[data-journey-section="archive"]').open = true;
       const shelf = $(`[data-journey-section="${journeyDestination}"]`);
       shelf.open = true;
@@ -2801,6 +3219,12 @@ function showRoute() {
   journeyDestination = null;
   destination.focus({preventScroll:true});
 }
+$('.skip-link')?.addEventListener('click', event => {
+  event.preventDefault();
+  const main = $('#main');
+  main.scrollIntoView({block:'start', behavior:'instant'});
+  main.focus({preventScroll:true});
+});
 window.addEventListener('hashchange', showRoute);
 function refreshDate() {
   if (today() === lastDate) return;
@@ -2811,8 +3235,16 @@ function refreshDate() {
   const notebookPage = $('#modal[open] [data-notebook-page]')?.dataset.notebookPage;
   const pagePickerFocused = document.activeElement?.id === 'notebook-page';
   const focusAction = document.activeElement?.dataset.action;
-  lastDate = today(); routineDate = ''; selectedRoutineId = ''; homeDetailsOpen = !mobileLayout.matches; homeTodayExpanded = false; selectedMealSlot = suggestedMealSlot(); feedback = null; undoState = null; activeParts = []; clearComparison(); render();
-  if ($('#modal[open] .set-log-list')) closeModal();
+  mealEntry.updateEmptyDates();
+  if (!mealEntry.hasInput() && !$('#modal[open] #entry-detail-form')) selectedMealSlot = suggestedMealSlot();
+  lastDate = today(); routineDate = ''; homeDetailsOpen = !mobileLayout.matches; homeTodayExpanded = false; restoreFoodLookup(); feedback = null; undoState = null; activeParts = []; clearComparison(); render();
+  const dateChoice = $('#modal[open] #quick-set-date-form');
+  if (dateChoice && dateChoice.dataset.reviewDate !== lastDate) {
+    const draft = quickSetDrafts.get(dateChoice.dataset.exercise, dateChoice.dataset.draftRoutine);
+    if (draft && exById(draft.exerciseId)) quickSetDateModal(draft, dateChoice.dataset.routineId);
+    else closeModal();
+  }
+  else if ($('#modal[open] .set-log-list')) closeModal();
   else if ($('#modal').open && $('#meal-reuse-form')) { closeModal(); toast('日付が変わりました。記録する食事を選んでください。'); }
   else if (digestOpen) weeklyDigestModal(['weekly-digest-week', 'weekly-digest-turn'].includes(focusAction) ? focusAction : '');
   else if (partOpen) partModal(activePartDetail, false, true);
@@ -2869,19 +3301,39 @@ const mealEntry = createMealEntry({
     return saveMeals(next, records, records.length === 1 ? records[0].name : records.length + '品', false);
   },
 });
+function rememberFoodLookup() {
+  mealEntry.setLookup({text:foodQuery, group:foodCategory, extra:extraFoodRows, catalog:foodBrowseOpen});
+}
+function restoreFoodLookup() {
+  const lookup = mealEntry.readLookup();
+  foodQuery = lookup.text;
+  foodCategory = lookup.group;
+  extraFoodRows = lookup.extra;
+  foodBrowseOpen = lookup.catalog;
+}
+function selectMealSlot(slot) {
+  if (slot === selectedMealSlot) return;
+  if (!mobileLayout.matches) rememberFoodLookup();
+  selectedMealSlot = slot;
+  if (!mobileLayout.matches) restoreFoodLookup();
+  mealEntry.persistDrafts();
+}
 mobileLayout.addEventListener('change', () => {
-  if (tab !== 'food') return;
-  if (mobileLayout.matches) {
-    mealEntry.setLookup({text: foodQuery, group: foodCategory, extra: extraFoodRows, catalog: foodBrowseOpen});
-  } else {
-    const lookup = mealEntry.readLookup();
-    foodQuery = lookup.text;
-    foodCategory = lookup.group;
-    extraFoodRows = lookup.extra;
-    foodBrowseOpen = lookup.catalog;
-  }
-  render();
+  if (mobileLayout.matches) rememberFoodLookup();
+  else restoreFoodLookup();
+  if (tab === 'food') render();
 });
+function keepFoodDraft() {
+  if (tab !== 'food') return;
+  if (!mobileLayout.matches) rememberFoodLookup();
+  mealEntry.persistDrafts();
+}
+window.addEventListener('pagehide', keepFoodDraft);
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepFoodDraft(); });
+if (mealEntry.restoredSlot) {
+  selectedMealSlot = mealEntry.restoredSlot;
+  restoreFoodLookup();
+}
 restTimer = createRestTimer({ onFinish: () => sound() });
 render();
 showLaunch();

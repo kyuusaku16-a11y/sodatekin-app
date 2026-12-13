@@ -61,6 +61,12 @@ export function photoCatalog(foods, references) {
   return [...foods, ...references.filter(food => !ids.has(food.id))];
 }
 
+export function updatePhotoRow(row, field, value) {
+  if (field === 'amount') return { ...row, portions: Number(value), portionChosen: true };
+  if (field === 'food') return { ...row, index: Number(value), portions: row.portionChosen ? row.portions : 1 };
+  return row;
+}
+
 export function initialPhotoRows(items, catalog, presets, references) {
   const standards = new Map([...presets, ...references].map(f => [f.id, f.name]));
   const byClass = new Map(references.filter(f => f.classId !== undefined).map(f => [f.classId, f.id]));

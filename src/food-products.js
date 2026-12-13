@@ -67,6 +67,9 @@ export const RETAIL_MENU = {
 };
 
 const retailById = new Map(Object.values(RETAIL_MENU).flat().map(row => [row[0], row]));
+export function isRetailProduct(id) {
+  return retailById.has(id);
+}
 export function officialFoodSource(food) {
   const row = retailById.get(food.id);
   if (!row || !['name', 'amount', 'kcal', 'protein', 'fat', 'carbs'].every((key, i) => food[key] === row[i + 1])) return null;

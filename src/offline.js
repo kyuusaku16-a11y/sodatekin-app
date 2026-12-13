@@ -7,7 +7,8 @@ export async function watchOffline(callback) {
   if (!available) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration('./');
-    if (reg) {
+    // A worker registered by the parent site can also match this URL.
+    if (reg && reg.scope === new URL('./', document.baseURI).href) {
       void trackInstallation(reg);
       if (reg.active) reg.update().catch(() => {});
       return;

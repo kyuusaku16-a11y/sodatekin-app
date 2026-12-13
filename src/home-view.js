@@ -58,6 +58,15 @@ export function sakuraHomeLine(checks, { first, resting }) {
   return '今日は何を残そうか？ ひとつ記録できたら、それで「続いた日」だよ。';
 }
 
+// 今日の記録がまだ無いときの一言。しばらく空いた人には日数を数えず「おかえり」だけ伝える。
+export function emptyTodayMessage({ returning = false } = {}) {
+  const lead = returning ? 'おかえりなさい。体重だけ、食事ひとつだけでも、今日は「続いた日」になります。' : '体重・食事・筋トレのどれか1つで、今日は「続いた日」になります。';
+  // カードの中にも入口を置く。初めての人が下のバーを探さずに最初の1件を残せるようにする。
+  const starts = [['data-action="weight-entry" data-id="weight" aria-haspopup="dialog"', '体重'], ['data-action="tab" data-id="food"', '食事'], ['data-action="tab" data-id="workout"', '筋トレ']]
+    .map(([attrs, label], i) => `<button type="button" class="button ${i === 0 ? 'button-primary' : 'button-light'}" ${attrs}>${label}を記録</button>`).join(''); // 主役のダイエットに合わせ、いちばん手軽な体重を主ボタンにする
+  return `<p class="daily-empty">${lead}</p><div class="daily-starts">${starts}</div>`;
+}
+
 export function homeReadings(days) {
   let continued = '';
   if (days.thisMonth) continued = `今月の記録<strong>${esc(days.thisMonth)}日</strong>`;
@@ -70,12 +79,34 @@ export function recordGlyph(kind) {
   return `<span class="record-glyph glyph-${kind}" aria-hidden="true">${icon(glyph)}</span>`;
 }
 
-export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal) {
-  const metric = (label, value, unit) => `<div><dt>${label}</dt><dd>${value}<small>${unit}</small></dd></div>`;
+// 体重は1日の数字より流れで見る。7日平均が2件以上か、先週と比べられるときだけ添える。
+export function weightTrendNote(trend, goal = '') {
+  if (!trend || trend.mode !== 'average') return goal ? `<p class="home-metric-note"><span>${goal}</span></p>` : '';
+  const { average, count, diff } = trend;
+  const change = diff === null ? '' : diff === 0 ? '先週と同じ' : `先週より ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}kg`;
+  const parts = [count > 1 ? `7日平均 ${average.toFixed(1)}kg` : '', change, goal].filter(Boolean);
+  if (!parts.length) return '';
+  return `<p class="home-metric-note">${parts.map(part => `<span>${part}</span>`).join('')}</p>`;
+}
+
+// 目安との差は数字の真下に出す。超えた日も事実だけを書き、責める言葉は使わない。
+export function calorieNote(kcal, target) {
+  if (target === undefined || kcal.value === null) return '';
+  if (target === null) return `<p class="home-metric-note"><button type="button" class="text-button" data-action="calorie-setup">目安を出す</button></p>`;
+  if (kcal.missing) return `<p class="home-metric-note"><span>目安 ${target.toLocaleString('ja-JP')} kcal</span></p>`;
+  const value = Math.round(kcal.value);
+  const text = value <= target ? `目安まであと ${(target - value).toLocaleString('ja-JP')}` : `目安より +${(value - target).toLocaleString('ja-JP')}`;
+  return `<p class="home-metric-note"><span>${text}</span></p>`;
+}
+
+// previous：今日まだ測っていない日に、直近の実測を控えめに残す（他の記録がある日だけ。測れなかった日を責めない）。
+export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal, trend = null, target = undefined, goal = '', previous = null) {
+  const metric = (label, value, unit, note = '', cls = '') => `<div${cls ? ` class="${cls}"` : ''}><dt>${label}</dt><dd>${value}<small>${unit}</small>${note}</dd></div>`;
   const items = [];
-  if (weightKg !== null) items.push(metric('体重', weightKg.toFixed(1), 'kg'));
+  if (weightKg !== null) items.push(metric('体重', weightKg.toFixed(1), 'kg', weightTrendNote(trend, goal)));
+  else if (previous && (mealCount || workoutSets)) items.push(metric(`前回の体重 <small>${Number(previous.date.slice(5, 7))}/${Number(previous.date.slice(8))}</small>`, previous.kg.toFixed(1), 'kg', goal ? `<p class="home-metric-note"><span>${goal}</span></p>` : '', 'is-previous'));
   if (mealCount && kcal.value === null) items.push(metric('食事', mealCount, '品'));
-  else if (mealCount) items.push(metric(kcal.missing ? '摂取カロリー（入力分）' : '摂取カロリー', Math.round(kcal.value).toLocaleString('ja-JP'), 'kcal'));
+  else if (mealCount) items.push(metric(kcal.missing ? '摂取カロリー（入力分）' : '摂取カロリー', Math.round(kcal.value).toLocaleString('ja-JP'), 'kcal', calorieNote(kcal, target)));
   if (workoutSets) items.push(metric('筋トレ', workoutSets, 'セット'));
   return items.length ? `<dl class="home-metrics">${items.join('')}</dl>` : '';
 }

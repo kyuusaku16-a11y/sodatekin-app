@@ -39,15 +39,29 @@
 
 @media (max-width: 760px) {
   body { font-size: calc(15 * var(--type-unit)); }
+  .toast {
+    --notice-bottom:var(--mobile-bottom-space);
+    bottom:var(--notice-bottom);
+    max-height:calc(100dvh - var(--notice-bottom) - max(8px,env(safe-area-inset-top)));
+    overflow:auto; overscroll-behavior:contain;
+  }
+  .has-rest-timer .toast { --notice-bottom:var(--timer-clearance); }
+  .toast:not(:has(.manager-reply)) {
+    flex-wrap:wrap; gap:2px 10px;
+    min-height:48px; padding:6px 50px 6px 12px; overflow-wrap:anywhere;
+  }
+  .toast:not(:has(.manager-reply)) > span { flex:1 1 12em; min-width:0; }
+  .toast:not(:has(.manager-reply)) .toast-undo { min-height:44px; white-space:normal; align-content:center; }
+  .toast:not(:has(.manager-reply)) .toast-close {
+    position:absolute; inset:2px 2px auto auto; width:44px; height:44px;
+  }
   main {
     --page-gutter: clamp(14px, 5vw, 24px);
     padding: max(16px, env(safe-area-inset-top)) max(var(--page-gutter), env(safe-area-inset-right)) var(--mobile-bottom-space) max(var(--page-gutter), env(safe-area-inset-left));
   }
-  .page-title-row {
-    grid-template-areas: "logo date" "title title";
-    grid-template-columns: minmax(0,1fr) minmax(0,auto);
-    row-gap:16px;
-  }
+  .page-title-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+  .page-title-row > h1 { flex-basis:100%; margin-top:10px; }
+  .page-title-row > .page-date { margin-inline-start:auto; }
   .page-title-row .brand { display: flex; width: min(128px,100%); }
   .menu-heading { grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"logo logo date" "title guide guide"; gap:16px 8px; }
   .menu-guide { justify-self:end; }
@@ -59,6 +73,9 @@
   .page-date time { color: var(--text); font-weight: 600; }
   .view-home .journal-heading { margin:0; padding-bottom:18px; }
   .journal-week-heading { margin:16px 0 8px; }
+  /* A hairline divider, so the rule is not read as a full progress bar. */
+  .journal-week-heading .journal-rule { height:1px; background:var(--lounge-rule); }
+  .journal-week-heading .journal-rule::after { width:5px; height:5px; }
   .journal-week-heading .journal-arc { display:none; }
   .journal-week-heading .home-readings { color:var(--text-muted); }
   .home-readings strong { color:var(--text); font-size:1em; }
@@ -66,12 +83,19 @@
   .journal-day .record-mark { width:14px; height:14px; }
   .view-home .diet-home .home-today { padding:14px clamp(12px,4vw,20px); border:0; border-radius:18px; }
   .home-today .record-day-words { margin-block:12px 4px; }
+  /* First-run hint reads as body text; the start buttons below carry the call to action. */
+  .daily-empty { color:var(--text); }
   .page-title-row h1 { margin: 0; font-size: calc(24 * var(--type-unit)); line-height: 1.35; }
   .menu-heading, .view-journey .journey-heading, .workout-log-heading, .view-food .page-heading, .today-heading {
     margin: 0 0 24px;
   }
   .view-food .page-heading p { display: none; }
-  .journal-heading .page-title-row, .today-heading .page-title-row, .journey-heading .page-title-row { grid-template-areas: "logo date"; }
+  .view-menu { container: menu-page / inline-size; }
+  @container menu-page (max-width:14em) {
+    .menu-heading { grid-template-columns:minmax(0,1fr); grid-template-areas:"logo" "date" "title" "guide"; gap:6px; }
+    .menu-heading .page-date { justify-self:end; }
+    .menu-heading .menu-guide { justify-self:start; padding-inline:0; text-align:start; }
+  }
   .journal-heading h1, .today-heading h1, .journey-heading h1, .meal-entry-heading, .meal-slots .empty-slot-count {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -103,8 +127,16 @@
 
   .calendar-card { margin-inline:calc(0px - var(--page-gutter)); padding:16px var(--page-gutter) 12px; border-inline:0; border-radius:0; }
   .calendar-card .diet-card-heading { gap:4px; }
+  /* One heading size for every card on the calendar screen. */
+  .view-journey :is(.journey-diet-card,.comparison-card,.body-status,.week-card) h2:not(.calendar-month-title) { font-size:calc(18 * var(--type-unit)); font-weight:800; }
 
-  #modal .modal-header > .icon-button { width: 44px; height: 44px; margin-block: 0; }
+  #modal .modal-header > .icon-button { flex:none; width:44px; height:44px; margin-block:0; }
+  #modal .modal-header > div { min-width:0; overflow-wrap:anywhere; }
+  #modal .modal-content { container:sheet-body / inline-size; }
+  @container sheet-body (max-width:14rem) {
+    .modal-content .form-actions > .button { flex:1 1 100%; }
+    .modal-content .timer-presets { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
   #modal .modal-header { align-items: center; }
   #modal .modal-header p:not(.eyebrow), #modal .field-help { font-size: calc(13 * var(--type-unit)); }
   #modal :is(.button-primary,.field), #weight-form [data-previous-weight] { font-size: calc(15 * var(--type-unit)); }
@@ -122,4 +154,21 @@
   .workout-heading-tools [data-action=timer] { width: 48px; padding: 0; gap: 0; font-size: 0; }
   .workout-heading-tools [data-action=timer] .icon { width: 20px; height: 20px; }
   .quick-set-form:not(.with-weight) .set-submit { padding-inline: 6px; }
+}
+
+@media (forced-colors:active) {
+  .brand img { display:none; }
+  .brand::before {
+    content:""; display:block; width:170px; max-width:100%; aspect-ratio:1477/266;
+    background:LinkText; mask:url('./assets/bodyarc-logo.svg') center / contain no-repeat; forced-color-adjust:none;
+  }
+  .page-title-row .brand::before { width:128px; }
+  .page-title-row .brand:has(.brand-return)::before { width:min(26vw,112px); }
+  .sidebar .navigation [aria-current="page"], button[aria-pressed="true"], .journal-day[aria-current="date"], .calendar-date[aria-current="date"] {
+    outline:2px solid Highlight; outline-offset:-3px;
+  }
+  button[aria-pressed="true"]:focus-visible, .sidebar .navigation [aria-current="page"]:focus-visible {
+    outline:3px dashed Highlight; outline-offset:-3px;
+  }
+  .record-mark.is-saved { forced-color-adjust:none; background:Highlight; color:HighlightText; border-color:Highlight; }
 }

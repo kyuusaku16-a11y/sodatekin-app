@@ -1,7 +1,7 @@
 import { id as createId, validateWeightKg } from './model.js';
 
 export function parseWeightText(text) {
-  const normalized = typeof text === 'string' ? text.normalize('NFKC').trim() : '';
+  const normalized = typeof text === 'string' ? text.normalize('NFKC').trim().replace(/^(\d+),(\d)$/, '$1.$2') : '';
   if (!/^\d+(?:\.\d)?$/.test(normalized)) {
     throw new Error('体重は小数第1位までの数字で入力してください。');
   }
@@ -28,4 +28,13 @@ export function latestWeight(state, date) {
     if (record.date <= date && (!latest || latest.date < record.date)) latest = record;
   }
   return latest && { date: latest.date, kg: latest.kg };
+}
+
+// 目標はいつでも変更できるため、現在の実測との差を示す。
+export function goalNote(latestKg, goalKg) {
+  if (latestKg == null || goalKg == null) return '';
+  const goal = Math.round(goalKg * 10);
+  const gap = Math.abs(Math.round(latestKg * 10) - goal);
+  const target = `目標 ${(goal / 10).toFixed(1)}kg`;
+  return gap === 0 ? `${target}と一致` : `${target}・現在との差 ${(gap / 10).toFixed(1)}kg`;
 }

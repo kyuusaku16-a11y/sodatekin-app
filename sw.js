@@ -1,5 +1,5 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v01362-20261213-review';
+const CACHE = 'sodatekin-app-v01363-20261213-records';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
@@ -118,7 +118,7 @@ const ASSETS = [
   './src/part-progress.js', './src/part-progress-view.js', './src/part-progress.css',
   './src/growth-focus.js', './src/foods.js', './src/food-catalog.js', './src/food-menu.js', './src/food-products.js', './src/food-search.js', './src/food-entry.js', './src/meal-photo.js', './src/meal-photo-foods.js', './src/meal-photo-view.js', './src/meal-photo-worker.js', './src/food-view.js', './src/food.css',
   './', './index.html', './manifest.webmanifest',
-  './src/version.js', './src/cosmetics.js', './src/milestones.js', './src/comparison.js', './src/record-context.js', './src/milestones.css',
+  './src/version.js', './src/cosmetics.js', './src/milestones.js', './src/comparison.js', './src/record-context.js', './src/record-write-lock.js', './src/milestones.css',
   './src/app.js', './src/model.js', './src/profile.js', './src/rules.js', './src/growth.js', './src/companion.js', './src/continuity.js', './src/personal-bests.js', './src/data-safety.js', './src/insights.js', './src/speech-catalog.js', './src/collection.js', './src/collection-view.js', './src/forecast.js',
   './src/story-data.js', './src/story.js', './src/story-view.js', './src/story.css',
   './src/body-types.js', './src/body-mesh.js', './src/body-calibration.js', './src/body-type-view.js',

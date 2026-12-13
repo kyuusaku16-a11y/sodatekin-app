@@ -1,6 +1,6 @@
-import { today, id } from './model.js';
-import { mealSlotLabel, reusableMeals, previousMeal } from './meal-diary.js';
-import { NUTRIENTS, foodValues, mealNutrition, portionLabel, weighedServing, servingGrams } from './foods.js';
+import { today, id, STORAGE_KEY, withinInputWindow } from './model.js';
+import { MEAL_SLOTS, mealSlotLabel, reusableMeals, previousMeal } from './meal-diary.js';
+import { BREAKFAST, NUTRIENTS, PORTIONS, foodValues, mealNutrition, nutrientText, portionLabel, weighedServing, servingGrams } from './foods.js';
 import { officialFoodSource } from './food-products.js';
 import { foodSearchQuantity } from './food-search.js';
 import { foodFilters, foodSearchResults, FOOD_PAGE_SIZE, foodGroup, foodRecipeView, updateRecipePortion, nutritionFields, nutritionGrid, singlePortionField, mountMeasuredPortion } from './food-view.js';
@@ -9,9 +9,8 @@ import { icon } from './character.js';
 
 const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = selector => document.querySelector(selector);
-const val = n => new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format(n);
+const kcalText = n => new Intl.NumberFormat('ja-JP',{maximumFractionDigits:0}).format(n)+' kcal';
 const plain = (name, amount = '') => ({ id:id(), ...foodValues({name,amount}) });
-const drafts = new Map();
 const railPositions = new Map();
 
 // Suggestions are offered as drafts. They never create saved foods or meal sets by themselves.
@@ -38,15 +37,22 @@ function foodOptions(state, slot) {
       key: 'day-' + group.date, name: group.meals.map(food => food.name).join('・'),
       items: group.meals.map(food => ({base: {...food, id: food.foodId}, portions: food.portions ?? 1})),
     }));
-  const saved = state.mealSets.filter(set => slot === 'breakfast' || set.id !== 'breakfast').map(set => ({
-    key: 'set-' + set.id, name: set.name,
-    items: set.foodIds.map((id, i) => ({base: foods.get(id), portions: set.portions?.[i] ?? 1})),
-  }));
+  const saved = state.mealSets.filter(set => slot === 'breakfast' || set.id !== 'breakfast').map(set => {
+    const example = set.id === BREAKFAST.id && set.name === BREAKFAST.name &&
+      set.foodIds.join('/') === BREAKFAST.foodIds.join('/') && (set.portions || []).every(value => value === 1);
+    const items = set.foodIds.map((id, i) => ({base: foods.get(id), portions: set.portions?.[i] ?? 1}));
+    const name = example ? items.map(item => item.base?.name.split('（')[0]).join('・') : set.name;
+    return {key:'set-' + set.id, name, example, items};
+  });
   const examples = suggestedMenus[slot].map(key => {
     const [name, ...ids] = suggestions[key];
     return {key: 'suggestion-' + key, name, items: ids.map(id => ({base: foods.get(id), portions: 1}))};
   });
   return [...recent, ...saved, ...examples].filter(option => option.items.every(item => item.base));
+}
+// Before the user has any own meals or sets, the shelf only holds examples; do not call them "いつもの".
+export function shelfTitle(options) {
+  return options.some(option => !option.example && !option.key.startsWith('suggestion-')) ? 'いつもの食事' : '組み合わせの例';
 }
 function rail(key, options, label) {
   return '<div class="entry-rail" role="group" aria-label="'+esc(label)+'" data-rail="'+esc(key)+'">' +
@@ -95,7 +101,7 @@ function foodRecord(row) {
 }
 function summary(row) {
   const {food,portions} = foodRecord(row);
-  return [portionLabel(food.amount,portions), food.kcal == null ? '' : val(food.kcal * portions)+' kcal'].filter(Boolean).join(' · ') || '量・栄養を入力';
+  return [portionLabel(food.amount,portions), food.kcal == null ? '' : kcalText(food.kcal * portions)].filter(Boolean).join(' · ') || '量・栄養を入力';
 }
 function servingField(row) {
   if (!row.custom) return singlePortionField(row.base,row.portions,row.quantity,row.unit);
@@ -103,14 +109,54 @@ function servingField(row) {
 }
 
 export function createMealEntry({context, openModal, closeModal, render, save, setQuery, formActions, button, dateFields, labelDate, acceptQuickFood}) {
+  const drafts = new Map();
+  const draftKey = STORAGE_KEY + '.meal-drafts.v1';
+  const initialDraft = () => ({rows:[], text:'', date:today(), catalog:false, group:'', extra:0});
+  const hasContents = item => Boolean(item?.text.trim() || item?.rows.length);
+  let restoredSlot, exactServing;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(draftKey));
+    if (saved && withinInputWindow(saved.day)) {
+      for (const slot of Object.keys(MEAL_SLOTS)) {
+        const item = saved.slots?.[slot];
+        if (!item || typeof item.text !== 'string' ||
+            !withinInputWindow(item.date) || !Array.isArray(item.rows)) continue;
+        const valid = item.rows.every(row => {
+          if (!row || typeof row.base?.name !== 'string' || typeof row.base.amount !== 'string' ||
+              !PORTIONS.includes(row.portions) || (row.quantity != null && !['g','ml'].includes(row.unit))) return false;
+          if (Object.keys(row.manual || {}).some(key => !NUTRIENTS.some(n => n.key === key))) return false;
+          const record = foodRecord(row);
+          return record && NUTRIENTS.every(({key}) => record.food[key] == null ||
+            (Number.isFinite(record.food[key]) && record.food[key] >= 0 && record.food[key] <= (key === 'kcal' ? 10000 : 1000)));
+        });
+        if (valid) drafts.set(slot, {...initialDraft(), rows:item.rows, text:item.text, date:item.date});
+      }
+      if (hasContents(drafts.get(saved.slot))) restoredSlot = saved.slot;
+    }
+  } catch { /* Storage can be unavailable. In-memory drafts still work. */ }
+  function persistDrafts() {
+    try {
+      const day = today(), slots = {};
+      for (const slot of Object.keys(MEAL_SLOTS)) {
+        const item = drafts.get(slot);
+        if (!hasContents(item)) continue;
+        slots[slot] = {text:item.text, date:item.date, rows:item.rows.map(row => ({
+          ...row, base:{id:row.base.id, foodId:row.base.foodId, ...foodValues(row.base)},
+        }))};
+      }
+      if (Object.keys(slots).length) sessionStorage.setItem(draftKey, JSON.stringify({day, slot:context().slot, slots}));
+      else sessionStorage.removeItem(draftKey);
+    } catch { /* Quota and privacy settings do not block editing or saving. */ }
+  }
   function draft() {
-    const key = today() + '/' + context().slot;
-    if (!drafts.has(key)) drafts.set(key,{rows:[],text:'',date:today(),catalog:false,group:'',extra:0});
+    const key = context().slot;
+    if (!drafts.has(key)) drafts.set(key,initialDraft());
     return drafts.get(key);
   }
-  function typedRow() {
+  function typedRow(useCandidate = true) {
     const text = draft().text.trim(), parsed = foodSearchQuantity(text);
     if (!text || parsed.invalid) return null;
+    if (useCandidate && exactServing) return {...exactServing};
     return {base:plain(parsed.name,parsed.ml != null ? parsed.ml+'ml' : parsed.grams != null ? parsed.grams+'g' : ''), portions:1, custom:true};
   }
   function rowHtml(row,i) {
@@ -123,7 +169,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     const cards = options.map(option => ({...option, detail:option.items.length === 1 ? summary(option.items[0]) : option.items.length+'品', chosen:current.rows.some(row => row.source === option.key)}));
     const previous = previousMeal(state.meals,today(),slot);
     const standard = slot === 'breakfast' && !state.meals.some(meal => meal.date === today() && meal.mealSlot === slot)
-      ? options.find(option => option.key === 'set-breakfast') : null;
+      ? options.find(option => option.key === 'set-breakfast' && !option.example) : null;
     let repeat = '';
     if (previous || standard) {
       const name = previous ? labelDate(previous.date)+'の'+mealSlotLabel(slot) : standard.name;
@@ -135,47 +181,86 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
       repeat = '<div id="entry-repeat"><details><summary><span>'+esc(names)+'</span><small>分量</small></summary><p>'+esc(name)+'　'+esc(description)+'</p></details>'+
         button(action,esc(title),{id:previous?.date || 'breakfast', class:'button button-primary'})+'</div>';
     }
-    return '<div class="entry-composer"><form id="entry-search" class="food-search">'+icon('search')+'<input type="search" id="entry-query" aria-controls="entry-results" aria-label="料理名・食品名" placeholder="料理名・食品名を入力" autocomplete="off" maxlength="60" enterkeyhint="done" value="'+esc(current.text)+'"><button class="entry-add" type="submit" aria-label="もう一品入力するために追加">'+icon('plus')+'</button></form>'+
+    const dayField = hasContents(current) && current.date !== today()
+      ? '<div class="entry-draft-date">'+dateFields(current.date,null,'下書きの記録日')+'</div>' : '';
+    return '<div class="entry-composer">'+dayField+'<form id="entry-search" class="food-search">'+icon('search')+'<input type="search" id="entry-query" aria-controls="entry-results" aria-label="料理名・食品名" placeholder="料理名・食品名を入力" autocomplete="off" maxlength="60" enterkeyhint="done" value="'+esc(current.text)+'"><button class="entry-add" type="submit" aria-label="もう一品入力するために追加">'+icon('plus')+'</button></form>'+
       '<div class="entry-helpers"><button type="button" data-entry-catalog aria-controls="entry-results" aria-expanded="'+current.catalog+'" class="text-button">食品一覧</button>'+
       '<button data-entry-details type="button" class="text-button">量・栄養・日付</button></div>'+
       '<div id="entry-results"></div><div id="entry-rows">'+current.rows.map(rowHtml).join('')+'</div>'+
+      '<div class="entry-commit"><p id="entry-pending" class="field-help" hidden></p><p id="entry-total" class="field-help" hidden></p><button type="button" id="entry-save" class="button button-primary"></button></div>'+
       repeat+
-      (cards.length ? '<div class="entry-shelf"><div class="entry-rule"><h2>いつもの食事</h2>'+journalRule+'</div>'+rail('food-'+slot,cards,'いつもの食事')+'</div>' : '')+
-      '<button type="button" id="entry-save" class="button button-primary"></button></div>';
+      (cards.length ? '<div class="entry-shelf"><div class="entry-rule"><h2>'+shelfTitle(cards)+'</h2>'+journalRule+'</div>'+rail('food-'+slot,cards,shelfTitle(cards))+'</div>' : '')+
+      '</div>';
   }
 
-  function compactRow(food, badge) {
-    const detail = [food.amount, food.kcal == null ? '' : val(food.kcal)+' kcal'].filter(Boolean).join(' · ');
-    const add = '<button type="button" data-result="'+esc(food.id)+'" aria-label="'+esc(food.name)+'を下書きに追加"><span><strong>'+esc(food.name)+'</strong><small>'+esc(badge + detail)+'</small></span>'+icon('plus')+'</button>';
-    const direct = !draft().rows.length ? '<button type="button" data-save-food="'+esc(food.id)+'" class="button button-primary" aria-label="'+esc(food.name)+'を記録">記録</button>' : '';
+  function compactRow(food, badge, measured) {
+    const serving = measured?.serving ?? food;
+    const detail = [serving.amount, serving.kcal == null ? '' : kcalText(serving.kcal)].filter(Boolean).join(' · ');
+    const quantity = measured ? ` data-quantity="${measured.quantity}" data-unit="${measured.unit}"` : '';
+    const add = '<button type="button" data-result="'+esc(food.id)+'"'+quantity+' aria-label="'+esc(food.name+' '+(measured ? serving.amount+' ' : ''))+'をほかの品と一緒に記録するため追加"><span><strong>'+esc(food.name)+'</strong><small>'+esc(badge + detail)+'</small></span><span class="entry-pick">'+icon('plus')+'<small>まとめる</small></span></button>';
+    let direct = '';
+    if (!draft().rows.length) {
+      direct = measured
+        ? button('weighed-food', serving.amount+'で確認', {id:food.id, class:'button button-primary'})
+        : '<button type="button" data-save-food="'+esc(food.id)+'" class="button button-primary" aria-label="'+esc(food.name)+'を記録">記録</button>';
+    }
     return '<div class="entry-match">'+add+direct+'</div>';
   }
   function search() {
     const {slot,state} = context(), d = draft(), q = d.text.trim(), parsed = foodSearchQuantity(q);
     const results = $('#entry-results'), saveButton = $('#entry-save');
     if (!results) return;
+    const found = q || d.catalog ? foodSearchResults(state.foods,state.meals,q,d.extra,button,d.catalog ? d.group : '',d.catalog && !d.rows.length ? null : compactRow) : null;
+    exactServing = found?.exactServing;
     const previous = $('#entry-repeat');
     if (previous) previous.hidden = !!q || !!d.rows.length || d.catalog;
     saveButton.hidden = !q && !d.rows.length;
+    saveButton.classList.remove('entry-save-quiet');
     saveButton.disabled = !!parsed.invalid || (!q && !d.rows.length);
     const destination = (d.date === today() ? '' : labelDate(d.date)+'の') + mealSlotLabel(slot);
-    saveButton.textContent = !d.rows.length && q ? destination+'に名前だけで記録' : destination+'に記録';
-    $('#entry-search button').disabled = !q || !!parsed.invalid;
+    const count = d.rows.length + (q ? 1 : 0);
+    saveButton.textContent = d.rows.length ? destination+'に'+count+'品を記録' : destination+'に名前だけで記録';
+    const total = $('#entry-total');
+    const pending = $('#entry-pending');
+    pending.hidden = !(d.rows.length && q && !parsed.invalid);
+    if (!pending.hidden) {
+      const serving = exactServing && foodRecord(exactServing).food;
+      pending.textContent = serving ? `一緒に記録　${serving.name} ${serving.amount}` : `名前で追加　${parsed.name}`;
+    }
+    total.hidden = !d.rows.length;
+    if (d.rows.length) {
+      const items = d.rows.map(row => {
+        const { food, portions } = foodRecord(row);
+        return {...food, portions};
+      });
+      if (q) items.push(exactServing ? foodRecord(exactServing).food : {kcal:null});
+      const { kcal } = mealNutrition(items);
+      total.textContent = kcal.value === null ? 'カロリー未入力' : '合計 '+nutrientText(kcal, 'kcal');
+    }
+    const add = $('#entry-search button');
+    add.disabled = !q || !!parsed.invalid;
+    add.setAttribute('aria-label', exactServing ? exactServing.base.name+'を今回の食事に追加' : q ? parsed.name+'を名前で追加' : '今回の食事に追加');
     $('[data-entry-details]').disabled = !!parsed.invalid;
     const browse = $('[data-entry-catalog]');
     browse.setAttribute('aria-expanded',String(d.catalog));
     browse.textContent = d.catalog ? '食品一覧を閉じる' : '食品一覧';
     const shelf = $('.entry-composer .entry-shelf');
-    if (shelf) shelf.hidden = d.catalog;
+    if (shelf) shelf.hidden = d.catalog || !!q;
     if (!q && !d.catalog) { results.replaceChildren(); return }
-    const found = foodSearchResults(state.foods,state.meals,q,d.extra,button,d.catalog ? d.group : '',d.catalog ? null : compactRow);
     const filters = d.catalog ? '<div class="entry-filter">'+foodFilters(state.foods,d.group,'entry-category')+'<small>'+esc(found.label)+'</small></div>' : '';
     results.innerHTML = filters+'<div id="food-results">'+found.html+'</div>';
+    // When a matching food can be recorded directly, the name-only fallback steps back.
+    saveButton.classList.toggle('entry-save-quiet', !d.rows.length && !!results.querySelector('[data-save-food], [data-action="weighed-food"]'));
   }
   function refreshPanel(focusInput = false) {
+    persistDrafts();
     const text = draft().text;
     setQuery(text); render();
     if (focusInput) $('#entry-query')?.focus({preventScroll:true});
+  }
+  function focusAfterSave(date) {
+    const recent = date === today() && $('.meal-recent-row');
+    (recent || $('.meal-entry'))?.focus({preventScroll:true});
   }
   function pickMeal(key) {
     const {state,slot} = context(), d = draft();
@@ -190,9 +275,8 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     const el = $('#entry-query')?.closest('.entry-composer').querySelector('[data-pick="'+CSS.escape(key)+'"]');
     el?.focus({preventScroll:true});
   }
-  function editRow(index) {
-    const d = draft(), initial = index == null ? typedRow() || {base:plain(''), custom:true, portions:1} : d.rows[index];
-    const date = today();
+  function editRow(index, trigger, candidate = null) {
+    const d = draft(), initial = index == null ? candidate || typedRow() || {base:plain(''), custom:true, portions:1} : d.rows[index];
     const row = {...initial, base:{...initial.base}, manual:{...initial.manual}};
     const known = !row.custom;
     const source = known && officialFoodSource(row.base);
@@ -201,6 +285,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     const manualFields = nutritionFields(known ? row.manual : row.base);
     const options = '<details class="food-details" '+(row.keep || d.date !== today() ? 'open' : '')+'><summary>'+ (known ? '記録日' : '記録日・定番への保存') +'</summary>'+dateFields(d.date,null,'この食事の記録日')+ (known ? '' : '<label class="checkbox-field"><input type="checkbox" name="saveFood" '+(row.keep ? 'checked' : '')+'>定番の食品にも保存する</label>')+'</details>';
     const manual = known ? '<details class="food-details" '+(Object.keys(row.manual).length ? 'open' : '')+'><summary>包装の栄養表示を入力</summary><p class="field-help">今回食べた分の値を入力できます。</p>'+manualFields+'</details>' : manualFields;
+    trigger.focus({preventScroll:true});
     openModal(known ? row.base.name : '量・栄養を入力',mealSlotLabel(context().slot),
       '<form id="entry-detail-form">'+nameField+servingField(row)+(known ? '<div id="entry-nutrition"></div>' : '')+ (known ? foodRecipeView(row.base) : '')+attribution+manual+options+formActions('今回の食事に反映')+'</form>');
     const form = $('#entry-detail-form');
@@ -238,12 +323,15 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     form.onsubmit = event => {
       event.preventDefault(); event.stopPropagation();
       if (!form.reportValidity() || !read() || !row.base.name.trim()) return;
-      if (today() !== date || draft() !== d) { closeModal(); refreshPanel(); return }
+      if (draft() !== d) {
+        form.querySelector('.form-error').textContent = '食事区分が切り替わりました。入力した区分に戻ってください。';
+        return;
+      }
       if (index == null) { d.rows.push(row); d.text = '' }
       else d.rows[index] = row;
       d.date = form.elements.date.value;
       row.keep = !!form.elements.saveFood?.checked;
-      closeModal(); refreshPanel();
+      closeModal({returnFocus:false}); refreshPanel();
       $('#entry-rows [data-detail="'+(index ?? d.rows.length-1)+'"]')?.focus({preventScroll:true});
     };
   }
@@ -253,20 +341,32 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     if (!panel) return;
     for (const el of panel.querySelectorAll('[data-rail]')) installRail(el, pickMeal);
     const input = $('#entry-query'), d = draft();
-    input.oninput = () => { d.text = input.value; setQuery(d.text); d.extra = 0; search() };
+    input.oninput = () => { d.text = input.value; persistDrafts(); setQuery(d.text); d.extra = 0; search() };
     $('#entry-search').onsubmit = event => {
       event.preventDefault(); event.stopPropagation();
       const row = typedRow();
       if (row) { d.rows.push(row); d.text = ''; d.catalog = false; refreshPanel(true) }
     };
     panel.onchange = event => {
+      if (event.target.closest('.entry-draft-date')) {
+        if (event.target.reportValidity()) {
+          d.date = event.target.value; refreshPanel(true);
+        }
+        return;
+      }
       if (event.target.id !== 'entry-category') return;
       d.group = event.target.value; d.extra = 0; search();
       $('#entry-category').focus({preventScroll:true});
     };
-    panel.onclick = event => {
+    panel.onclick = async event => {
       const target = event.target.closest('button');
       if (!target) return;
+      const dateInput = panel.querySelector('.entry-draft-date input');
+      const recordsFood = target.matches('#entry-save,[data-save-food],[data-action="quick-food"],[data-action="weighed-food"],[data-action="portion-food"]');
+      if (recordsFood && dateInput && !dateInput.reportValidity()) {
+        event.stopPropagation();
+        return;
+      }
       if (target.hasAttribute('data-entry-catalog')) {
         d.catalog = !d.catalog; d.extra = 0; search(); return;
       }
@@ -279,33 +379,65 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
         const focus = expanding ? $('#food-results').querySelectorAll('.food-result,.entry-match')[before]?.querySelector('button') : input;
         focus?.focus({preventScroll:true}); focus?.scrollIntoView({block:'nearest'}); return;
       }
-      if (target.hasAttribute('data-entry-details')) { editRow(null); return }
-      if (target.hasAttribute('data-detail')) { editRow(Number(target.dataset.detail)); return }
+      if (target.hasAttribute('data-entry-details')) { editRow(null, target); return }
+      if (target.hasAttribute('data-detail')) { editRow(Number(target.dataset.detail), target); return }
       if (target.hasAttribute('data-remove')) {
         d.rows.splice(Number(target.dataset.remove),1);
         if (!d.rows.length && !d.text.trim()) d.date = today();
         refreshPanel(true); return;
       }
+      if (d.rows.length && ['portion-food', 'weighed-food'].includes(target.dataset.action)) {
+        const food = context().state.foods.find(item => item.id === target.dataset.id);
+        if (!food) return;
+        event.stopPropagation();
+        const row = {base:food, portions:1};
+        if (target.dataset.action === 'weighed-food') {
+          const {grams, ml} = foodSearchQuantity(d.text);
+          row.quantity = ml ?? grams;
+          row.unit = ml == null ? 'g' : 'ml';
+        }
+        editRow(null, target, row);
+        return;
+      }
       if (target.hasAttribute('data-result') || target.hasAttribute('data-save-food') || target.dataset.action === 'quick-food') {
         const adding = target.hasAttribute('data-result');
+        const date = d.date, originalText = d.text;
         const key = target.dataset.result || target.dataset.saveFood || target.dataset.id;
         const food = context().state.foods.find(item => item.id === key);
         if (!food) return;
         const row = {base:food, portions:1};
-        if (adding) { d.rows.push(row); d.catalog = false }
+        if (adding) {
+          if (target.dataset.quantity) {
+            row.quantity = Number(target.dataset.quantity);
+            row.unit = target.dataset.unit;
+          }
+          d.rows.push(row);
+          d.catalog = false;
+        }
         else {
           event.stopPropagation();
-          if (!acceptQuickFood(key) || !save([foodRecord(row)],d.date)) return;
-          if (!d.rows.length) d.date = today();
+          if (!acceptQuickFood(key) || !await save([foodRecord(row)],d.date)) return;
+          if (!d.rows.length && d.text === originalText) d.date = today();
         }
-        d.text = ''; d.extra = 0; refreshPanel(); return;
+        const continueSearch = adding && !!d.text.trim();
+        if (d.text === originalText) d.text = '';
+        d.extra = 0; refreshPanel(continueSearch);
+        if (adding && !continueSearch) $('#entry-rows [data-detail="'+(d.rows.length - 1)+'"]')?.focus({preventScroll:true});
+        if (!adding && !hasContents(d)) focusAfterSave(date);
+        return;
       }
       if (target.id === 'entry-save') {
         if (foodSearchQuantity(d.text).invalid) return;
-        const rows = [...d.rows], extra = typedRow();
+        const originalText = d.text, submittedRows = [...d.rows];
+        const rows = [...submittedRows], extra = typedRow(rows.length > 0);
         if (extra) rows.push(extra);
-        if (rows.length && save(rows.map(foodRecord),d.date)) {
-          d.text = ''; d.rows = []; d.extra = 0; d.date = today(); d.catalog = false; refreshPanel();
+        const date = d.date;
+        if (rows.length && await save(rows.map(foodRecord),date)) {
+          d.rows = d.rows.filter(row => !submittedRows.includes(row));
+          if (d.text === originalText) d.text = '';
+          if (!hasContents(d)) { d.extra = 0; d.date = today(); d.catalog = false; }
+          refreshPanel();
+          if (!hasContents(d)) focusAfterSave(date);
         }
       }
     };
@@ -316,14 +448,21 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     d.catalog = true; d.group = foodGroup(item); d.extra = 0; d.text = item.name;
   }
   function finishLookup(slot,text) {
-    const d = drafts.get(today() + '/' + slot);
+    const d = drafts.get(slot);
     if (!d || d.text !== text) return;
     d.text = ''; d.extra = 0;
     if (!d.rows.length) d.date = today();
+    persistDrafts();
     if (context().slot === slot) refreshPanel();
   }
   return {
-    foodComposer, mount, revealFood, finishLookup,
+    foodComposer, mount, revealFood, finishLookup, restoredSlot, persistDrafts,
+    hasInput() { return hasContents(draft()); },
+    entryDate() { return draft().date; },
+    updateEmptyDates() {
+      for (const item of drafts.values()) if (!hasContents(item)) item.date = today();
+    },
+    clearDrafts() { drafts.clear(); persistDrafts(); },
     readLookup() {
       const {text, group, extra, catalog} = draft();
       return {text, group, extra, catalog};

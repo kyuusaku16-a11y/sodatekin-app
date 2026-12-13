@@ -183,8 +183,9 @@
     const entry = { shelf: card.closest('[data-shelf]').id, src: card.dataset.src };
     const url = new URL(location.href);
     if (!localFile && card.dataset.art) url.searchParams.set('art', card.dataset.art);
-    if (turn) history.replaceState({ loungeArt: entry }, '', url);
-    else history.pushState({ loungeArt: entry }, '', url);
+    const state = { ...history.state, loungeArt: entry };
+    if (turn) history.replaceState(state, '', url);
+    else history.pushState(state, '', url);
     showCard(card);
   }
 
@@ -258,7 +259,33 @@
   syncView();
 
   const appURL = localFile ? 'http://127.0.0.1:5212/' : '../../../';
-  $('#app-link').href = appURL + (query.get('from') === 'calendar' || ['#collection', '#review'].includes(location.hash) ? '#journey' : '');
+  const appLink = $('#app-link');
+  const fromAlbum = query.get('from') === 'calendar' || location.hash === '#collection';
+  appLink.href = appURL + (fromAlbum || location.hash === '#review' ? '#journey' : '');
+  if (fromAlbum && !localFile) appLink.lastChild.textContent = '日誌のカレンダーを開く';
+  if (fromAlbum && !localFile && document.referrer && (history.length === 1 || history.state?.diaryAlbumTab)) {
+    const diary = new URL(appURL, location.href);
+    const source = new URL(document.referrer);
+    if (source.origin === diary.origin && [diary.pathname, diary.pathname + 'index.html'].includes(source.pathname)) {
+      // The diary opens the album in a separate tab and retains the selected month there.
+      if (!history.state?.diaryAlbumTab) history.replaceState({ ...history.state, diaryAlbumTab: true }, '');
+      appLink.lastChild.textContent = '画集を閉じて日誌に戻る';
+      appLink.addEventListener('click', function closeAlbum(event) {
+        if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        window.close();
+        // If the browser keeps this tab open, offer both the manual return and a working link.
+        if (window.closed) return;
+        appLink.removeEventListener('click', closeAlbum);
+        appLink.lastChild.textContent = 'カレンダーを開く';
+        const hint = document.createElement('p');
+        hint.className = 'album-intro';
+        hint.setAttribute('role', 'status');
+        appLink.after(hint);
+        hint.textContent = '元の日誌に戻るには、ブラウザでこの画集のタブを閉じてください。';
+      });
+    }
+  }
   if (localFile) {
     const local = document.createElement('a');
     local.href = appURL + 'output/imagegen/lounge-companions/index.html#collection';
@@ -280,7 +307,7 @@
       const replacement = { 'stage-peace': 'window-ribbon', rainwalk: 'monochrome-duet' };
       const card = Array.from($('#album-cards').children).find(item => item.dataset.art === (replacement[requested] ?? requested));
       url.searchParams.delete('art');
-      history.replaceState(null, '', url);
+      history.replaceState(history.state, '', url);
       if (card) openCard(card);
     }).catch(() => {
       $('#album-status').textContent = '記録で集めた原画を読み込めませんでした。画面を再読み込みしてください。';

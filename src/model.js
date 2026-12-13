@@ -138,7 +138,7 @@ function validateWorkoutRoutines(rows, exerciseIds) {
   return rows.map(row => {
     assert(row && validRoutineId(row.id) && !ids.has(row.id), '筋トレメニューのIDが正しくありません。');
     ids.add(row.id);
-    assert(string(row.name, 60), 'メニュー名は1〜60文字で入力してください。');
+    assert(string(row.name, 60), 'ルーティン名は1〜60文字で入力してください。');
     const exercises = row.exerciseIds;
     assert(Array.isArray(exercises) && exercises.length > 0 && exercises.length <= exerciseIds.size && new Set(exercises).size === exercises.length && exercises.every(id => exerciseIds.has(id)), 'メニューの種目を確認してください。');
     const mode = row.schedule?.mode;

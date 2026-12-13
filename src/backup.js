@@ -3,7 +3,13 @@ import { SCHEMA_VERSION, today, validateState } from './model.js';
 // Accept the same schema as saved records; commit decides whether the target
 // browser can atomically store the validated state without replacing it on failure.
 export async function readBackupFile(file, currentDate = today()) {
-  const text = await file.text();
+  const bytes = await file.arrayBuffer();
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('文字コードを読み取れません。UTF-8のJSONバックアップを選んでください。');
+  }
   return validateState(JSON.parse(text), currentDate);
 }
 
