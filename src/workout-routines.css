@@ -90,14 +90,6 @@
 .saved-set-row .inline-undo { color:var(--text-muted); text-decoration:underline; text-underline-offset:3px; font-size:calc(13 * var(--type-unit)); }
 .set-follow-up { margin-top:6px; text-align:center; }
 .workout-log .set-follow-up .set-rest { min-height:44px; background:transparent; }
-.set-growth { border-top:1px solid var(--line); text-align:start; }
-.set-growth > summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; font-size:calc(14 * var(--type-unit)); }
-.set-growth > summary::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); }
-.set-growth[open] > summary::after { transform:rotate(225deg); }
-.set-growth > summary::-webkit-details-marker { display:none; }
-.set-growth > summary small { margin-left:auto; color:var(--text-muted); }
-.set-growth > div { display:grid; gap:8px; padding:4px 0 8px; font-size:calc(14 * var(--type-unit)); }
-.set-growth p { margin:0; }
 .set-mark-target { display:grid; place-items:center; }
 .set-mark-target { min-height:44px; cursor:pointer; }
 .quick-set-form:has(.set-submit:disabled) .set-mark-target { cursor:default; }

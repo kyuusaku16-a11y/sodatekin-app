@@ -47,26 +47,24 @@
     return makeCard(name, 'illustrations/' + gender + '-' + file + '.webp', image);
   }
 
-  function studioCard(name, src, index, atlas = false) {
+  function poseCard(pose, index) {
     const preview = document.createElement('span');
     preview.className = 'art thumb';
     const frame = document.createElement('span');
     frame.className = 'frame';
-    frame.style.setProperty('--thumb-ratio', atlas ? 200 / 416 : 224 / 288);
-    const count = atlas ? stages.length : companions[gender].length;
+    frame.style.setProperty('--thumb-ratio', '224 / 288');
+    const count = companions[gender].length;
     const image = new Image();
     image.alt = '';
-    image.src = base + (atlas ? 'growth/' + gender + '-stage-thumbnails.webp'
-      : 'poses/' + (gender === 'male' ? 'male/' : '') + 'pose-thumbnails.webp');
+    image.src = base + 'poses/' + (gender === 'male' ? 'male/' : '') + 'pose-thumbnails.webp';
     image.style.width = count * 100 + '%';
     image.style.height = '200%';
     image.style.left = -index * 100 + '%';
     image.style.top = side === 'back' ? '-100%' : '0';
     frame.append(image);
     preview.append(frame);
-    const card = makeCard(name, src, preview);
+    const card = makeCard(pose.name, pose[side], preview);
     card.dataset.detail = (gender === 'female' ? '女性' : '男性') + '・' + (side === 'back' ? '後ろ姿' : '正面');
-    if (atlas) card.dataset.atlas = side;
     return card;
   }
 
@@ -75,11 +73,15 @@
       button.setAttribute('aria-pressed', String(button.dataset.gender === gender || button.dataset.side === side));
     }
     $('#scenes').replaceChildren(...scenes[gender].map(sceneCard));
-    $('#poses').replaceChildren(...companions[gender].map((pose, i) => studioCard(pose.name, pose[side], i)));
-    $('#growth').replaceChildren(...stages.map((name, i) => {
-      const file = gender === 'female' && i === 0 ? 'studio-f-ink-hd.webp' : 'growth/' + gender + '-' + (i + 1) + '.webp';
-      return studioCard((i + 1) + '・' + name, base + file, i, true);
-    }));
+    const basicArt = base + (gender === 'male' ? 'growth/male-1.webp' : 'studio-f-ink-hd.webp');
+    const preview = document.createElement('span');
+    preview.className = 'art basic-pose';
+    preview.style.backgroundImage = "url('" + basicArt + "')";
+    preview.style.backgroundPositionY = side === 'back' ? 'bottom' : 'top';
+    const basic = makeCard('基本の立ち姿', basicArt, preview);
+    basic.dataset.atlas = side;
+    basic.dataset.detail = (gender === 'female' ? '女性' : '男性') + '・' + (side === 'back' ? '後ろ姿' : '正面');
+    $('#poses').replaceChildren(basic, ...companions[gender].map(poseCard));
   }
 
   function showSection() {
@@ -233,7 +235,7 @@
       const url = new URL(location.href);
       url.searchParams.set('companion', gender);
       url.searchParams.set('side', side);
-      history.replaceState(null, '', url);
+      history.replaceState(history.state, '', url);
     }
     renderShelves();
   });
@@ -260,15 +262,23 @@
 
   const appURL = localFile ? 'http://127.0.0.1:5212/' : '../../../';
   const appLink = $('#app-link');
-  const fromAlbum = query.get('from') === 'calendar' || location.hash === '#collection';
-  appLink.href = appURL + (fromAlbum || location.hash === '#review' ? '#journey' : '');
-  if (fromAlbum && !localFile) appLink.lastChild.textContent = '日誌のカレンダーを開く';
-  if (fromAlbum && !localFile && document.referrer && (history.length === 1 || history.state?.diaryAlbumTab)) {
+  const fromMenu = query.get('from') === 'menu' || history.state?.diaryAlbumTab === 'menu';
+  const fromAlbum = fromMenu || Boolean(history.state?.diaryAlbumTab) || query.get('from') === 'calendar' || location.hash === '#collection';
+  const returnLabel = fromMenu ? 'メニューを開く' : 'カレンダーを開く';
+  appLink.href = appURL + (fromMenu ? '#menu' : fromAlbum || location.hash === '#review' ? '#journey' : '');
+  if (fromAlbum && !localFile) appLink.lastChild.textContent = '日誌の' + returnLabel;
+  if (fromAlbum && !localFile) {
     const diary = new URL(appURL, location.href);
-    const source = new URL(document.referrer);
-    if (source.origin === diary.origin && [diary.pathname, diary.pathname + 'index.html'].includes(source.pathname)) {
-      // The diary opens the album in a separate tab and retains the selected month there.
-      if (!history.state?.diaryAlbumTab) history.replaceState({ ...history.state, diaryAlbumTab: true }, '');
+    const source = document.referrer && new URL(document.referrer);
+    const openedFromDiary = history.length === 1 && source && source.origin === diary.origin &&
+      [diary.pathname, diary.pathname + 'index.html'].includes(source.pathname);
+    if (history.state?.diaryAlbumTab || openedFromDiary) {
+      // The diary opens the album in a separate tab and keeps the initiating view.
+      function rememberDiaryTab() {
+        if (!history.state?.diaryAlbumTab) history.replaceState({ ...history.state, diaryAlbumTab: fromMenu ? 'menu' : 'calendar' }, '');
+      }
+      rememberDiaryTab();
+      window.addEventListener('hashchange', rememberDiaryTab);
       appLink.lastChild.textContent = '画集を閉じて日誌に戻る';
       appLink.addEventListener('click', function closeAlbum(event) {
         if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -277,7 +287,7 @@
         // If the browser keeps this tab open, offer both the manual return and a working link.
         if (window.closed) return;
         appLink.removeEventListener('click', closeAlbum);
-        appLink.lastChild.textContent = 'カレンダーを開く';
+        appLink.lastChild.textContent = returnLabel;
         const hint = document.createElement('p');
         hint.className = 'album-intro';
         hint.setAttribute('role', 'status');

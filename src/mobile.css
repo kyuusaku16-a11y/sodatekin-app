@@ -100,10 +100,6 @@
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
-  .view-home .hero-panel .partner-copy { padding: 10px 14px; border-top: 1px solid var(--line); border-bottom: 0; }
-  .view-home .hero-panel .partner-speech { margin: 0; padding: 0; font-size: calc(15 * var(--type-unit)); line-height: 1.65; }
-  .view-home .hero-panel button.partner-speech { min-height: 44px; }
-  .view-home .hero-panel h2.partner-name { font-size: calc(19 * var(--type-unit)); }
   .app-menu { gap:20px; }
   .app-menu .menu-row { min-height:64px; padding-inline:16px; }
   .app-menu .menu-row + .menu-row::before { inset-inline:50px 16px; }
@@ -128,7 +124,7 @@
   .calendar-card { margin-inline:calc(0px - var(--page-gutter)); padding:16px var(--page-gutter) 12px; border-inline:0; border-radius:0; }
   .calendar-card .diet-card-heading { gap:4px; }
   /* One heading size for every card on the calendar screen. */
-  .view-journey :is(.journey-diet-card,.comparison-card,.body-status,.week-card) h2:not(.calendar-month-title) { font-size:calc(18 * var(--type-unit)); font-weight:800; }
+  .view-journey .journey-diet-card h2:not(.calendar-month-title) { font-size:calc(18 * var(--type-unit)); font-weight:800; }
 
   #modal .modal-header > .icon-button { flex:none; width:44px; height:44px; margin-block:0; }
   #modal .modal-header > div { min-width:0; overflow-wrap:anywhere; }
@@ -170,5 +166,7 @@
   button[aria-pressed="true"]:focus-visible, .sidebar .navigation [aria-current="page"]:focus-visible {
     outline:3px dashed Highlight; outline-offset:-3px;
   }
+  .calendar-chip, .part-key:not(.planned-key) { forced-color-adjust:none; background:CanvasText; color:Canvas; }
+  .planned-parts .calendar-chip, .planned-key { forced-color-adjust:none; background:Canvas; color:CanvasText; box-shadow:none; outline:1px dashed CanvasText; outline-offset:-1px; }
   .record-mark.is-saved { forced-color-adjust:none; background:Highlight; color:HighlightText; border-color:Highlight; }
 }

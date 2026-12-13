@@ -1,12 +1,11 @@
 import { continuedDates } from './diet-summary.js';
 import { exerciseById, exercisesFor, validateCustomExercises } from './exercise-catalog.js';
-import { RULES, PARTS, LEGACY_FOODS } from './rules.js';
+import { LEGACY_FOODS } from './rules.js';
 import { FOODS, ADDED_FOODS, BREAKFAST, PORTIONS, NUTRIENTS, foodValues, mealNutrition, portionLabel } from './foods.js';
 import { MEAL_SLOTS } from './meal-diary.js';
 import { SCENES, BACKGROUND_DAYS, backgroundModeOf, preferredBackgroundId } from './cosmetics.js';
 export { backgroundModeOf } from './cosmetics.js';
 import { emptyProfile, validateProfile } from './profile.js';
-import { growthStage, partLevel } from './growth.js';
 import { emptyDataSafety, validateDataSafety } from './data-safety.js';
 import { emptyCollection, validateCollection } from './collection.js';
 import { STORY_CHAPTERS, validStoryReplies } from './story-data.js';
@@ -16,6 +15,8 @@ import { wardrobeOf, validateWardrobe } from './wardrobe.js';
 
 export const SCHEMA_VERSION = 6;
 export const STORAGE_KEY = 'sodatekin.v1';
+// 旧バックアップの互換情報。記録の集計には使用しない。
+const SAVED_RULES_VERSION = 4;
 const DAY = 86400000;
 export const clone = value => globalThis.structuredClone ? structuredClone(value) : JSON.parse(JSON.stringify(value));
 // LAN内のHTTPプレビューではrandomUUIDが使えないブラウザにも対応。
@@ -28,7 +29,7 @@ export const shiftDate = (date, amount) => new Date((dayNumber(date) + amount) *
 export const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(dayNumber(date)) && shiftDate(date, 0) === date && date >= '2000-01-01' && date <= '2100-12-31';
 export function withinInputWindow(date, now = today()) { return validDate(date) && date <= now && date >= shiftDate(now, -7); }
 export function emptyState() {
-  return { schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { workoutRoutines: [], favorites: ['pushup', 'squat', 'plank'], recordsOnly: false, reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', landscape: 'journey-1', inheritedBackground: null, titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
+  return { schemaVersion: SCHEMA_VERSION, rulesVersion: SAVED_RULES_VERSION, legacyLevelRecords: null, collection: emptyCollection(), customExercises: [], workouts: [], meals: [], weights: [], restDays: [], restPeriods: [], foods: clone(FOODS), mealSets: [clone(BREAKFAST)], settings: { workoutRoutines: [], favorites: ['pushup', 'squat', 'plank'], recordsOnly: false, reducedMotion: false, sound: false, partnerName: '相棒', weeklyGoal: null, scene: 'garden', backgroundMode: 'studio', landscape: 'journey-1', inheritedBackground: null, titleBadge: false, bodyType: 'studio', homePose: 'standard', homePoseBack: false, maleHomePose: 'standard', maleHomePoseBack: false, wardrobe: wardrobeOf(), storyPin: null, storyReplies: {}, profile: emptyProfile(), dataSafety: emptyDataSafety(), insightHistory: { return: null, total: null, weekday: null, trend: null } } };
 }
 export function uniqueRecords(records) { return [...new Map(records.map(record => [record.id, record])).values()]; }
 export function lastWorkout(state, exerciseId) {
@@ -69,58 +70,21 @@ export function makeMeal(food, date = today(), portions = 1, mealSlot, { id: mea
   return { id: mealId, foodId: food.foodId ?? food.id, ...foodValues(food), portions, date, ...(mealSlot && { mealSlot }), createdAt };
 }
 export function isPaused(state, date) { return state.restPeriods.some(p => p.start <= date && (p.end === null || date <= p.end)); }
-export const earnedXP = (raw, meal) => Math.min(RULES.dailyCap, raw) * (meal ? RULES.mealBonus : 1);
-
-export function legacyLevelState(state) {
-  const legacy = state.legacyLevelRecords;
-  if (!legacy) return null;
-  const workouts = new Set(legacy.workoutIds), meals = new Set(legacy.mealIds);
-  return { ...state, legacyLevelRecords: null, workouts: state.workouts.filter(r => workouts.has(r.id)), meals: state.meals.filter(r => meals.has(r.id)) };
-}
-
-// 記録を正とし、集計結果は保存しません。入力順序・編集・削除に依存しない再計算。
+// 保存済みの記録から当日分と実施日数を集計する。
 export function derive(state, date = today()) {
-  const oldState = legacyLevelState(state);
-  const oldParts = oldState ? derive(oldState, date).parts : null;
-  const workouts = uniqueRecords(state.workouts).filter(r => r.date <= date);
-  const meals = uniqueRecords(state.meals).filter(r => r.date <= date);
-  const mealDates = new Set(meals.map(r => r.date));
-  const days = {};
-  for (const record of workouts) {
-    const ex = exerciseById(state, record.exerciseId);
-    if (!ex) continue;
-    days[record.date] ??= Object.fromEntries(PARTS.map(p => [p.id, 0]));
-    for (const p of ex.primary) days[record.date][p] += record.sets * RULES.primaryXP;
-    for (const p of ex.secondary) days[record.date][p] += record.sets * RULES.secondaryXP;
-  }
-  const sortedDates = Object.keys(days).sort();
-  const parts = Object.fromEntries(PARTS.map(part => {
-    let xp = 0;
-    for (const day of sortedDates) xp += earnedXP(days[day][part.id], mealDates.has(day));
-    xp = Math.round(xp * 1e8) / 1e8;
-    const trainedDates = sortedDates.filter(d => days[d][part.id] > 0);
-    // 旧ルールの互換計算のみ。v0.3以降、表示・台詞・成長の良し悪しには使わない。
-    const condition = calculateCondition(state, trainedDates, date);
-    return [part.id, { xp, ...partLevel(xp, oldParts?.[part.id].xp), stage: growthStage(xp), condition, lastTrained: trainedDates.at(-1) ?? null, todayXP: Math.min(RULES.dailyCap, days[date]?.[part.id] || 0) * (mealDates.has(date) ? RULES.mealBonus : 1), todayRaw: days[date]?.[part.id] || 0 }];
-  }));
-  const totalXP = Math.round(Object.values(parts).reduce((sum, p) => sum + p.xp, 0) * 1e8) / 1e8;
-  const todayMeals = meals.filter(r => r.date === date);
+  const exerciseIds = new Set(exercisesFor(state).map(exercise => exercise.id));
+  const workouts = uniqueRecords(state.workouts).filter(row => row.date <= date && exerciseIds.has(row.exerciseId));
+  const todayMeals = uniqueRecords(state.meals).filter(row => row.date === date);
   const nutrition = mealNutrition(todayMeals);
-  return { parts, totalXP, level: 1 + Math.floor(totalXP / RULES.totalXP), progress: totalXP % RULES.totalXP, todayXP: Object.values(parts).reduce((sum, p) => sum + p.todayXP, 0), todayWorkouts: workouts.filter(r => r.date === date), todayMeals, nutrition, protein: nutrition.protein.value, missingProtein: nutrition.protein.missing, workoutDays: sortedDates.length, paused: state.restPeriods.some(p => p.start <= date && p.end === null), mealBonus: mealDates.has(date), days };
-}
-
-// 日を追って状態を再生。休養モードは低下だけを止め、再開時にも失った調子を一度に戻しません。
-export function calculateCondition(state, trainedDates, date) {
-  if (!trainedDates.length) return 100;
-  const trained = new Set(trainedDates);
-  let condition = 100;
-  let last = dayNumber(trainedDates[0]);
-  for (let n = last + 1; n <= dayNumber(date); n++) {
-    const d = new Date(n * DAY).toISOString().slice(0, 10);
-    if (trained.has(d)) { condition = Math.min(100, condition + RULES.conditionRecovery); last = n; }
-    else if (n - last > RULES.graceDays && !isPaused(state, d)) condition = Math.max(RULES.minCondition, condition - RULES.conditionLoss);
-  }
-  return condition;
+  return {
+    todayWorkouts: workouts.filter(row => row.date === date),
+    todayMeals,
+    nutrition,
+    protein: nutrition.protein.value,
+    missingProtein: nutrition.protein.missing,
+    workoutDays: new Set(workouts.map(row => row.date)).size,
+    paused: state.restPeriods.some(period => period.start <= date && period.end === null),
+  };
 }
 
 const bounded = (v, min, max, integer = false) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max && (!integer || Number.isInteger(v));
@@ -159,7 +123,7 @@ export function validateState(input, currentDate = today()) {
   assert(input && typeof input === 'object' && !Array.isArray(input), 'バックアップの形式を確認してください。');
   const legacyFoodFormat = input.schemaVersion === 1;
   assert([1, 2, 3, 4, 5, SCHEMA_VERSION].includes(input.schemaVersion), 'このデータ形式のバージョンには対応していません。');
-  assert([1, 2, 3, RULES.version].includes(input.rulesVersion), 'このゲームルールのバージョンには対応していません。');
+  assert([1, 2, 3, SAVED_RULES_VERSION].includes(input.rulesVersion), 'このゲームルールのバージョンには対応していません。');
   for (const key of ['workouts', 'meals', 'restDays', 'restPeriods', 'foods', 'mealSets']) assert(Array.isArray(input[key]) && input[key].length <= 50000, `${key} の形式または件数が正しくありません。`);
   const customExercises = validateCustomExercises(input.schemaVersion < 3 && input.customExercises === undefined ? [] : input.customExercises, { checkStandardName: () => false });
   assert(!customExercises.length || input.schemaVersion >= 3, '自作種目には保存形式v3以上が必要です。');
@@ -272,7 +236,7 @@ export function validateState(input, currentDate = today()) {
   }
   // 許可した項目だけを新しいオブジェクトへ取り込みます。
   return {
-    schemaVersion: SCHEMA_VERSION, rulesVersion: RULES.version, legacyLevelRecords, collection, customExercises,
+    schemaVersion: SCHEMA_VERSION, rulesVersion: SAVED_RULES_VERSION, legacyLevelRecords, collection, customExercises,
     weights: weights.map(({ id, date, kg, createdAt }) => ({ id, date, kg, createdAt })),
     workouts: input.workouts.map(({ id, exerciseId, date, count, sets, weight, memo, createdAt, routineId }) => ({ id, exerciseId, date, count, sets, weight, memo, createdAt, ...(routineId && { routineId }) })),
     meals: input.meals.map(r => ({ id: r.id, foodId: r.foodId, ...foodValues(r), portions: r.portions ?? 1, date: r.date, ...(r.mealSlot && { mealSlot: r.mealSlot }), createdAt: r.createdAt })),

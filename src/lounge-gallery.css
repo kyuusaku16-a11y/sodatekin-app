@@ -44,12 +44,13 @@ nav a[aria-current] { border-color: var(--brass); color: var(--brass); }
   padding: 0; overflow: hidden; text-align: start; align-self: stretch; align-content: start;
   display: grid; background: var(--gallery-surface); border: 1px solid var(--line); border-radius: 8px;
 }
-.card:hover, #sheets button:hover { border-color: var(--brass); }
+.card:hover { border-color: var(--brass); }
 .card strong { padding: 11px 13px; font: 600 1rem/1.5 var(--font-ui); }
 .card small { padding: 9px 13px 0; font-size: .76rem; color: var(--brass); }
 .card small + strong { padding-top: 1px; }
 .art { display: block; width: 100%; aspect-ratio: 3/4; background-color: var(--gallery-wall); background-repeat: no-repeat; }
 .thumb { display: grid; place-items: center; container-type: size; background: radial-gradient(ellipse at 50% 30%, var(--medal-ribbon), var(--gallery-line)); }
+.basic-pose { aspect-ratio: 1000 / 1380; background-size: 100% 200%; }
 .frame { display: block; position: relative; overflow: hidden; width: min(100cqw, calc(100cqh * var(--thumb-ratio))); aspect-ratio: var(--thumb-ratio); }
 .frame img { position: absolute; max-width: none; }
 .album-intro, #album-status { color: var(--muted); font-size: .92rem; }
@@ -66,8 +67,6 @@ nav a[aria-current] { border-color: var(--brass); color: var(--brass); }
 .card img.art { height: auto; object-fit: contain; }
 #album-status { display: flex; gap: 6px 18px; align-items: baseline; flex-wrap: wrap; margin: 16px 0 22px; }
 #album-status b { color: var(--brass); font-size: 1.1rem; }
-#sheets { display: flex; flex-wrap: wrap; gap: 10px; }
-#sheets button { background: var(--gallery-surface); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 6px 12px; }
 
 dialog {
   color: var(--paper); background: var(--gallery-surface); border: 1px solid var(--line); border-radius: 14px; padding: 0;

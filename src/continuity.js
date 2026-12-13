@@ -50,13 +50,6 @@ export function continuityReview(state, date, span = 28) {
   }
 
   const kinds = Object.fromEntries(Object.keys(KIND_LABELS).map(kind => [kind, days.filter(day => day.kinds.includes(kind)).length]));
-  const weeks = Array.from({ length: Math.ceil(span / 7) }, (_, index) => {
-    const start = shiftDate(windowStart, index * 7);
-    const end = shiftDate(start, 6) < date ? shiftDate(start, 6) : date;
-    const inWeek = days.filter(day => day.date >= start && day.date <= end);
-    return { start: inWeek[0]?.date ?? start, end, counted: inWeek.length, continued: inWeek.filter(day => day.kinds.length).length };
-  });
-
   // 曜日ごとの続いた日。差がない（全曜日が同じ）ときや記録が少ないときは出さない。
   const byWeekday = Array(7).fill(0);
   for (const day of days) if (day.kinds.length) byWeekday[new Date(`${day.date}T00:00:00Z`).getUTCDay()]++;
@@ -68,7 +61,7 @@ export function continuityReview(state, date, span = 28) {
 
   return {
     empty: false, span, from, to: date,
-    counted: days.length, continued, kinds, weeks, comebacks, longestGap, strongWeekdays,
+    counted: days.length, continued, kinds, comebacks, longestGap, strongWeekdays,
     startedInWindow: first > windowStart, days,
   };
 }

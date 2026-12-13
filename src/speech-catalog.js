@@ -40,13 +40,12 @@ export const SPEECH_CATALOG = Object.freeze([
   entry('record.edit','いつものことば','保存した記録を直すと…'),
   ...[
     ['first','初めて筋トレを記録すると…'], ['past','過去の日の筋トレを残すと…'],
-    ['capped','日ごとのXP上限後にも記録があると…'], ['return','久しぶりに筋トレを記録すると…'],
+    ['return','久しぶりに筋トレを記録すると…'],
     ['additional','同じ日に同じ種目を追加すると…'], ['continued','別の日にも同じ種目を記録すると…'],
     ['new-exercise','初めての種目を記録すると…'],
   ].map(([id,hint])=>entry(`workout.${id}`,'筋トレのことば',hint)),
   ...[
-    ['bonus','筋トレと同じ日の食事を記録すると…'], ['already','食事ボーナス反映後に食事を追加すると…'],
-    ['first','食事だけを記録する日があると…'], ['additional','食事だけの日に、もうひとつ残すと…'],
+    ['first','その日の最初の食事を記録すると…'], ['additional','同じ日にもうひとつ食事を記録すると…'],
   ].map(([id,hint])=>entry(`meal.${id}`,'食事のことば',hint)),
   entry('best.weight','小さな節目','同じ種目で重量の自己ベストを更新すると…'),
   entry('best.volume','小さな節目','回数や秒数×セット数の自己ベストを更新すると…'),
@@ -56,9 +55,10 @@ export const SPEECH_CATALOG = Object.freeze([
   entry('insight.total','気づきのことば','同じ種目の合計実施回数が節目に届くと…'),
   entry('insight.weekday','気づきのことば','同じ曜日の記録が3週分になると…'),
   entry('insight.trend','気づきのことば','最近よく鍛える部位があると…'),
-  entry('forecast.near','変化の予告','体形の次の段階が近づくと…'),
-  entry('forecast.almost','変化の予告','体形の次の段階が、すぐそこになると…'),
   ...RARE_LINES.map((line,i)=>({...entry(`rare.${i+1}`,'ときどきのことば','筋トレを記録したとき、たまに聞けることば。'),line})),
+  // 取得済みの本文・話者・日付を旧バックアップから読み返すためのID。
+  ...['workout.capped', 'meal.bonus', 'meal.already', 'forecast.near', 'forecast.almost']
+    .map(id => entry(id, '当時のことば', '')),
 ]);
 export function selectRareReaction(random = Math.random, heard = []) {
   const roll = random();

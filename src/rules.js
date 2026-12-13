@@ -1,12 +1,5 @@
 import { ADDITIONAL_EXERCISES } from './additional-exercises.js';
 
-// ゲーム内の仮設定。実際の運動効果・栄養必要量の推定値ではありません。
-// 総合レベルは8部位を横断する短期報酬として100XP固定を維持する。
-// 1部位66XP/日（基本上限60＋食事10%）なら607実施日で最大体形。
-// 運動頻度の推奨ではなくゲームの調整値。レベルの計算は変更しない。
-const SHAPE_XP_MAX = 40000;
-const SHAPE_EXPONENT = .6;
-export const RULES = Object.freeze({ version: 4, partXP: 30, partXPStep: 5, totalXP: 100, dailyCap: 60, primaryXP: 10, secondaryXP: 5, mealBonus: 1.1, graceDays: 7, conditionLoss: 2, conditionRecovery: 10, minCondition: 70, shapeXPMax: SHAPE_XP_MAX, shapeExponent: SHAPE_EXPONENT, shapeXPAnchors: Object.freeze([1, 250, 500, 750, 999].map(shape => SHAPE_XP_MAX * ((shape - 1) / 998) ** (1 / SHAPE_EXPONENT))) });
 export const PARTS = [
   { id: 'chest', name: '胸', icon: 'chest' }, { id: 'back', name: '背中', icon: 'back' },
   { id: 'shoulders', name: '肩', icon: 'shoulders' }, { id: 'arms', name: '腕', icon: 'arms' },

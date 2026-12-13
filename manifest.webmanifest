@@ -2,7 +2,7 @@
   "id": "./",
   "name": "BODYARC — 続けた日が、弧になる。",
   "short_name": "BODYARC",
-  "description": "体重・食事・筋トレを記録して、続けた日を振り返るダイエット日誌。記録に合わせて相棒も育ちます。",
+  "description": "体重・食事・筋トレのどれかひとつで、続けた日を振り返れるダイエット日誌。",
   "lang": "ja",
   "start_url": "./#home",
   "scope": "./",

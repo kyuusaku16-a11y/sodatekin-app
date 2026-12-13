@@ -446,6 +446,6 @@ export function portionPreview(foods, selects, enteredKcal = '') {
 }
 
 // Deleting a meal changes intake totals and which days count as continued; avoid workout words here.
-export function mealDeleteNote(recordsOnly = false) {
-  return 'この食事を削除し、その日の摂取カロリーと「続いた日」の数え方も直します。' + (recordsOnly ? '' : '相棒の成長も記録に合わせて計算し直します。') + '削除直後は取り消せます。';
+export function mealDeleteNote() {
+  return 'この食事を削除し、その日の摂取カロリーと「続いた日」の数え方も直します。削除直後は取り消せます。';
 }

@@ -82,8 +82,6 @@ const companions = {
     }
   ]
 };
-const stages = ["はじめ","少し成長","成長中","たくましく","最大"];
-
 const scenes = {
   female: [
     ['窓辺のウォームアップ', 'warmup'], ['朝のコーヒー', 'coffee'],

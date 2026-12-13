@@ -13,23 +13,6 @@ const kcalText = n => new Intl.NumberFormat('ja-JP',{maximumFractionDigits:0}).f
 const plain = (name, amount = '') => ({ id:id(), ...foodValues({name,amount}) });
 const railPositions = new Map();
 
-// Suggestions are offered as drafts. They never create saved foods or meal sets by themselves.
-const suggestions = {
-  toast: ['トーストと卵', 'bread', 'egg'],
-  onigiri: ['おにぎりとみそ汁', 'rice', 'mext-17050'],
-  yogurt: ['ヨーグルトと牛乳', 'yogurt', 'milk'],
-  salmon: ['焼き鮭とごはん', 'salmon', 'white-rice'],
-  soba: ['そばとゆで卵', 'soba', 'boiled-egg'],
-  tofu: ['冷ややっこ', 'silken-tofu'],
-  cheese: ['チーズと豆乳', 'cheese', 'soy-milk'],
-};
-const suggestedMenus = {
-  breakfast: ['toast', 'yogurt', 'onigiri'],
-  lunch: ['onigiri', 'salmon', 'soba', 'toast'],
-  dinner: ['salmon', 'tofu', 'soba', 'onigiri'],
-  snack: ['yogurt', 'cheese', 'toast'],
-};
-
 function foodOptions(state, slot) {
   const foods = new Map(state.foods.map(food => [food.id, food]));
   const recent = reusableMeals(state.meals, today(), slot)
@@ -37,22 +20,16 @@ function foodOptions(state, slot) {
       key: 'day-' + group.date, name: group.meals.map(food => food.name).join('・'),
       items: group.meals.map(food => ({base: {...food, id: food.foodId}, portions: food.portions ?? 1})),
     }));
-  const saved = state.mealSets.filter(set => slot === 'breakfast' || set.id !== 'breakfast').map(set => {
-    const example = set.id === BREAKFAST.id && set.name === BREAKFAST.name &&
-      set.foodIds.join('/') === BREAKFAST.foodIds.join('/') && (set.portions || []).every(value => value === 1);
-    const items = set.foodIds.map((id, i) => ({base: foods.get(id), portions: set.portions?.[i] ?? 1}));
-    const name = example ? items.map(item => item.base?.name.split('（')[0]).join('・') : set.name;
-    return {key:'set-' + set.id, name, example, items};
-  });
-  const examples = suggestedMenus[slot].map(key => {
-    const [name, ...ids] = suggestions[key];
-    return {key: 'suggestion-' + key, name, items: ids.map(id => ({base: foods.get(id), portions: 1}))};
-  });
-  return [...recent, ...saved, ...examples].filter(option => option.items.every(item => item.base));
-}
-// Before the user has any own meals or sets, the shelf only holds examples; do not call them "いつもの".
-export function shelfTitle(options) {
-  return options.some(option => !option.example && !option.key.startsWith('suggestion-')) ? 'いつもの食事' : '組み合わせの例';
+  const saved = state.mealSets.filter(set => {
+    if (set.id !== BREAKFAST.id) return true;
+    const starter = set.name === BREAKFAST.name && set.foodIds.join('/') === BREAKFAST.foodIds.join('/') &&
+      (set.portions || []).every(portion => portion === 1);
+    return slot === 'breakfast' && !starter;
+  }).map(set => ({
+    key: 'set-' + set.id, name: set.name,
+    items: set.foodIds.map((id, i) => ({base: foods.get(id), portions: set.portions?.[i] ?? 1})),
+  }));
+  return [...recent, ...saved].filter(option => option.items.length && option.items.every(item => item.base));
 }
 function rail(key, options, label) {
   return '<div class="entry-rail" role="group" aria-label="'+esc(label)+'" data-rail="'+esc(key)+'">' +
@@ -169,7 +146,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     const cards = options.map(option => ({...option, detail:option.items.length === 1 ? summary(option.items[0]) : option.items.length+'品', chosen:current.rows.some(row => row.source === option.key)}));
     const previous = previousMeal(state.meals,today(),slot);
     const standard = slot === 'breakfast' && !state.meals.some(meal => meal.date === today() && meal.mealSlot === slot)
-      ? options.find(option => option.key === 'set-breakfast' && !option.example) : null;
+      ? options.find(option => option.key === 'set-breakfast') : null;
     let repeat = '';
     if (previous || standard) {
       const name = previous ? labelDate(previous.date)+'の'+mealSlotLabel(slot) : standard.name;
@@ -189,7 +166,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
       '<div id="entry-results"></div><div id="entry-rows">'+current.rows.map(rowHtml).join('')+'</div>'+
       '<div class="entry-commit"><p id="entry-pending" class="field-help" hidden></p><p id="entry-total" class="field-help" hidden></p><button type="button" id="entry-save" class="button button-primary"></button></div>'+
       repeat+
-      (cards.length ? '<div class="entry-shelf"><div class="entry-rule"><h2>'+shelfTitle(cards)+'</h2>'+journalRule+'</div>'+rail('food-'+slot,cards,shelfTitle(cards))+'</div>' : '')+
+      (cards.length ? '<div class="entry-shelf"><div class="entry-rule"><h2>いつもの食事</h2>'+journalRule+'</div>'+rail('food-'+slot,cards,'いつもの食事')+'</div>' : '')+
       '</div>';
   }
 

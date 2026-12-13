@@ -3,10 +3,7 @@
   flex-direction: column;
   align-items: stretch;
 }
-.view-home .diet-home .partner-copy { min-height: 0; }
-.view-home .diet-home .partner-speech:only-child { grid-column: 1 / -1; }
 /* Keep the portrait stable while the artwork loads. */
-.view-home .diet-home .partner-scene { min-height:calc(var(--hero-body-height) + 22px); }
 .journal-heading {
   max-width:1080px; margin:0 auto 16px; padding-bottom:14px;
 }
@@ -84,7 +81,7 @@
 .weight-confirmation .text-button { min-height:44px; }
 .home-history-links { display:flex; justify-content:flex-end; gap:14px; }
 .home-history-links .text-button { min-height:44px; }
-@media (max-width:760px) { .home-history-links .log-history { display:none; } }
+@media (max-width:760px) { .home-history-links .log-history, .home-log-heading a[href="#journey"] { display:none; } }
 .home-record-result:empty { display:none; }
 .home-log-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
 .home-log-heading h2 { margin:0; font-size:calc(24 * var(--type-unit)); font-weight:650; }
@@ -120,7 +117,7 @@
 .manager-reply { display:flex; align-items:center; gap:8px; margin-top:3px; color:var(--text); font-size:calc(13 * var(--type-unit)); line-height:1.55; }
 .manager-reply > img { display:block; flex:none; width:auto; height:80px; object-fit:contain; }
 .manager-reply > span { min-width:0; }
-.toast .manager-reply > img, .set-growth .manager-reply > img, .record-help-topics .manager-reply > img { height:58px; }
+.toast .manager-reply > img, .record-help-topics .manager-reply > img { height:58px; }
 @media (max-width:480px) {
   .toast:has(.manager-reply) { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 8px; width:min(420px, calc(100vw - 24px)); }
   .toast:has(.manager-reply) > span { grid-area:1 / 1 / 2 / 3; min-width:0; }
@@ -139,7 +136,7 @@
 .sakura-guide { margin:16px 0 0; }
 .sakura-guide dt { margin-top:12px; font-weight:700; }
 .sakura-guide dd { margin:3px 0 0; line-height:1.65; }
-.journey-partner-records, .view-journey > .body-status { margin-bottom: 16px; }
+.journey-partner-records { margin-bottom: 16px; }
 .workout-modes { display:inline-flex; max-width:100%; padding:3px; gap:2px; margin-bottom:16px; border-radius:12px; background:var(--accent-soft); }
 .workout-modes button { min-height:44px; padding:6px 16px; border-radius:9px; background:transparent; color:var(--text-muted); font-weight:650; }
 .workout-modes button[aria-pressed=true] { background:var(--accent); color:var(--accent-ink); }
@@ -250,7 +247,6 @@
 }
 
 /* 育った部位の名前（太もも・ふくらはぎ）を途中で折り返さない */
-.growth-focus-part strong { white-space:nowrap; }
 
 .calorie-estimates { display: grid; gap: 4px; margin: 12px 0; }
 .calorie-estimates > div { display: flex; justify-content: space-between; gap: 12px; }
@@ -273,23 +269,12 @@
 }
 .calorie-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 
-
-.partner-scene[data-spirit="good"], .partner-scene[data-spirit="great"] {
-  outline: 2px solid var(--accent-soft);
-  outline-offset: -2px;
-}
-.partner-scene[data-spirit="great"] { box-shadow: 0 0 12px var(--accent-soft); }
-
 .recent-exercises { margin: 14px 0; }
 .recent-exercises h2 { margin-bottom: 6px; font-size: calc(15 * var(--type-unit)); }
 .recent-exercises > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .recent-exercises button { max-width: 100%; overflow-wrap: anywhere; }
 .exercise-toggle { scroll-margin-top: 64px; }
 .photo-trial { padding: 2px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: calc(10 * var(--type-unit)); }
-.receipt-xp { color: var(--text); font-size: calc(13 * var(--type-unit)); font-weight: 650; }
-
-.view-home .hero-panel .partner-copy { display:block; align-content:center; }
-.partner-growth-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; padding:8px 16px; }
 
 /* Keep recording controls quieter than the primary save action. */
 .studio-heading {
@@ -301,34 +286,12 @@
 }
 .studio-heading time { order:2; color:var(--text-muted); }
 .studio-heading h1 { letter-spacing:.08em; }
-.view-home .hero-panel .partner-settings { min-height:44px; margin-inline-start:auto; font-size:calc(13 * var(--type-unit)); }
-.view-home .hero-panel h2.partner-name { display:flex; align-items:center; margin:0; }
-.view-home .hero-panel { border-color:var(--lounge-rule); border-radius:16px; }
-.view-home .hero-panel :is(.partner-heading,.partner-copy,.partner-growth-tools) { background:var(--surface); }
-.view-home .hero-panel .partner-heading { border-bottom:1px solid var(--lounge-rule); }
-.view-home .hero-panel .partner-name { font-weight:600; }
-.view-home .hero-panel :is(.partner-copy,.partner-growth-tools) { border-top:1px solid var(--lounge-rule); }
-.view-home .hero-panel .partner-speech { background:transparent; }
-.view-home .hero-panel .partner-speech::before { display:none; }
-.view-home .hero-panel .pose-growth-toggle { color:var(--brass); }
-@media (max-width:760px) {
-  .view-home .diet-home .hero-panel { --hero-body-height:clamp(158px,27svh,238px); }
-  .view-home .hero-panel .partner-copy { border-top:0; border-bottom:1px solid var(--lounge-rule); }
-  .view-home .hero-panel .partner-speech { padding-inline:0; font-size:calc(13 * var(--type-unit)); }
-}
-@media (min-width:761px) {
-  .view-home .hero-panel { grid-template-columns:minmax(0,1fr); }
-  .view-home .hero-panel .partner-heading { grid-column:1 / -1; }
-  .view-home .hero-panel .partner-scene { grid-area:2 / 1 / 3 / -1; }
-  .partner-growth-tools { grid-area:3 / 1; }
-}
 @media (min-width:1000px) {
   .view-home .diet-home {
     display:grid; grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);
     align-items:start; gap:14px 24px;
   }
   .view-home .diet-home > .home-today { grid-column:1; grid-row:1; }
-  .view-home .diet-home > .partner-panel { grid-column:2; grid-row:1 / span 3; --hero-body-height:clamp(260px,34vh,400px); }
   .view-home .diet-home > :is(.home-record-result,.install-advice) { grid-column:1; }
 }
 @media (max-width:760px) {

@@ -59,12 +59,13 @@ export function sakuraHomeLine(checks, { first, resting }) {
 }
 
 // 今日の記録がまだ無いときの一言。しばらく空いた人には日数を数えず「おかえり」だけ伝える。
-export function emptyTodayMessage({ returning = false } = {}) {
+export function emptyTodayMessage({ returning = false, withSakura = false } = {}) {
   const lead = returning ? 'おかえりなさい。体重だけ、食事ひとつだけでも、今日は「続いた日」になります。' : '体重・食事・筋トレのどれか1つで、今日は「続いた日」になります。';
   // カードの中にも入口を置く。初めての人が下のバーを探さずに最初の1件を残せるようにする。
   const starts = [['data-action="weight-entry" data-id="weight" aria-haspopup="dialog"', '体重'], ['data-action="tab" data-id="food"', '食事'], ['data-action="tab" data-id="workout"', '筋トレ']]
     .map(([attrs, label], i) => `<button type="button" class="button ${i === 0 ? 'button-primary' : 'button-light'}" ${attrs}>${label}を記録</button>`).join(''); // 主役のダイエットに合わせ、いちばん手軽な体重を主ボタンにする
-  return `<p class="daily-empty">${lead}</p><div class="daily-starts">${starts}</div>`;
+  const welcome = returning && withSakura ? sakuraMessage(lead) : `<p class="daily-empty">${lead}</p>`;
+  return `${welcome}<div class="daily-starts">${starts}</div>`;
 }
 
 export function homeReadings(days) {
