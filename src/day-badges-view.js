@@ -19,23 +19,21 @@ export function dayRecordWords(days, inAward = false) {
   if (!entry) return '';
   const wordsId = inAward ? ' id="day-award-words"' : '';
   const creditId = inAward ? ' id="day-award-credit"' : '';
-  const words = entry.quoted
-    ? `<blockquote cite="${entry.url}"${wordsId}><span>${entry.text}</span></blockquote>`
-    : `<p class="day-words-text"${wordsId}>${entry.text}</p>`;
-  const link = entry.url ? `<a href="${entry.url}" target="_blank" rel="noopener noreferrer">${entry.source} <span aria-hidden="true">↗</span></a>` : '';
+  const words = `<blockquote cite="${entry.url}"${wordsId}><span>${entry.text}</span></blockquote>`;
+  const link = `<a href="${entry.url}" target="_blank" rel="noopener noreferrer">${entry.source} <span aria-hidden="true">↗</span></a>`;
   const reading = entry.reading
     ? `<a class="day-words-reading" href="${entry.reading.url}" target="_blank" rel="noopener noreferrer">関連記事 · ${entry.reading.source} <span aria-hidden="true">↗</span></a>`
     : '';
   if (inAward) return `<figure class="day-quote">${words}
-    <figcaption><span${creditId}>${entry.author}</span>${link}${reading}</figcaption></figure>`;
+    <figcaption><span${creditId}>${entry.credit}</span>${link}${reading}</figcaption></figure>`;
 
-  const author = `<span class="record-words-author">${entry.author}</span>`;
+  const author = `<span class="record-words-author">${entry.credit}</span>`;
   let credit = author;
   if (reading) {
     credit = `<details class="record-words-sources"><summary>${author}<span>出典・関連記事</span></summary>
       <div><a href="${entry.url}" target="_blank" rel="noopener noreferrer">出典 · ${entry.source} <span aria-hidden="true">↗</span></a>${reading}</div></details>`;
-  } else if (entry.url) {
-    credit += `<a href="${entry.url}" target="_blank" rel="noopener noreferrer" aria-label="出典 · ${entry.source}" title="${entry.source}">出典 <span aria-hidden="true">↗</span></a>`;
+  } else {
+    credit += `<a href="${entry.url}" target="_blank" rel="noopener noreferrer" aria-label="出典 · ${entry.source}" title="${entry.source}">${entry.work ?? '出典'} <span aria-hidden="true">↗</span></a>`;
   }
   return `<figure class="record-day-words">${words}
     <button class="record-share-open" type="button" data-action="share-day" data-id="${days}" aria-haspopup="dialog" aria-label="通算${days}日目の記録をシェア">${icon('share')}</button>

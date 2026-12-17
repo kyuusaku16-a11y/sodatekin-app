@@ -1,12 +1,15 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v0148-20261214-part-type';
+const CACHE = 'sodatekin-app-v0148-20261218-gym-cards';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
   './src/meal-dock.js', './src/meal-entry.js', './src/meal-entry.css',
   './src/menu-view.js',
-  './src/daily-words.js', './src/day-badges.js', './src/day-badges-view.js', './src/day-share.js', './src/day-badges.css',
+  './src/daily-words.js', './src/day-badges.js', './src/day-badges-view.js', './src/day-share.js', './src/day-card.js', './src/day-badges.css',
   './src/assets/share/x-logo.svg', './src/assets/share/line-round.png',
+  './src/assets/share/gym-window.jpg', './src/assets/share/gym-rings.jpg', './src/assets/share/gym-band.jpg',
+  './src/assets/share/gym-studio.jpg', './src/assets/share/gym-red-floor.jpg', './src/assets/share/gym-plates.jpg',
+  './src/assets/share/gym-light.jpg',
   './src/workout-routines.js', './src/workout-routines-view.js', './src/workout-routines.css',
   './src/assets/character/manager.webp', './src/weight-chart.js', './src/weight-entry-view.js', './src/spirit.js', './src/calorie-target.js', './src/calorie-view.js', './src/home-view.js', './src/today-log.js', './src/home-diet.css', './src/mobile.css', './src/weights.js', './src/diet-summary.js',
   './src/training-notebook.js', './src/training-notebook-view.js', './src/training-notebook.css',

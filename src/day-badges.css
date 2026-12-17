@@ -106,7 +106,7 @@
   margin: 0;
   padding: 18px 0 8px;
 }
-.day-quote blockquote, .day-quote .day-words-text {
+.day-quote blockquote {
   margin: 0;
   padding-inline: var(--card-inset);
   font-family: var(--mincho);
@@ -170,9 +170,13 @@
   border-inline-start: 2px solid var(--medal-rim);
 }
 .home-today .record-day-words { margin-block: 8px 4px; }
-.record-day-words > :is(blockquote, .day-words-text) {
+.record-day-words > blockquote {
   grid-area: 1 / 1;
   margin: 0;
+  text-wrap: balance;
+  line-break: strict;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
   font-family: var(--mincho);
   font-size: calc(14 * var(--type-unit));
   line-height: 1.65;
@@ -194,7 +198,7 @@
   color: var(--accent);
   text-underline-offset: 3px;
 }
-.record-day-words a { gap: .25em; min-width: 44px; overflow-wrap: anywhere; }
+.record-day-words a { gap: .25em; min-width: 44px; overflow-wrap: anywhere; text-wrap: balance; word-break: auto-phrase; }
 .record-words-author { color: var(--text-muted); }
 .record-words-sources { min-width: 0; }
 .record-words-sources summary { cursor: pointer; flex-wrap: wrap; column-gap: 10px; }
@@ -219,62 +223,57 @@
 .record-share-open .icon { width: 18px; height: 18px; }
 .day-quote .day-words-reading { flex-basis: 100%; }
 
-.badge-image-actions .icon { width: 18px; height: 18px; flex: none; }
 #day-share {
-  width: min(386px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
+  width: min(386px, calc(100vw - 32px));
   max-height: calc(100dvh - 28px);
-  padding: 0 20px 18px;
-  border-radius: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
   overflow: auto;
   overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--surface);
 }
 #day-share [hidden] { display: none; }
-.badge-share-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 8px;
-}
-.badge-share-heading h2 { font-size: calc(18 * var(--type-unit)); }
-.badge-share-heading .day-award-close { position: static; flex: none; }
+#day-share .day-award-close { right: 3px; top: 3px; color: var(--text); }
+#day-share .day-award-close:hover { background: color-mix(in srgb, var(--surface) 50%, transparent); }
 .badge-share-preview {
-  width: min(100%, clamp(164px, 42dvh, 300px));
   aspect-ratio: 1;
-  margin-inline: auto;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--calendar-recorded);
+  background: var(--scale-glow);
 }
 .badge-share-preview img { display: block; width: 100%; height: auto; }
-.badge-share-milestone .badge-share-preview { width: min(100%, 55dvh); }
-.badge-share-preview span { padding: 12px; text-align: center; color: var(--text-muted); }
-.badge-image-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px; }
-.badge-image-actions .button { flex: 1 1 auto; }
-.badge-text-actions { margin: 0; padding: 0; min-width: 0; border: 0; }
-.badge-text-actions legend { padding: 0; color: var(--text-muted); font-size: calc(12 * var(--type-unit)); font-weight: 600; }
-.badge-text-actions > div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.badge-text-actions a, .badge-text-actions button {
-  min-height: 44px;
+.badge-share-preview span { padding: 24px; white-space: pre-line; }
+.badge-share-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 3% 16px;
+}
+.badge-share-actions :is(a, button) {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
   min-width: 44px;
-  background: transparent;
-  display: inline-flex;
-  flex-direction: column;
-  gap: 6px;
+  padding: 0;
+  border-radius: 10px;
+}
+#day-share [aria-expanded="true"] .share-tool-mark { background: var(--pressed); color: var(--accent-ink); }
+#day-share-options { margin: 0 6% 12px; }
+#day-share-options > * {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
   align-items: center;
-  justify-content: center;
-  flex: 1 1 0;
-  padding: 6px 2px;
-  color: var(--text);
-  border-radius: 8px;
-  font-size: calc(14 * var(--type-unit));
-  font-weight: 650;
+  gap: 12px;
+  border-radius: 10px;
+  color: inherit;
   text-decoration: none;
 }
+#day-share-options .icon { width: 20px; height: 20px; }
+#day-share .badge-share-status:not(:empty) { margin: 0 7% 16px; font-size: calc(14 * var(--type-unit)); }
+#day-share .badge-share-copy { width: 86%; min-height: 88px; margin: 0 7% 16px; }
 .share-x-mark, .share-tool-mark {
   display: grid;
   place-items: center;
@@ -285,6 +284,5 @@
 .share-x-mark { background: var(--share-x-bg); }
 .share-tool-mark { background: var(--accent-soft); color: var(--accent); }
 .share-tool-mark .icon { width: 20px; height: 20px; }
-:is(.day-award-sharing, .badge-text-actions) :is(a,button):hover { background: var(--accent-soft); }
-.badge-share-status:not(:empty) { margin: 8px 0 0; font-size: calc(13 * var(--type-unit)); }
-.badge-share-copy { width: 100%; min-height: 88px; margin-top: 8px; }
+.day-award-sharing :is(a,button):hover { background: var(--accent-soft); }
+#day-share :is(.badge-share-actions, #day-share-options) :is(a,button):hover { background: var(--bg); }
