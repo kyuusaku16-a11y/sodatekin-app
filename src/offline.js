@@ -27,7 +27,23 @@ function waitForInstall(worker) {
     check();
   });
 }
-async function trackInstallation(reg) {
+async function checkShell(worker, repair = false) {
+  if (!worker?.postMessage) return true;
+  return new Promise(resolve => {
+    const {port1, port2} = new MessageChannel();
+    function finish(ready) {
+      clearTimeout(timeout);
+      port1.close();
+      resolve(ready);
+    }
+    const timeout = setTimeout(() => finish(false), repair ? 60000 : 5000);
+    port1.onmessage = event => finish(event.data?.ready === true);
+    try { worker.postMessage({type:'CHECK_SHELL', repair}, [port2]); }
+    catch { finish(false); }
+  });
+}
+
+async function trackInstallation(reg, repair = false) {
   if (registration !== reg) {
     registration = reg;
     reg.addEventListener('updatefound', () => {
@@ -36,7 +52,10 @@ async function trackInstallation(reg) {
   }
   const worker = reg.installing;
   if (reg.active || reg.waiting) {
-    status = 'ready';
+    const active = reg.active || reg.waiting;
+    const ready = await checkShell(active, repair && !reg.waiting);
+    if (registration !== reg || active !== (reg.active || reg.waiting)) return;
+    status = ready ? 'ready' : 'missing';
     worker?.addEventListener('statechange', () => onChange());
   } else if (worker) {
     status = 'loading'; onChange();
@@ -49,10 +68,11 @@ async function trackInstallation(reg) {
 }
 export async function enableOffline() {
   if (!available || status === 'loading') return;
+  const repair = status === 'missing';
   status = 'loading'; onChange();
   try {
     const reg = await navigator.serviceWorker.register('./sw.js', { scope:'./', updateViaCache:'none' });
-    await trackInstallation(reg);
+    await trackInstallation(reg, repair);
   } catch { status = 'error'; onChange(); }
 }
 export function updateOffline() {
@@ -62,8 +82,11 @@ export function updateOffline() {
 }
 export async function checkOfflineUpdate() {
   if (!registration) return false;
-  await registration.update();
-  onChange();
+  try {
+    if (navigator.onLine === false) throw new Error('オフラインです。');
+    await registration.update();
+  }
+  finally { await trackInstallation(registration); }
   return !!(registration.waiting || registration.installing);
 }
 export async function installApp() {

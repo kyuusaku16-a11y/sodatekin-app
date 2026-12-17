@@ -1,5 +1,23 @@
 /* These layouts use BODYARC's type scale, journal rule, palette and existing controls. */
 .entry-composer, .entry-shelf { min-width:0 }
+.entry-composer .meal-recent { margin:4px 0 14px; padding-inline:8px; background:var(--bg) }
+.entry-composer .meal-recent-row { gap:6px }
+.entry-composer .meal-recent:has(+ .entry-again:not([hidden])) { margin-bottom:0 }
+.entry-again { min-height:44px; color:var(--text-muted); padding-inline:0 }
+.entry-composer .meal-recent-row small { font-size:calc(12 * var(--type-unit)); text-wrap:pretty }
+.meal-shortcuts {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+  margin-top:8px; padding-top:8px; border-top:1px solid var(--line); container:shortcuts / inline-size;
+}
+.meal-shortcuts .button {
+  display:flex; flex-direction:column; justify-content:center; gap:6px; padding:8px 0;
+  border:0; background:transparent; color:var(--text); font-size:calc(13 * var(--type-unit)); font-weight:550;
+}
+.meal-shortcuts .button .icon { width:25px; height:25px; stroke-width:1.65 }
+.meal-shortcuts .button:active { background:var(--accent-soft) }
+@container shortcuts (max-width:15rem) {
+  .meal-shortcuts .button { grid-column:span 2; white-space:normal; }
+}
 .entry-draft-date .field { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; justify-content:space-between; margin-bottom:8px; }
 .entry-draft-date .field input { width:auto; max-width:100%; margin:0; }
 .entry-composer { margin-top:10px }
@@ -49,7 +67,22 @@
 #entry-detail-form #entry-nutrition { padding:8px 12px; margin:12px 0; border-radius:9px; background:var(--bg) }
 #entry-detail-form .field input { min-height:44px }
 @media (max-width:760px) {
-  .view-food .meal-entry { border:0; border-radius:var(--radius) }
+  .view-food :is(.meal-entry,.food-summary) { border:0; border-radius:var(--radius); box-shadow:var(--card-shadow) }
+  .view-food .food-summary { margin-top:14px; padding-block:8px 12px }
+  .food-summary-heading { flex-wrap:wrap; gap:0 6px }
+  .food-summary-heading h2 { margin:0 }
+  .food-summary-heading .record-help { padding-inline:0; min-height:44px }
+  .food-summary { container:nutrition / inline-size }
+  .food-summary > .nutrient-grid { margin-top:4px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 6px }
+  .food-summary > .nutrient-grid > div:first-child:nth-last-child(4) {
+    grid-column:1/-1; display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap;
+    padding-bottom:8px; border-bottom:1px solid var(--line);
+  }
+  .food-summary > .nutrient-grid > div:first-child:nth-last-child(4) dd { font-size:calc(23 * var(--type-unit)) }
+  @container nutrition (max-width:15rem) {
+    .food-summary > .nutrient-grid { grid-template-columns:1fr }
+    .food-summary > .nutrient-grid > div { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap }
+  }
   .view-food .meal-entry-body { padding:15px clamp(12px,3.8vw,20px) 8px }
   .view-food .meal-slots { padding-inline:4px }
   .view-food .meal-slots button { min-height:48px; border-width:2px; gap:0 }
@@ -74,25 +107,21 @@
 #entry-repeat summary::-webkit-details-marker { display:none }
 #entry-repeat details[open] summary::after { transform:rotate(180deg) }
 #entry-repeat p { margin:0 0 8px; color:var(--text-muted); font-size:calc(14 * var(--type-unit)) }
-#entry-repeat .button { width:100%; min-height:48px }
+.entry-repeat-actions { display:flex; flex-wrap:wrap; gap:8px; }
+#entry-repeat .button { flex:1 0 auto; max-width:100%; min-height:48px; padding-inline:10px }
 #entry-repeat summary span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
 #entry-repeat summary small { flex:none }
 #entry-repeat .button { font-size:calc(16 * var(--type-unit)) }
 
 @media (max-width: 760px) {
   html.has-meal-dock {
-    --mobile-bottom-space: calc(var(--mobile-nav-height, 106px) + 16px);
+    --mobile-nav-fallback: 106px;
     --timer-bottom: var(--mobile-bottom-space);
     scroll-padding-bottom: var(--mobile-bottom-space);
   }
   .has-meal-dock .sidebar {
-    inset: auto 0 0;
-    padding: 0 max(var(--nav-gutter), env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(var(--nav-gutter), env(safe-area-inset-left));
-    border: 1px solid var(--line);
-    border-bottom: 0;
-    border-radius: 18px 18px 0 0;
-    background: var(--surface);
-    box-shadow: 0 -2px 12px color-mix(in srgb, var(--shadow-ink) 5%, transparent);
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
   }
   .sidebar .meal-slots {
     padding-inline: 3px;
@@ -114,6 +143,9 @@
   .sidebar .meal-slots strong { font-size: calc(15 * var(--type-unit)); font-weight: 550; }
   .sidebar .meal-slots small { font-size: calc(11 * var(--type-unit)); }
   .sidebar .meal-slots .empty-slot-count { display: none; }
+  @container app-nav (max-width: 17rem) {
+    .sidebar .meal-slots small { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  }
   .sidebar .meal-slots button[aria-pressed=true] { color: var(--text); }
   .sidebar .meal-slots button[aria-pressed=true] strong { font-weight: 700; }
   .sidebar .meal-slots button[aria-pressed=true]::after {
@@ -135,7 +167,6 @@
     from { transform: translateX(var(--meal-underline-from)); }
     to { transform: translateX(0); }
   }
-  .has-meal-dock .sidebar .navigation { padding-block: 4px 0; }
   .has-meal-dock body:not(.has-rest-timer) .toast { bottom: var(--mobile-bottom-space); }
   .has-meal-dock:has(.has-rest-timer) { scroll-padding-bottom: var(--timer-clearance); }
   html.meal-dock-typing {

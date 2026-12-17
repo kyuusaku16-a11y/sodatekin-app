@@ -3,13 +3,13 @@ const dateText = date => `${Number(date.slice(0, 4))}年${Number(date.slice(5, 7
 const number = value => value.toLocaleString('ja-JP');
 
 export function notebookOnBench(page, reading = false) {
-  return `<button type="button" class="notebook-on-bench${reading ? ' is-reading' : ''}" data-action="notebook" data-id="${page.exercise.id}" aria-label="ふたりの練習ノートを開く。${esc(page.exercise.name)}のページ"><span class="notebook-prop" aria-hidden="true"><i class="notebook-cover"></i><i class="notebook-seat"></i></span><span class="notebook-tag">練習ノート</span></button>`;
+  return `<button type="button" class="notebook-on-bench${reading ? ' is-reading' : ''}" data-action="notebook" data-id="${page.exercise.id}" aria-label="種目別の記録を開く。${esc(page.exercise.name)}のページ"><span class="notebook-prop" aria-hidden="true"><i class="notebook-cover"></i><i class="notebook-seat"></i></span><span class="notebook-tag">練習ノート</span></button>`;
 }
 
 export function notebookShelf(pages) {
   return pages.length
-    ? `<button type="button" class="notebook-shelf" data-action="notebook"><strong>ふたりの練習ノート</strong><span>${pages.length}種目のページを開く ›</span></button>`
-    : '<p class="notebook-hint">最初の筋トレを記録すると、庭にふたりの練習ノートが届きます。</p>';
+    ? `<button type="button" class="notebook-shelf" data-action="notebook"><strong>種目別の記録</strong><span>${pages.length}種目のページを開く ›</span></button>`
+    : '<p class="notebook-hint">最初の筋トレを記録すると、種目ごとに前回までの記録を見られます。</p>';
 }
 
 function notebookEntry(label, row, exercise) {

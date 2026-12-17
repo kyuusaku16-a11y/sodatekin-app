@@ -48,6 +48,14 @@
 .weekly-digest-facts .icon { width:17px; height:17px; flex:none; }
 .weekly-digest .part-bar { font-size:calc(14 * var(--type-unit)); grid-template-columns:minmax(4em,max-content) minmax(0,1fr) max-content; }
 .weekly-digest-empty { margin-top:12px; text-align:center; color:var(--text-muted); }
+.part-breakdown summary { min-height:44px; align-content:center; cursor:pointer; font-size:calc(14 * var(--type-unit)); }
+.part-breakdown dl > div, .part-breakdown dd > div {
+  display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px;
+}
+.part-breakdown dl > div { padding:8px 0; border-top:1px solid var(--line); font-size:calc(14 * var(--type-unit)); }
+.part-breakdown dt { font-weight:600; }
+.part-breakdown dd { flex:1 1 13em; margin:0; }
+.part-breakdown time { color:var(--text-muted); }
 .weekly-details h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
 .weekly-details h4 small { color:var(--text-muted); font-weight:500; }
 .weekly-goal { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:4px 12px; margin-top:12px; font-size:calc(12 * var(--type-unit)); }

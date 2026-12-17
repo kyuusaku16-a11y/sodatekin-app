@@ -20,7 +20,7 @@
 .view-home .home-support .record-receipt { margin:0; }
 .view-home .home-support .food-strip { display:grid; grid-template-columns:40px minmax(0,1fr) auto; margin:0; padding:12px; }
 .view-home .hero-home>.workout-drafts { margin:0; }
-.view-home .home-today { max-width:1080px; margin:12px auto 0; border-top:1px solid var(--line); }
+.view-home .home-today { max-width:1080px; margin:12px auto 0; padding-top:8px; }
 @media(max-width:760px) {
   .view-home .hero-home { gap:12px; }
   .view-home .home-support { grid-template-columns:minmax(0,1fr); gap:12px; }

@@ -1,5 +1,5 @@
 import { icon } from './character.js';
-import { pageTitle } from './home-view.js';
+import { pageTitle, journalRule } from './home-view.js';
 
 function menuEntry(action, title, glyph, detail) {
   return `<button type="button" class="menu-row" data-action="${action}" aria-haspopup="dialog"
@@ -19,12 +19,12 @@ export function menuPage({ settings, days, target, paused, storageError }) {
   return `<header class="menu-heading">${pageTitle('メニュー')}
     <button type="button" class="menu-guide" data-action="sakura-guide" aria-haspopup="dialog">${icon('guide')}${guide}</button>
     </header><div class="app-menu">
-    <section aria-labelledby="menu-review-title"><h2 id="menu-review-title" class="sr-only">記録を振り返る</h2><div class="menu-list">
+    <section aria-labelledby="menu-review-title"><h2 id="menu-review-title" class="menu-group-title">記録を振り返る${journalRule}</h2><div class="menu-list">
       ${menuEntry('history', '記録の履歴', 'history', '検索・編集')}
       ${menuEntry('my-badges', 'マイバッジ', 'star', days ? `通算${days}日` : '続いた日の節目')}
       ${menuEntry('keepsakes', '記録のアルバム', 'landscape', '原画・これまでのことば')}
     </div></section>
-    <section aria-labelledby="menu-options-title"><h2 id="menu-options-title" class="sr-only">記録とアプリの設定</h2><div class="menu-list">
+    <section aria-labelledby="menu-options-title"><h2 id="menu-options-title" class="menu-group-title">設定${journalRule}</h2><div class="menu-list">
       ${menuEntry('profile', '目標とプロフィール', 'edit', goals || '目標体重・カロリーを設定')}
       ${menuEntry('preferences', '表示・音・休養', 'settings', paused ? `${mode} · 休養中` : mode)}
       ${menuEntry('settings', 'バックアップとオフライン', 'download', backup)}

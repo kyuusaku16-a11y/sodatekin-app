@@ -21,7 +21,7 @@ function openWriterDatabase() {
 }
 
 // The readwrite transaction serializes the synchronous localStorage update.
-// No user records are copied to IndexedDB.
+// The lock database itself contains no user records.
 async function idbWriteLock(write) {
   const db = await openWriterDatabase();
   let transaction;

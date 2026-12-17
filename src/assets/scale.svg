@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 228" fill="none">
+  <defs>
+    <linearGradient id="glass" x1=".2" y1="0" x2=".82" y2="1">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#f9f9fb"/><stop offset="1" stop-color="#e7e7ef"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#adafbc"/><stop offset=".05" stop-color="#e9e9f0"/><stop offset=".14" stop-color="#f0f1f6"/>
+      <stop offset=".85" stop-color="#cecfdc"/><stop offset=".96" stop-color="#b9bac9"/><stop offset="1" stop-color="#9193a3"/>
+    </linearGradient>
+    <linearGradient id="steel" x1=".23" y1="0" x2=".94" y2=".8">
+      <stop stop-color="#a9adbd"/><stop offset=".18" stop-color="#d8dbe3"/><stop offset=".48" stop-color="#f0f1f5"/>
+      <stop offset=".74" stop-color="#d0d2dd"/><stop offset="1" stop-color="#acafbe"/>
+    </linearGradient>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#484456"/><stop offset="1" stop-color="#292c39"/>
+    </linearGradient>
+    <linearGradient id="trail">
+      <stop stop-color="#a695be" stop-opacity="0"/><stop offset=".7" stop-color="#b6a1d3"/><stop offset="1" stop-color="#a08abd"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#272339" stop-opacity=".38"/><stop offset=".62" stop-color="#3c345e" stop-opacity=".14"/><stop offset="1" stop-color="#342647" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="brass" cx=".35" cy=".18" r=".86">
+      <stop stop-color="#eed6a4"/><stop offset=".55" stop-color="#bc945d"/><stop offset="1" stop-color="#876134"/>
+    </radialGradient>
+    <path id="body" d="M115 44H245Q266 44 269 62L284 161Q287 185 260 185H100Q73 185 76 161L91 62Q94 44 115 44Z"/>
+    <path id="pad" d="M110 71Q111 61 122 61H132Q141 61 140 70L137 99Q136 104 131 104H111Q106 104 107 99Z"/>
+    <path id="heel" d="M105 119Q105 114 111 114H130Q136 114 135 119L132 147Q131 162 117 162H112Q98 162 101 148Z"/>
+    <g id="contacts" fill="url(#steel)" stroke="#c6c7d2" stroke-width=".6">
+      <use href="#pad"/><use href="#heel"/>
+      <path d="M107 100Q107 105 112 105H131M101 151Q101 163 112 163H119" stroke="white" stroke-width="1.6" fill="none"/>
+    </g>
+  </defs>
+  <path d="M11 150C53 27 182 -25 289 50" stroke="url(#trail)" stroke-width="1.5"/>
+  <path d="M296 56Q328 80 347 125" stroke="#dfd8e9" stroke-dasharray="1 5" stroke-width="2"/>
+  <circle cx="289" cy="50" r="6.5" fill="url(#brass)"/>
+  <ellipse cx="184" cy="183" rx="143" ry="44" fill="url(#shadow)"/>
+  <ellipse cx="180" cy="188" rx="117" ry="20" fill="url(#shadow)"/>
+  <use href="#body" transform="translate(0 12)" fill="#a3a4b0"/>
+  <path fill="url(#edge)" d="M75.75 163H284.25V174Q285 196 260 196H100Q75 196 75.75 174Z"/>
+  <use href="#body" transform="translate(0 3)" fill="#babccb"/>
+  <use href="#body" transform="translate(0 2)" fill="#fff"/>
+  <use href="#body" fill="url(#glass)" stroke="#fff" stroke-width="1.4"/>
+  <use href="#contacts"/><use href="#contacts" transform="translate(360) scale(-1 1)"/>
+  <rect x="152" y="61" width="56" height="25" rx="6" fill="#fff"/>
+  <rect x="152" y="60" width="56" height="25" rx="6" fill="url(#face)" stroke="#d3d3dc"/>
+  <path d="M166 73h5m6 0h5m6 0h5" stroke="#f1f0ff" stroke-width="2" stroke-linecap="round"/>
+  <path d="M166 130q15-32 28 0h-4q-10-25-20 0zm8-5q4-4 10-3" stroke="#b19aca" stroke-width="1.1" fill="#bca8d2"/>
+  <circle cx="185" cy="122" r="1.6" fill="#ae844f"/>
+</svg>

@@ -1,4 +1,5 @@
-import { today } from './model.js';
+import { today, shiftDate, dayNumber } from './model.js';
+import { weekdayOf, WEEKDAYS } from './workout-routines.js';
 import { continuedDays, recordKindsByDate } from './diet-summary.js';
 import { icon, recordMark } from './character.js';
 import { calorieComparison } from './calorie-view.js';
@@ -24,12 +25,20 @@ export function journalArc(recorded) {
   return `<span class="journal-arc" aria-hidden="true">${recorded ? '<i class="arc-grain"></i>' : ''}</span>`;
 }
 
-export function journalHeading(state, day, week) {
-  const recorded = recordKindsByDate(state, week.start, day);
-  const strip = week.days.map(({ date, today, future }, i) => {
-    const weekday = '月火水木金土日'[i];
+// Display the calendar in Sunday-first order. Weekly goals still use the original Monday start.
+export function calendarStrip(day) {
+  const start = shiftDate(day, -weekdayOf(day));
+  return WEEKDAYS.map((weekday, i) => ({ date:shiftDate(start, i), weekday }));
+}
+
+export function journalHeading(state, day) {
+  const days = calendarStrip(day);
+  const recorded = recordKindsByDate(state, days[0].date, day);
+  const strip = days.map(({ date, weekday }) => {
+    const today = date === day, future = date > day;
     const label = `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日（${weekday}）${recorded.has(date) ? '、記録あり' : ''}`;
-    const content = `<span>${weekday}</span><b>${Number(date.slice(8))}</b>${recorded.has(date) ? recordMark(true) : ''}`;
+    const status = recorded.has(date) ? recordMark(true) : today ? '<i class="today-point" aria-hidden="true"></i>' : '';
+    const content = `<span>${weekday}</span><b>${Number(date.slice(8))}</b>${status}`;
     if (future) return `<li><time class="journal-day" datetime="${date}">${content}</time></li>`;
     return `<li><button type="button" class="journal-day${recorded.has(date) ? ' is-recorded' : ''}" data-action="calendar-day" data-id="${date}" aria-label="${label}"${today ? ' aria-current="date"' : ''}>${content}</button></li>`;
   }).join('');
@@ -58,14 +67,18 @@ export function sakuraHomeLine(checks, { first, resting }) {
   return '今日は何を残そうか？ ひとつ記録できたら、それで「続いた日」だよ。';
 }
 
-// 今日の記録がまだ無いときの一言。しばらく空いた人には日数を数えず「おかえり」だけ伝える。
-export function emptyTodayMessage({ returning = false, withSakura = false } = {}) {
-  const lead = returning ? 'おかえりなさい。体重だけ、食事ひとつだけでも、今日は「続いた日」になります。' : '体重・食事・筋トレのどれか1つで、今日は「続いた日」になります。';
-  // カードの中にも入口を置く。初めての人が下のバーを探さずに最初の1件を残せるようにする。
-  const starts = [['data-action="weight-entry" data-id="weight" aria-haspopup="dialog"', '体重'], ['data-action="tab" data-id="food"', '食事'], ['data-action="tab" data-id="workout"', '筋トレ']]
-    .map(([attrs, label], i) => `<button type="button" class="button ${i === 0 ? 'button-primary' : 'button-light'}" ${attrs}>${label}を記録</button>`).join(''); // 主役のダイエットに合わせ、いちばん手軽な体重を主ボタンにする
+export function emptyTodayMessage({ returning = false, withSakura = false, previous = null } = {}) {
+  const lead = returning ? 'おかえりなさい。今日もひとつから。' : '食事や筋トレからも始められます。';
   const welcome = returning && withSakura ? sakuraMessage(lead) : `<p class="daily-empty">${lead}</p>`;
-  return `${welcome}<div class="daily-starts">${starts}</div>`;
+  const previousDate = previous && `${Number(previous.date.slice(5,7))}/${Number(previous.date.slice(8))}`;
+  return `<div class="daily-starts">
+    <button type="button" class="start-weight" data-action="weight-entry" data-id="weight" aria-haspopup="dialog">
+      <img class="scale-illustration" src="./src/assets/scale.svg" width="360" height="228" alt="">
+      <span class="start-label">体重を記録${icon('arrow')}</span>
+    </button>
+    ${previous ? `<button class="previous-reading" type="button" data-action="home-reading" data-id="weight" aria-haspopup="dialog">前回 ${previousDate}　${previous.kg.toFixed(1)} kg ${icon('chevron')}</button>` : ''}
+    ${returning || !previous ? welcome : ''}
+  </div>`;
 }
 
 export function homeReadings(days) {
@@ -100,24 +113,61 @@ export function calorieNote(kcal, target) {
   return `<p class="home-metric-note"><span>${text}</span></p>`;
 }
 
-// previous：今日まだ測っていない日に、直近の実測を控えめに残す（他の記録がある日だけ。測れなかった日を責めない）。
-export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal, trend = null, target = undefined, goal = '', previous = null) {
-  const metric = (label, value, unit, note = '', cls = '') => `<div${cls ? ` class="${cls}"` : ''}><dt>${label}</dt><dd>${value}<small>${unit}</small>${note}</dd></div>`;
+// Keep missing days at their actual distance. Avoid magnifying a change of a few hundred grams.
+export function weightSparkline(weights, day) {
+  const start = shiftDate(day, -6);
+  const rows = weights.filter(row => row.date >= start && row.date <= day).sort((a,b) => a.date.localeCompare(b.date));
+  if (rows.length < 2) return '';
+  const values = rows.map(row => row.kg);
+  const high = Math.max(...values), low = Math.min(...values);
+  const scale = 44 / Math.max(1, high - low);
+  const points = rows.map(row => ({
+    x: 8 + 20 * (dayNumber(row.date) - dayNumber(start)),
+    y: +(31 + ((high + low) / 2 - row.kg) * scale).toFixed(2),
+  }));
+  const line = points.map(({x,y}) => x + ' ' + y).join(' L');
+  const end = points.at(-1);
+  return `<svg class="weight-sparkline" viewBox="0 0 136 68" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="weight-wash" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".21"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+    <path fill="url(#weight-wash)" d="M${line} V67 H${points[0].x}Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M${line}"/>
+    ${points.slice(0,-1).map(p => `<circle cx="${p.x}" cy="${p.y}" r="2.7" fill="currentColor"/>`).join('')}
+    <circle cx="${end.x}" cy="${end.y}" r="5" fill="var(--medal-brass)" stroke="white" stroke-width="2"/>
+  </svg>`;
+}
+
+export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal, trend = null, target = undefined, goal = '', previous = null, chart = '') {
   const items = [];
-  if (weightKg !== null) items.push(metric('体重', weightKg.toFixed(1), 'kg', weightTrendNote(trend, goal)));
-  else if (previous && (mealCount || workoutSets)) items.push(metric(`前回の体重 <small>${Number(previous.date.slice(5, 7))}/${Number(previous.date.slice(8))}</small>`, previous.kg.toFixed(1), 'kg', goal ? `<p class="home-metric-note"><span>${goal}</span></p>` : '', 'is-previous'));
-  if (mealCount && kcal.value === null) items.push(metric('食事', mealCount, '品'));
-  else if (mealCount) items.push(metric(kcal.missing ? '摂取カロリー（入力分）' : '摂取カロリー', Math.round(kcal.value).toLocaleString('ja-JP'), 'kcal', calorieNote(kcal, target)));
-  if (workoutSets) items.push(metric('筋トレ', workoutSets, 'セット'));
-  return items.length ? `<dl class="home-metrics">${items.join('')}</dl>` : '';
+  function metric(kind, label, value, unit, note = '', visual = '') {
+    const hint = kind === 'weight' ? '推移と履歴' : kind === 'food' ? '食事の内訳' : 'セットの内訳';
+    return `<div class="reading reading-${kind}${kind === 'weight' && weightKg === null ? ' is-previous' : ''}">
+      <button type="button" data-action="home-reading" data-id="${kind}" aria-haspopup="dialog">
+        <span class="reading-label">${recordGlyph(kind)}${label}${icon('chevron')}</span>
+        <span class="reading-value">${value}<small>${unit}</small></span>${visual}
+        <span class="sr-only">${hint}を開く</span>
+      </button>${note}</div>`;
+  }
+  if (weightKg !== null) items.push(metric('weight', '体重', weightKg.toFixed(1), 'kg', weightTrendNote(trend, goal), chart));
+  else if (previous && (mealCount || workoutSets)) {
+    const date = Number(previous.date.slice(5,7)) + '/' + Number(previous.date.slice(8));
+    items.push(metric('weight', '前回の体重 ' + date, previous.kg.toFixed(1), 'kg', weightTrendNote(null, goal), chart));
+  }
+  if (mealCount && kcal.value === null) items.push(metric('food', '食事', mealCount, '品'));
+  else if (mealCount) items.push(metric('food', kcal.missing ? '摂取カロリー（入力分）' : '摂取カロリー', Math.round(kcal.value).toLocaleString('ja-JP'), 'kcal', calorieNote(kcal, target)));
+  if (workoutSets) items.push(metric('workout', '筋トレ', workoutSets, 'セット'));
+  return items.length ? `<div class="home-metrics">${items.join('')}</div>` : '';
+}
+
+export function macroBreakdown(nutrition) {
+  const macros = NUTRIENTS.filter(({ key }) => key !== 'kcal');
+  return `<dl class="macro-breakdown">${macros.map(({ key, label }) => `<div><dt>${label}</dt><dd>${esc(nutrientText(nutrition[key], key))}</dd></div>`).join('')}</dl>`;
 }
 
 export function calorieCard(nutrition, target, mealCount) {
   if (mealCount === 0) return '';
-  const macros = NUTRIENTS.filter(({ key }) => key !== 'kcal');
   const edit = `<button type="button" class="text-button calorie-edit" data-action="calorie-setup">${target === null ? '目安を出す' : '目安を変更'}</button>`;
   const heading = `<div class="calorie-heading"><h3>今日の摂取カロリー</h3>${journalRule}${edit}</div>`;
   return `<section class="calorie-card">${heading}
     <div class="calorie-total">${calorieComparison(nutrition.kcal, target)}</div>
-    <details><summary>栄養の内訳</summary><dl>${macros.map(({ key, label }) => `<div><dt>${label}</dt><dd>${esc(nutrientText(nutrition[key], key))}</dd></div>`).join('')}</dl></details></section>`;
+    ${macroBreakdown(nutrition)}</section>`;
 }

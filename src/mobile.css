@@ -71,7 +71,11 @@
   .page-title-row .brand img { width: 100%; }
   .page-date { flex-direction: column; align-items: flex-end; gap: 0; }
   .page-date time { color: var(--text); font-weight: 600; }
-  .view-home .journal-heading { margin:0; padding-bottom:18px; }
+  .view-home .journal-heading { margin:0; padding-bottom:14px; }
+  @media (max-height:670px) {
+    .view-home:has(.daily-starts) .journal-heading { padding-bottom:2px; }
+    .view-home:has(.daily-starts) .home-today { padding-top:0; }
+  }
   .journal-week-heading { margin:16px 0 8px; }
   /* A hairline divider, so the rule is not read as a full progress bar. */
   .journal-week-heading .journal-rule { height:1px; background:var(--lounge-rule); }
@@ -79,12 +83,9 @@
   .journal-week-heading .journal-arc { display:none; }
   .journal-week-heading .home-readings { color:var(--text-muted); }
   .home-readings strong { color:var(--text); font-size:1em; }
-  .journal-day { min-height:62px; grid-template-rows:auto auto 14px; gap:2px; }
-  .journal-day .record-mark { width:14px; height:14px; }
-  .view-home .diet-home .home-today { padding:14px clamp(12px,4vw,20px); border:0; border-radius:18px; }
-  .home-today .record-day-words { margin-block:12px 4px; }
-  /* First-run hint reads as body text; the start buttons below carry the call to action. */
-  .daily-empty { color:var(--text); }
+  .journal-day { min-height:68px; grid-template-rows:auto auto 16px; gap:3px; }
+  .journal-day .record-mark { width:16px; height:16px; }
+  .view-home .home-today .record-day-words { margin:22px 4px 8px; }
   .page-title-row h1 { margin: 0; font-size: calc(24 * var(--type-unit)); line-height: 1.35; }
   .menu-heading, .view-journey .journey-heading, .workout-log-heading, .view-food .page-heading, .today-heading {
     margin: 0 0 24px;
@@ -104,8 +105,7 @@
   .app-menu .menu-row { min-height:64px; padding-inline:16px; }
   .app-menu .menu-row + .menu-row::before { inset-inline:50px 16px; }
   .menu-row > span { font-size: calc(15 * var(--type-unit)); }
-  .page-footer { font-size: calc(12 * var(--type-unit)); padding-top: 12px; }
-  .page-footer .footer-brand { display: none; }
+  .view-menu .menu-heading { margin-bottom:16px; }
 
   .workout-toolbar { gap: 8px; margin-bottom: 20px; }
   .workout-modes { flex: 1 1 auto; }
@@ -123,6 +123,46 @@
 
   .calendar-card { margin-inline:calc(0px - var(--page-gutter)); padding:16px var(--page-gutter) 12px; border-inline:0; border-radius:0; }
   .calendar-card .diet-card-heading { gap:4px; }
+  .view-journey .journey-heading { margin:0 0 14px; }
+  .calendar-card { container:calendar / inline-size; }
+  .calendar-views { flex:1; }
+  .calendar-views button { padding-inline:2px; }
+  @container calendar (max-width:17rem) {
+    .calendar-views { flex-basis:100%; }
+    .calendar-toolbar .chart-jump { margin-left:auto; }
+  }
+  @container calendar (max-width:13rem) {
+    .calendar-views { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .calendar-views button { padding:4px 1px; }
+    .calendar-month-value { font-size:calc(25 * var(--type-unit)); }
+  }
+  @media (max-height:740px) {
+    .view-journey .journey-heading { margin-bottom:6px; }
+    .calendar-card { padding-block:8px; }
+    .calendar-month-value { font-size:calc(28 * var(--type-unit)); }
+    .calendar-toolbar { margin-top:4px; }
+    .calendar-weekdays > span { padding-block:4px; }
+    .record-calendar li { padding:0; }
+    .calendar-card[data-view="all"] .calendar-date {
+      grid-template-rows:21px var(--weight-size) minmax(max(17px,var(--chip-size)),auto);
+      padding-block:0 1px; gap:0;
+    }
+    .calendar-date { min-height:52px; }
+    .calendar-number { height:21px; }
+  }
+  @media (max-height:610px) {
+    main.view-journey { padding-top:max(4px,env(safe-area-inset-top)); }
+    .view-journey .journey-heading { margin-bottom:0; }
+    .calendar-card { padding-top:2px; }
+    .calendar-weekdays { margin-top:3px; }
+    .calendar-weekdays > span { padding-block:1px; }
+    .calendar-date { min-height:48px; }
+    .calendar-card[data-view="all"] .calendar-date { grid-template-rows:19px var(--weight-size) minmax(max(17px,var(--chip-size)),auto); }
+    .calendar-number { height:19px; }
+    .calendar-card[data-view="all"] .calendar-date:not(:has(.calendar-parts)) {
+      min-height:44px; grid-template-rows:19px var(--weight-size);
+    }
+  }
   /* One heading size for every card on the calendar screen. */
   .view-journey .journey-diet-card h2:not(.calendar-month-title) { font-size:calc(18 * var(--type-unit)); font-weight:800; }
 

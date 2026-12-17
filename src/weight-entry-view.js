@@ -69,10 +69,10 @@ export function createWeightDrafts(storage, now = today) {
   };
 }
 
-export function startWeightEntry(form, state, store) {
+export function startWeightEntry(form, state, store, entryDay = null) {
   store.reconcile(state.weights);
   persistentDrafts.set(form, store);
-  form.elements.date.value = store.lastDate() ?? form.elements.date.value;
+  form.elements.date.value = entryDay ?? store.lastDate() ?? form.elements.date.value;
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'text-button weight-reset-draft';

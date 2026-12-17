@@ -35,7 +35,7 @@ export function reusableMeals(meals, date, slot) {
   return [...groups.values()].sort((a, b) => b.date.localeCompare(a.date) || order.indexOf(a.slot) - order.indexOf(b.slot));
 }
 
-function mealPortionKey(meal) {
+export function mealPortionKey(meal) {
   return JSON.stringify([
     meal.name.normalize('NFKC').trim(), meal.amount || '', meal.portions ?? 1,
     meal.kcal ?? null, meal.protein ?? null, meal.fat ?? null, meal.carbs ?? null,

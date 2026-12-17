@@ -24,9 +24,9 @@ export function profileField(field, profile) {
       `<option value="${key}"${key === value ? ' selected' : ''}>${label}</option>`).join('');
     return `<label class="field">${field.label}<select name="${field.key}"><option value="">未入力</option>${options}</select></label>`;
   }
-  const hint = field.key === 'calorieTarget' ? '空欄で自動' : '未入力';
+  const hint = field.key === 'calorieTarget' ? '任意' : '未入力';
   const range = field.integer ? `${field.min}〜${field.max}の整数` : '';
-  const help = field.key === 'calorieTarget' ? `${range}。空欄で自動。` : range;
+  const help = field.key === 'calorieTarget' ? `${range}。空欄なら条件に応じて自動計算。` : range;
   return `<label class="field">${field.label}（${field.unit}）<input type="text" inputmode="${field.integer ? 'numeric' : 'decimal'}" name="${field.key}" value="${value ?? ''}" placeholder="${hint}" maxlength="12" autocomplete="off">${help ? `<small>${help}</small>` : ''}</label>`;
 }
 
@@ -43,10 +43,14 @@ export function profileDraft(profile, data) {
 export function caloriePreview(profile, latestKg) {
   const inputs = withWeight(profile, latestKg);
   const result = calorieSuggestion(inputs);
+  if (result.reason === 'age') return '<p>18歳未満の方は自動計算の対象外です。目標を設定せずに記録できます。</p>';
+  if (result.reason === 'gain') return '<p>目標体重が現在の体重より高いため、自動計算はお休みします。目安は任意で入力できます。</p>';
+  const purpose = inputs.goalKg === inputs.weightKg ? '維持' : '減量';
   const values = result.ok ? `<dl class="calorie-estimates">
     <div><dt>基礎代謝</dt><dd>${num(result.bmr)} kcal</dd></div>
     <div><dt>消費の目安</dt><dd>${num(result.tdee)} kcal</dd></div>
-    <div><dt>提案する目安</dt><dd>${num(result.target)} kcal</dd></div></dl>` : '';
+    <div><dt>${purpose}の目安</dt><dd>${num(result.target)} kcal</dd></div></dl>
+    <p class="field-help">${latestKg == null ? 'プロフィールの体重' : '最新の実測'} ${num(inputs.weightKg)} kg で計算</p>` : '';
   const warning = effectiveTarget(profile, latestKg).belowBmr
     ? `<p>基礎代謝（${num(roundedBmr(inputs))}kcal）より低い目安です。無理のない範囲で。</p>` : '';
   return values + warning;

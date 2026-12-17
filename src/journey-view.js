@@ -1,5 +1,5 @@
 import { exerciseById, exerciseDisplayName, exercisesFor } from './exercise-catalog.js';
-import { dayNumber, isPaused, shiftDate, today } from './model.js';
+import { dayNumber, isPaused, shiftDate, today, withinInputWindow } from './model.js';
 import { recordKindsByDate } from './diet-summary.js';
 import { pageTitle } from './home-view.js';
 import { weightChartSVG } from './weight-chart.js';
@@ -93,7 +93,7 @@ function weightSection(weights, date, range, goalKg = null) {
   const controls = hasMeasurement
     ? `<div class="chart-period" role="group" aria-label="表示期間">${[30, 90, 'all'].map(value => `<button type="button" data-action="chart-range" data-id="${value}" aria-pressed="${range === value}" aria-controls="weight-chart-content">${value === 'all' ? '全期間' : value + '日'}</button>`).join('')}</div>`
     : '<button type="button" class="button button-primary" data-action="weight-entry">最初の体重を記録</button>';
-  return `<details class="journey-diet-card calendar-disclosure" id="weight-chart-panel" data-journey-section="chart"><summary id="weight-chart-title">体重グラフ</summary>
+  return `<details class="journey-diet-card calendar-disclosure" id="weight-chart-panel" data-journey-section="chart"><summary id="weight-chart-title">体重グラフ <span>今日まで</span></summary>
     <div class="chart-actions">${controls}</div><div id="weight-chart-content">${weightChartSVG(weights, date, range, { goalKg })}</div></details>`;
 }
 
@@ -253,6 +253,8 @@ function calendarSection(state, date, month, view) {
     const face = `<span class="calendar-number" aria-hidden="true">${i + 1}</span>${measurement}${symbols}${actual}${plan}${planCaption}${mealCount}`;
     const cell = recorded || training?.routines.length
       ? `<button type="button" class="calendar-date ${continued ? 'calendar-continued' : recorded ? 'calendar-rest' : 'calendar-planned'}" data-action="calendar-day" data-id="${day}" aria-label="${label}${training?.routines.length ? 'の内訳を開く' : 'の記録を開く'}"${current}>${face}</button>`
+      : withinInputWindow(day, date)
+      ? `<button type="button" class="calendar-date" data-action="calendar-add" data-id="${day}" aria-label="${label}、記録を追加"${current}>${face}</button>`
       : `<span class="calendar-date"${current}><span class="sr-only">${label}</span>${face}</span>`;
     return `<li>${cell}</li>`;
   }).join('');
@@ -267,7 +269,7 @@ function calendarSection(state, date, month, view) {
   const emptyHint = view === 'workout' ? 'この月の筋トレの記録・予定はありません。' : view === 'weight' ? 'この月の体重の記録はありません。' : view === 'food' ? 'この月の食事の記録はありません。' : 'この月の記録はまだありません。';
   const legend = [
     hasWeights && '<span>体重（kg）</span>',
-    hasWorkouts && '<span><i class="part-key" aria-hidden="true"></i>実施部位</span>',
+    hasWorkouts && '<span><i class="part-key" aria-hidden="true"></i>主な部位</span>',
     hasPlans && '<span><i class="part-key planned-key" aria-hidden="true"></i>予定部位</span>',
     ...Object.entries(marks).filter(([kind]) => visibleMarks.has(kind)).map(([, [mark, label]]) => `<span>${mark} ${label}</span>`),
   ].filter(Boolean).join('');
@@ -281,7 +283,7 @@ function calendarSection(state, date, month, view) {
     <button type="button" data-action="calendar-month" data-id="current" aria-label="今月に戻る" aria-describedby="calendar-month-title">今月</button>
     <button type="button" data-action="calendar-month" data-id="next" aria-label="次月" aria-describedby="calendar-month-title">${icon('chevron')}</button></div></div>
     ${workoutSummary}<div class="calendar-toolbar"><div class="calendar-views" role="group" aria-label="カレンダーの表示">${Object.entries(calendarViews).map(([key, title]) => `<button type="button" data-action="calendar-view" data-id="${key}" aria-pressed="${key === view}" aria-controls="calendar-grid" aria-describedby="calendar-month-title">${title}</button>`).join('')}</div>
-    <button type="button" class="text-button chart-jump" data-action="show-weight-chart" aria-controls="weight-chart-panel">体重グラフ <span aria-hidden="true">↓</span></button></div>
+    <button type="button" class="text-button chart-jump" data-action="show-weight-chart" aria-controls="weight-chart-panel">${month === date.slice(0,7) ? '体重グラフ' : '<span>体重グラフ<small>今日まで</small></span>'} <span aria-hidden="true">↓</span></button></div>
     ${view === 'workout' && firstPlan ? calendarPlanLink(firstPlan, trainingDays.get(firstPlan).routines, date, month) : ''}
     <div class="calendar-weekdays" aria-hidden="true">${WEEKDAYS.map(label => `<span>${label}</span>`).join('')}</div>
     <ol class="record-calendar" id="calendar-grid" aria-label="${year}年${monthNumber}月の記録（${calendarViews[view]}）" aria-describedby="calendar-hint">${padding.repeat(weekday)}${cells}${padding.repeat((7 - (weekday + monthLength) % 7) % 7)}</ol>

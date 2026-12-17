@@ -185,7 +185,7 @@ export function mealSlotField(selected, allowUnassigned = false) {
     `<option value="${key}"${key === (selected || '') ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
 }
 
-export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, entryTools, previous, previousDateLabel, canReuse, button }) {
+export function mealEntryCard({ meals, selected, search, compose, catalog, catalogOpen, entryTools, previous, previousDateLabel, canReuse, button }) {
   const slots = Object.entries(MEAL_SLOTS).map(([key, label]) => {
     const count = meals.filter(meal => meal.mealSlot === key).length;
     return `<button type="button" data-action="meal-slot" data-id="${key}" aria-pressed="${selected === key}"><strong>${label}</strong><small${count ? '' : ' class="empty-slot-count"'}>${count ? count + '品' : '記録なし'}</small></button>`;
@@ -211,23 +211,36 @@ export function mealEntryCard({ meals, selected, search, catalog, catalogOpen, e
   const history = canReuse ? button(previous ? 'pick-meal-history' : 'meal-reuse', previous ? '別の履歴から選ぶ' : '履歴から使う', { class: 'text-button meal-history-link' }) : '';
   const reuse = repeat || history ? `<div id="meal-entry-reuse">${repeat}${history}</div>` : '';
   return `<section class="meal-entry" aria-label="${mealSlotLabel(selected)}の入力" tabindex="-1"><div class="meal-slots" role="group" aria-label="記録する食事">${slots.join('')}</div>
-    <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2></div>${logged}${search}
+    <div class="meal-entry-body"><div class="meal-entry-heading"><h2>今日の${mealSlotLabel(selected)}</h2></div>${compose ? compose(logged) : logged + search}
     ${catalogOpen ? catalog + reuse : reuse + catalog}
     ${entryTools}</div></section>`;
 }
 
 export function mountMealReuse(form, groups, slot, onSave, destinationMeals = []) {
   const source = form.elements.source;
-  source.innerHTML = groups.map((group, i) =>
-    `<option value="${i}">${group.date}　${mealSlotLabel(group.slot)}（${group.meals.length}品）</option>`).join('');
-  source.selectedIndex = Math.max(0, groups.findIndex(group => group.slot === slot));
+  const filter = form.elements.mealFilter;
+  const labels = filter && groups.map(group => normalizeFoodName(
+    [group.date, group.date.replaceAll('-', '/'), mealSlotLabel(group.slot), ...group.meals.map(meal => meal.name)].join(' ')
+  ));
+  let choices;
+  function renderChoices() {
+    const query = filter && normalizeFoodName(filter.value);
+    choices = query ? groups.filter((_, i) => labels[i].includes(query)) : groups;
+    source.innerHTML = choices.map((group, i) =>
+      `<option value="${i}">${esc(group.date)}　${mealSlotLabel(group.slot)}（${group.meals.length}品）</option>`).join('');
+    source.disabled = !choices.length;
+    if (choices.length) source.selectedIndex = Math.max(0, choices.findIndex(group => group.slot === slot));
+    updateRows();
+    updateTotals();
+  }
   const rows = form.querySelector('[data-reuse-rows]');
   const selectedItems = () => Array.from(rows.querySelectorAll('input:checked'), input => ({
-    food: groups[source.selectedIndex].meals[Number(input.value)],
+    food: choices[source.selectedIndex].meals[Number(input.value)],
     portions: Number(input.closest('.set-choice').querySelector('select').value),
   }));
   function updateRows() {
-    const group = groups[source.selectedIndex];
+    const group = choices[source.selectedIndex];
+    if (!group) { rows.textContent = '該当する献立がありません。'; return; }
     const logged = alreadyLoggedPortions(group.meals, destinationMeals);
     rows.innerHTML = group.meals.map((meal, i) => {
       const checked = group.slot && !logged[i];
@@ -251,8 +264,8 @@ export function mountMealReuse(form, groups, slot, onSave, destinationMeals = []
     const items = selectedItems();
     if (items.length) onSave(items);
   });
-  updateRows();
-  updateTotals();
+  filter?.addEventListener('input', renderChoices);
+  renderChoices();
 }
 
 export const FOOD_PAGE_SIZE = 15;

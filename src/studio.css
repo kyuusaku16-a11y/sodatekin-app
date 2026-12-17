@@ -31,7 +31,6 @@ body { background:var(--bg); }
 .view-home .progress { background:var(--line); }
 .view-home .progress>span { background:var(--accent); }
 @media (max-width:760px) {
-  .sidebar { background:color-mix(in srgb, var(--surface) 96%, transparent); }
   .navigation .nav-item { color:var(--text-muted); }
   .navigation .nav-item.active { color:var(--accent); background:var(--accent-soft); }
   .navigation .nav-item.active>.icon:first-child { color:var(--accent); }

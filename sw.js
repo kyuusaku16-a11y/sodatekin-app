@@ -1,5 +1,5 @@
 // Bump this version whenever an app-shell asset changes.
-const CACHE = 'sodatekin-app-v0148-20261218-gym-cards';
+const CACHE = 'sodatekin-app-v01411-20261218-gym-cards';
 // Reuse the previous cache in place so a catalog update needs no second copy of the 25 MB model/runtime.
 const PHOTO_CACHE = 'sodatekin-app-20261118-v094-meal-photo-1';
 const ASSETS = [
@@ -108,7 +108,7 @@ const ASSETS = [
   './src/assets/scenes/journey-1.webp', './src/assets/scenes/journey-2.webp', './src/assets/scenes/journey-3.webp', './src/assets/scenes/journey-4.webp', './src/assets/scenes/journey-5.webp', './src/assets/scenes/journey-6.webp', './src/assets/scenes/journey-7.webp', './src/assets/scenes/journey-8.webp',
   './src/exercise-catalog.js', './src/additional-exercises.js', './src/exercise-search.js', './src/hero.css',
   './src/ingredients.js', './src/ingredient-table.js', './src/ingredient-picker.js', './src/meal-diary.js',
-  './src/backup.js', './src/date-inputs.js', './src/workout-set-drafts.js',
+  './src/backup.js', './src/record-storage.js', './src/date-inputs.js', './src/workout-set-drafts.js',
   './src/companion-conversation.js', './src/companion-conversation-view.js',
   './src/foods.js', './src/food-catalog.js', './src/food-menu.js', './src/food-products.js', './src/food-search.js', './src/food-entry.js', './src/meal-photo.js', './src/meal-photo-foods.js', './src/meal-photo-view.js', './src/meal-photo-worker.js', './src/food-view.js', './src/food.css',
   './', './index.html', './manifest.webmanifest',
@@ -121,7 +121,7 @@ const ASSETS = [
   './src/workout-sets.js', './src/workout-sets-view.js', './src/workout-sets.css',
   './src/journey.js', './src/journey-view.js', './src/timer.js', './src/timer-view.js', './src/offline.js',
   './src/styles.css', './src/home.css', './src/journey.css', './src/logbook.css',
-  './src/assets/bodyarc-logo.svg', './src/assets/app-icon.svg',
+  './src/assets/bodyarc-logo.svg', './src/assets/app-icon.svg', './src/assets/scale.svg',
   './src/assets/app-icon-192.png', './src/assets/app-icon-512.png', './src/assets/apple-touch-icon.png',
 ];
 // The optional model and runtime enter the offline cache only when photo analysis uses them.
@@ -145,7 +145,20 @@ self.addEventListener('activate', event => {
     await self.clients.claim();
   })());
 });
-self.addEventListener('message', event => { if (event.data?.type === 'ACTIVATE_UPDATE') self.skipWaiting(); });
+self.addEventListener('message', event => {
+  if (event.data?.type === 'ACTIVATE_UPDATE') self.skipWaiting();
+  if (event.data?.type !== 'CHECK_SHELL' || !event.ports[0]) return;
+  const reply = event.ports[0];
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const present = new Set((await cache.keys()).map(request => request.url));
+    const missing = ASSETS.filter(asset => !present.has(new URL(asset, self.registration.scope).href));
+    if (missing.length && event.data.repair) {
+      await cache.addAll(missing.map(url => new Request(url, { cache:'reload' })));
+    }
+    reply.postMessage({ ready: !missing.length || !!event.data.repair });
+  })().catch(() => reply.postMessage({ ready:false })));
+});
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {

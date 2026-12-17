@@ -1,4 +1,4 @@
-import { WEEKDAYS, MONDAY_FIRST, weekdayOf, routineHistory, routineOnDay } from './workout-routines.js';
+import { WEEKDAYS, weekdayOf, routineHistory, routineOnDay } from './workout-routines.js';
 import { exerciseById, exerciseDisplayName, exercisesFor } from './exercise-catalog.js';
 import { exactExercise, findExercises } from './exercise-search.js';
 import { PARTS } from './rules.js';
@@ -7,7 +7,7 @@ const md = date => date.slice(5).split('-').map(Number).join('/');
 const exerciseName = (state, id) => exerciseDisplayName(exerciseById(state, id));
 
 function scheduleLabel({ mode, weekdays, restDays }) {
-  if (mode === 'weekday') return '毎週 ' + MONDAY_FIRST.filter(day => weekdays.includes(day)).map(day => WEEKDAYS[day]).join('・');
+  if (mode === 'weekday') return '毎週 ' + WEEKDAYS.filter((_, day) => weekdays.includes(day)).join('・');
   if (mode === 'interval') return restDays === 0 ? '毎日' : '中' + restDays + '日';
   return '自分で選ぶ';
 }
@@ -60,7 +60,7 @@ export function routineEditor(routine, state, { esc, button, formActions, today,
     return group.length ? `<optgroup label="${esc(part.name)}">${group.map(option).join('')}</optgroup>` : '';
   }).join('');
   const favoriteOptions = state.settings.favorites.map(id => option(exerciseById(state, id))).join('');
-  const weekdays = MONDAY_FIRST.map(day => `<label><input type="checkbox" name="weekday" value="${day}" ${schedule.weekdays?.includes(day) ? 'checked' : ''}><span>${WEEKDAYS[day]}</span></label>`).join('');
+  const weekdays = WEEKDAYS.map((weekday, day) => `<label><input type="checkbox" name="weekday" value="${day}" ${schedule.weekdays?.includes(day) ? 'checked' : ''}><span>${weekday}</span></label>`).join('');
   const modes = [['weekday','曜日で決める'],['interval','中○日で繰り返す'],['manual','自分で選ぶ']];
   return `<form id="routine-form"><label class="field">ルーティン名<input name="name" required maxlength="60" placeholder="例：胸の日" value="${esc(routine?.name || '')}"></label>
     <label class="field">予定の決め方<select name="mode">${modes.map(([value,label]) => `<option value="${value}" ${value === schedule.mode ? 'selected' : ''}>${label}</option>`).join('')}</select></label>

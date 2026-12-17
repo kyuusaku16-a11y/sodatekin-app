@@ -20,7 +20,7 @@ export function workoutSetsView(draft, { error = null, today = currentDate(), st
   const weightLabel = exercise?.category === 'weighted' ? '追加重量' : '重量';
   const unit = exercise?.unit ?? '回';
   const countLabel = unit === '秒' ? '秒数' : '回数';
-  const weightFirst = exercise?.usesWeight || draft.rows.some(row => row.weight !== null && row.weight !== undefined && row.weight !== '');
+  const weightFirst = exercise?.usesWeight;
   const weightHeading = `<span>${weightLabel} <small>任意</small></span>`;
   const countHeading = `<span>${countLabel}</span>`;
   const rowError = Number.isInteger(error?.rowIndex) && error.rowIndex >= 0 && error.rowIndex < draft.rows.length;
@@ -38,7 +38,7 @@ export function workoutSetsView(draft, { error = null, today = currentDate(), st
       return `<fieldset class="workout-set-row${error?.rowIndex === index ? ' has-error' : ''}" data-workout-set-row="${index}"><legend class="workout-set-legend">${index + 1}セット目</legend><span class="workout-set-number" aria-hidden="true">${index + 1}</span>${weightFirst ? weightField + countField : countField + weightField}<button type="button" class="icon-button workout-set-remove" data-action="workout-set-remove" data-index="${index}" aria-label="${index + 1}セット目を削除"${draft.rows.length === 1 ? ' disabled' : ''}>${icon('trash')}</button>${error?.rowIndex === index ? `<p class="workout-set-row-error" id="workout-set-error-${index}" role="alert">${esc(error.message)}</p>` : ''}</fieldset>`;
     }).join('')}</div>
     <button type="button" class="button button-light workout-set-add" data-action="workout-set-add"${draft.rows.length >= MAX_WORKOUT_SET_ROWS ? ' disabled' : ''}>${icon('plus')}セットを追加</button>
-    <div class="workout-sets-pause"><button type="button" class="button button-light" data-action="workout-set-timer">${icon('timer')}休憩タイマー</button><button type="button" class="button button-light" data-action="close-modal">下書きを残して閉じる</button></div>
+    <div class="workout-sets-pause"><button type="button" class="button button-light" data-action="workout-set-timer">${icon('timer')}<span data-set-timer-label>休憩タイマー</span></button><button type="button" class="button button-light" data-action="close-modal">下書きを残して閉じる</button></div>
     <p class="workout-sets-help workout-sets-resume-note">同じタブなら、再読み込みしても続きから入力できます。</p>
     <details class="workout-sets-extras"${extrasOpen ? ' open' : ''}><summary>日付・メモ <span>${esc(displayDate(draft.date))}${draft.memo ? '・メモあり' : ''}</span></summary><div class="workout-sets-extras-fields"><label class="field workout-sets-date">共通の実施日<input type="date" name="date" value="${esc(draft.date)}" min="${shiftDate(today, -7)}" max="${today}" required${invalid(marked(error, 'date'), 'workout-sets-date-error')}>${marked(error, 'date') ? `<span class="workout-set-row-error" id="workout-sets-date-error" role="alert">${esc(error.message)}</span>` : ''}</label><label class="field workout-sets-memo">共通メモ <span class="optional">任意</span><textarea name="memo" maxlength="500" rows="2" placeholder="この日の気づきをひとこと"${invalid(marked(error, 'memo'), 'workout-sets-memo-error')}>${esc(draft.memo)}</textarea>${marked(error, 'memo') ? `<span class="workout-set-row-error" id="workout-sets-memo-error" role="alert">${esc(error.message)}</span>` : ''}</label></div></details>
     <details class="workout-sets-hints"><summary>セット入力のヒント</summary><p>「セットを追加」で直前の${countLabel}と重量を引き継ぎます。一度に${MAX_WORKOUT_SET_ROWS}セットまで入力できます。</p><p>1行が1セットです。今回の${draft.rows.length}セットは履歴では${draft.rows.length}件になります。</p></details>

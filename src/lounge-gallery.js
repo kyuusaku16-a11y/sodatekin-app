@@ -15,7 +15,7 @@
   let currentCard;
   let publicPanel, reviewReader, imageRequest, imageURL;
   const reviewTemplate = $('#review-template');
-  if (!localFile && reviewTemplate && !$('nav a[href$="#review"]')) {
+  if (!localFile && location.hash === '#review' && reviewTemplate && !$('nav a[href$="#review"]')) {
     const link = document.createElement('a');
     link.href = '#review';
     link.textContent = '作品確認';

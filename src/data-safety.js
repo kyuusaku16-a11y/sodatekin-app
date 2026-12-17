@@ -21,7 +21,8 @@ export function validateDataSafety(input) {
   return result;
 }
 export function needsPersistence(state, event) {
-  return !state.settings.dataSafety.persistRequested && ['workout', 'meal', 'rest'].includes(event?.kind) && state.workouts.length + state.meals.length + state.restDays.length > 0;
+  return !state.settings.dataSafety.persistRequested && ['weight', 'workout', 'meal', 'rest'].includes(event?.kind) &&
+    state.workouts.length + state.meals.length + state.weights.length + state.restDays.length > 0;
 }
 export async function requestPersistence(navigatorLike = globalThis.navigator) {
   try { return typeof navigatorLike?.storage?.persist === 'function' ? !!(await navigatorLike.storage.persist()) : false; }

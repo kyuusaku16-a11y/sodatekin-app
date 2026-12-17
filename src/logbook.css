@@ -117,3 +117,15 @@ body:has(#main:not(.view-workout)) .rest-timer.timer-finished [data-timer=toggle
 .restore-counts :is(th,td) { padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
 .restore-counts th:first-child { text-align:left; }
 .restore-counts thead { font-size:calc(12 * var(--type-unit)); color:var(--text-muted); }
+.restore-counts { overflow-wrap:anywhere; }
+.restore-counts .restore-diff td { font-size:calc(13 * var(--type-unit)); padding-block:5px; color:var(--text); background:var(--bg); }
+.restore-warning { border-inline-start:3px solid currentColor; padding-left:10px; }
+.restore-table-wrap { container-type:inline-size; }
+@container (max-width: 19rem) {
+  .restore-counts, .restore-counts :is(thead,tbody) { display:block; }
+  .restore-counts tr { display:grid; grid-template-columns:1fr 1fr; }
+  .restore-counts :is(th,td) { text-align:start; }
+  .restore-counts th:first-child, .restore-counts .restore-diff td { grid-column:1/-1; }
+  .restore-counts thead th:first-child { display:none; }
+  .restore-counts tbody th:first-child { border:0; padding-bottom:0; }
+}

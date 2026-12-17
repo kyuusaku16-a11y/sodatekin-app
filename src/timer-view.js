@@ -35,9 +35,16 @@ export function createRestTimer({ onFinish }) {
     clearTimeout(wakeup);
     root.hidden = !timer;
     document.body.classList.toggle('has-rest-timer', !!timer);
-    if (!timer) { root.innerHTML = ''; return; }
+    if (!timer) { root.innerHTML = ''; syncSetLabel(); return; }
     root.innerHTML = `<div class="timer-readout"><div class="timer-caption">${icon('timer')}<span id="timer-state"></span></div><strong id="timer-digits" role="timer" aria-label="残り時間"></strong></div><button type="button" data-timer="toggle" id="timer-toggle"></button><button type="button" data-timer="extend" aria-label="休憩を${EXTEND_SECONDS}秒延ばす">＋${EXTEND_SECONDS}秒</button><button type="button" data-timer="restart" aria-label="同じ時間でもう一度">${icon('turn')}<span class="timer-button-label" aria-hidden="true">もう一度</span></button><button type="button" data-timer="close" aria-label="休憩をスキップしてタイマーを閉じる"><span>スキップ</span>${icon('close')}</button><span id="timer-announcement" class="sr-only" role="status" aria-live="polite"></span>`;
     tick();
+  }
+  function syncSetLabel() {
+    const label = document.querySelector('#workout-sets-form [data-set-timer-label]');
+    if (!label) return;
+    const digits = root.querySelector('#timer-digits')?.textContent;
+    label.textContent = !timer ? '休憩タイマー' : digits === '00:00' ? '休憩終了' :
+      (timer.running ? '休憩 ' : '一時停止中 ') + digits;
   }
   function tick() {
     clearTimeout(wakeup);
@@ -45,6 +52,7 @@ export function createRestTimer({ onFinish }) {
     const seconds = remainingSeconds(timer);
     root.querySelector('#timer-digits').textContent = `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`;
     root.querySelector('#timer-state').textContent = seconds === 0 ? '時間になりました' : timer.running ? 'ひと休みタイマー' : '一時停止中';
+    syncSetLabel();
     const toggle = root.querySelector('#timer-toggle');
     toggle.textContent = seconds === 0 ? '完了' : timer.running ? '一時停止' : '再開';
     toggle.setAttribute('aria-label', seconds === 0 ? 'タイマーを完了する' : timer.running ? 'タイマーを一時停止' : 'タイマーを再開');
@@ -81,7 +89,7 @@ export function createRestTimer({ onFinish }) {
   });
   document.addEventListener('visibilitychange', tick);
   markup();
-  return { start(seconds, active = document.activeElement) {
+  return { syncSetLabel, start(seconds, active = document.activeElement) {
     origin = active && active !== document.body && !root.contains(active) ? active : null;
     timer = startTimer(seconds); finished = false; save(); markup();
     root.querySelector('#timer-toggle').focus({preventScroll:true});

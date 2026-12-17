@@ -1,6 +1,7 @@
 import { ALBUM_ART, albumNextText, albumOriginal, albumProgress, albumThumbnail } from './album.js';
 import { continuedDates } from './diet-summary.js';
 import { STORAGE_KEY, today, validateState } from './model.js';
+import { loadSnapshot } from './record-storage.js';
 
 export function rewardCard(art, index) {
   const card = document.createElement('button');
@@ -25,11 +26,11 @@ export function loadAlbum(onShelfChange) {
   const status = document.querySelector('#album-status');
   let renderedDays;
 
-  function refresh() {
+  async function refresh() {
     let days;
     const focused = document.activeElement?.closest('[data-art]')?.dataset.art;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const { text: raw } = await loadSnapshot();
       const date = today();
       days = raw === null ? 0 : continuedDates(validateState(JSON.parse(raw), date), date).length;
     } catch {

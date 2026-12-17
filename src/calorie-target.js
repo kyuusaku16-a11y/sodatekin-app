@@ -8,16 +8,19 @@ function basalMetabolism({ age, sex, heightCm, weightKg }) {
 
 // 活動量が未入力でも、手入力した目安と基礎代謝は比較できる。
 export function roundedBmr(profile) {
-  if (profile.age == null || profile.sex == null || profile.heightCm == null || profile.weightKg == null) return null;
+  if (profile.age == null || profile.age < 18 || profile.sex == null || profile.heightCm == null || profile.weightKg == null) return null;
   return Math.round(basalMetabolism(profile));
 }
 
 export function calorieSuggestion(profile) {
+  if (profile.age != null && profile.age < 18) return { ok: false, missing: [], reason: 'age' };
   const missing = required.filter(key => profile[key] == null);
   if (missing.length) return { ok: false, missing };
+  if (profile.goalKg > profile.weightKg) return { ok: false, missing: [], reason: 'gain' };
   const bmr = basalMetabolism(profile);
   const tdee = bmr * activityFactor[profile.activity];
-  return { ok: true, bmr: Math.round(bmr), tdee: Math.round(tdee), target: Math.round(Math.max(tdee - 300, bmr)) };
+  const target = profile.goalKg === profile.weightKg ? tdee : Math.max(tdee - 300, bmr);
+  return { ok: true, bmr: Math.round(bmr), tdee: Math.round(tdee), target: Math.round(target) };
 }
 
 export function effectiveTarget(profile, latestKg) {
