@@ -1,3 +1,4 @@
+import { servingSymbol, mealChoices, addServing, duplicateServings } from './meal-choices.js';
 import { today, id, STORAGE_KEY, withinInputWindow } from './model.js';
 import { MEAL_SLOTS, mealSlotLabel, reusableMeals, previousMeal, mealPortionKey } from './meal-diary.js';
 import { BREAKFAST, NUTRIENTS, PORTIONS, foodValues, mealNutrition, nutrientText, portionLabel, weighedServing, servingGrams } from './foods.js';
@@ -13,7 +14,7 @@ const kcalText = n => new Intl.NumberFormat('ja-JP',{maximumFractionDigits:0}).f
 const plain = (name, amount = '') => ({ id:id(), ...foodValues({name,amount}) });
 const railPositions = new Map();
 
-function foodOptions(state, slot) {
+function foodOptions(state, slot, date) {
   const foods = new Map(state.foods.map(food => [food.id, food]));
   const seen = new Set();
   function distinct(meals) {
@@ -23,7 +24,7 @@ function foodOptions(state, slot) {
     return true;
   }
   const recent = [];
-  for (const group of reusableMeals(state.meals, today(), slot)) {
+  for (const group of reusableMeals(state.meals, date, slot)) {
     if (group.slot !== slot || !distinct(group.meals)) continue;
     recent.push({
       key: 'day-' + group.date, name: group.meals.map(food => food.name).join('・'),
@@ -69,7 +70,8 @@ function installRail(el, pick) {
   el.onpointerleave = () => { if (!drag?.moved) drag = null };
   el.onclick = e => {
     const item = e.target.closest('[data-pick]');
-    if (!item || (suppressClick && e.detail)) return;
+    if (suppressClick && e.detail) { e.stopPropagation(); return; }
+    if (!item) return;
     pick(item.dataset.pick);
   };
   el.onkeydown = e => {
@@ -104,6 +106,33 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
   const initialDraft = () => ({rows:[], text:'', date:today(), catalog:false, group:'', extra:0});
   const hasContents = item => Boolean(item?.text.trim() || item?.rows.length);
   let restoredSlot, exactServing;
+  let submitting = false;
+  async function submitItems(items, date) {
+    if (submitting) return false;
+    submitting = true;
+    try {
+      const {state,slot} = context();
+      const saved = state.meals.filter(m => m.date === date && m.mealSlot === slot);
+      const added = items.map(({food,portions}) => ({...food,portions}));
+      const overlaps = duplicateServings(saved,added);
+      if (overlaps.length) {
+        const describe = food => esc([portionLabel(food.amount,food.portions), food.kcal == null ? '' : kcalText(food.kcal*(food.portions ?? 1))].filter(Boolean).join('　') || '量は未入力');
+        const rows = overlaps.map(({item,matches}) => `<div class="duplicate-meal"><strong>${esc(item.name)}</strong>
+          <p>記録済み　${matches.map(describe).join('、')}</p><p>追加分　${describe(item)}</p></div>`).join('');
+        const after = nutrientText(mealNutrition([...saved,...added]).kcal,'kcal');
+        openModal(labelDate(date)+'の'+mealSlotLabel(slot)+'に追加','同じ食品が記録されています',
+          `${rows}<p class="receipt-total">追加後の合計 <strong>${after}</strong></p>
+          <div class="form-actions">${button('close-modal','戻って確認',{class:'button button-light'})}
+          <button type="button" class="button button-primary" data-confirm-add>${added.length}品を追加する</button></div>`);
+        const accepted = await new Promise(resolve => {
+          $('#modal').addEventListener('close', () => resolve(false), {once:true});
+          $('#modal [data-confirm-add]').onclick = () => { resolve(true); closeModal({returnFocus:false}); };
+        });
+        if (!accepted || state !== context().state || slot !== context().slot) return false;
+      }
+      return await save(items,date);
+    } finally { submitting = false; }
+  }
   try {
     const saved = JSON.parse(sessionStorage.getItem(draftKey));
     if (saved && withinInputWindow(saved.day)) {
@@ -119,7 +148,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
           return record && NUTRIENTS.every(({key}) => record.food[key] == null ||
             (Number.isFinite(record.food[key]) && record.food[key] >= 0 && record.food[key] <= (key === 'kcal' ? 10000 : 1000)));
         });
-        if (valid) drafts.set(slot, {...initialDraft(), rows:item.rows, text:item.text, date:item.date});
+        if (valid) drafts.set(slot, {...initialDraft(), rows:item.rows, text:item.text, date:item.date, carriedOver:saved.day !== today()});
       }
       if (hasContents(drafts.get(saved.slot))) restoredSlot = saved.slot;
     }
@@ -151,18 +180,32 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
   }
   function rowHtml(row,i) {
     const parts = summary(row).split(' · ').map(part => '<small>'+esc(part)+'</small>').join('');
-    return '<div class="entry-row"><button type="button" data-detail="'+i+'"><strong>'+esc(row.base.name)+'</strong><span><span class="entry-serving">'+parts+'</span>'+icon('chevron')+'</span></button><button class="entry-remove" type="button" data-remove="'+i+'" aria-label="'+esc(row.base.name)+'を今回から外す">'+icon('close')+'</button></div>';
+    const subtract = row.quantity == null && PORTIONS.includes(row.portions - 1) && !Object.keys(row.manual || {}).length
+      ? `<button type="button" data-minus="${i}" aria-label="${esc(row.base.name)}を1食分減らす">−</button>` : '';
+    return '<div class="entry-row"><button type="button" data-detail="'+i+'"><strong>'+esc(row.base.name)+'</strong><span><span class="entry-serving">'+parts+'</span>'+icon('chevron')+'</span></button>'+subtract+'<button class="entry-remove" type="button" data-remove="'+i+'" aria-label="'+esc(row.base.name)+'を今回から外す">'+icon('close')+'</button></div>';
   }
   function foodComposer(recent = '') {
-    const {state,slot} = context(), current = draft(), options = foodOptions(state,slot);
+    const {state,slot} = context(), current = draft(), options = foodOptions(state,slot,current.date);
     setQuery(current.text);
-    const previous = previousMeal(state.meals,today(),slot);
-    const standard = slot === 'breakfast' && !state.meals.some(meal => meal.date === today() && meal.mealSlot === slot)
+    const previous = previousMeal(state.meals,current.date,slot);
+    const standard = slot === 'breakfast' && !state.meals.some(meal => meal.date === current.date && meal.mealSlot === slot)
       ? options.find(option => option.key === 'set-breakfast') : null;
     let repeat = '';
     const repeatKey = previous ? 'day-' + previous.date : standard?.key;
     // A second identical serving can be added to the draft without repeating its entire card.
-    const logged = recent && !current.rows.length && state.meals.filter(m => m.date === today() && m.mealSlot === slot);
+    const saved = state.meals.filter(m => m.date === current.date && m.mealSlot === slot);
+    const logged = recent && !current.rows.length && saved;
+    const receipt = saved.length && !hasContents(current) && !current.catalog ? `
+      <section class="meal-receipt" aria-label="${mealSlotLabel(slot)}の記録">
+        <div class="receipt-total"><span>記録済み　${saved.length}品</span><strong>${nutrientText(mealNutrition(saved).kcal,'kcal')}</strong></div>
+        ${saved.map(food => `<button type="button" data-action="edit-record" data-id="${esc(food.id)}" class="meal-recent-row">
+          ${servingSymbol({id:food.foodId,name:food.name})}<span><strong>${esc(food.name)}</strong><small>${esc(portionLabel(food.amount,food.portions))}</small></span>
+          <small>${food.kcal == null ? '' : kcalText(food.kcal*(food.portions ?? 1))}</small>${icon('edit')}<span class="sr-only">訂正</span></button>`).join('')}
+        <button type="button" class="button button-primary" data-add-more>${icon('plus')}食品を追加</button>
+      </section>` : '';
+    const choices = mealChoices(state,slot,current.date);
+    const pantry = `<div class="entry-rail pantry" role="group" aria-label="${mealSlotLabel(slot)}の候補" data-rail="quick-${slot}">${choices.map(f =>
+      `<button type="button" data-result="${esc(f.id)}" aria-label="${esc(f.name+' '+f.amount)}を追加">${servingSymbol(f)}<b>${esc(f.id === 'white-rice' && f.name === 'ごはん（白米）' ? 'ごはん' : f.name)}</b></button>`).join('')}</div>`;
     const same = logged?.length === 1 && options.find(option => {
       if (option.items.length !== 1 || !option.key.startsWith('day-')) return false;
       const [{base, portions}] = option.items;
@@ -175,24 +218,24 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
       const name = previous ? labelDate(previous.date)+'の'+mealSlotLabel(slot) : standard.name;
       const foods = previous ? previous.meals : standard.items.map(row => ({...row.base,portions:row.portions}));
       const description = foods.map(food => food.name+' '+portionLabel(food.amount,food.portions)).join('・');
-      const action = previous ? 'repeat-meal' : 'log-set';
-      const title = previous ? '前回と同じ'+foods.length+'品を記録' : name+'を記録';
       const names = foods.slice(0,3).map(food => food.name).join('・') + (foods.length > 3 ? ' ほか' : '');
-      repeat = '<div id="entry-repeat"><details><summary><span>'+esc(names)+'</span><small>分量</small></summary><p>'+esc(name)+'　'+esc(description)+'</p></details>'+
-        '<div class="entry-repeat-actions">'+button(action,esc(title),{id:previous?.date || 'breakfast', class:'button button-primary'})+
-        '<button type="button" class="button button-light" data-adjust-meal="'+esc(repeatKey)+'">量を変更</button></div></div>';
+      repeat = '<div id="entry-repeat"><details><summary><span>'+(previous ? '前回の'+mealSlotLabel(slot) : esc(name))+'　'+nutrientText(mealNutrition(foods).kcal,'kcal')+'</span><small>'+esc(names)+'</small></summary><p>'+esc(name)+'　'+esc(description)+'</p></details>'+
+        '<div class="entry-repeat-actions"><button type="button" class="text-button" data-adjust-meal="'+esc(repeatKey)+'">＋ 選ぶ</button>'+
+        (previous && current.date === today() ? button('meal-reuse','履歴',{class:'text-button'}) : '')+'</div></div>';
     }
-    const dayField = hasContents(current) && current.date !== today()
-      ? '<div class="entry-draft-date">'+dateFields(current.date,null,'下書きの記録日')+'</div>' : '';
-    return '<div class="entry-composer">'+dayField+'<form id="entry-search" class="food-search">'+icon('search')+'<input type="search" id="entry-query" aria-controls="entry-results" aria-label="料理名・食品名" placeholder="料理名・食品名を入力" autocomplete="off" maxlength="60" enterkeyhint="done" value="'+esc(current.text)+'"><button class="entry-add" type="submit" aria-label="もう一品入力するために追加">'+icon('plus')+'</button></form>'+
+    const dayField = dateFields ? '<div class="entry-draft-date">'+dateFields(current.date,null,'記録日')+'</div>' : '';
+    const heading = `<div class="entry-top"><strong>${mealSlotLabel(slot)}${receipt ? 'の記録' : 'を記録'}</strong>${dayField}
+      <button type="button" data-action="home" class="icon-button" aria-label="閉じて今日に戻る">${icon('close')}</button></div>`;
+    return '<div class="entry-composer">'+heading+receipt+'<div class="entry-builder"'+(receipt ? ' hidden' : '')+'>'+
+      '<div id="entry-rows">'+current.rows.map(rowHtml).join('')+'</div>'+
+      '<form id="entry-search" class="food-search">'+icon('search')+'<input type="search" id="entry-query" aria-controls="entry-results" aria-label="料理名・食品名" placeholder="料理・食品を検索" autocomplete="off" maxlength="60" enterkeyhint="done" value="'+esc(current.text)+'"><button class="entry-add" type="submit" aria-label="もう一品入力するために追加">'+icon('plus')+'</button></form>'+
       '<div class="entry-helpers"><button type="button" data-entry-catalog aria-controls="entry-results" aria-expanded="'+current.catalog+'" class="text-button">食品一覧</button>'+
-      '<button data-entry-details type="button" class="text-button">量・栄養・日付</button></div>'+
+      '<button data-entry-details type="button" class="text-button">手入力</button></div>'+
       '<p id="entry-name-hint" class="field-help" hidden>＋とEnterは名前だけ追加。栄養も残すには候補を選んでください。</p>'+
-      '<div id="entry-results"></div><div id="entry-rows">'+current.rows.map(rowHtml).join('')+'</div>'+
+      '<div id="entry-results"></div>'+again+repeat+pantry+
       '<div class="entry-commit"><p id="entry-pending" class="field-help" hidden></p><p id="entry-total" class="field-help" hidden></p><button type="button" id="entry-save" class="button button-primary"></button></div>'+
-      recent+again+repeat+
       (cards.length ? '<div class="entry-shelf"><div class="entry-rule"><h2>いつもの食事</h2>'+journalRule+'</div>'+rail('food-'+slot,cards,'いつもの食事')+'</div>' : '')+
-      '</div>';
+      '</div></div>';
   }
 
   function compactRow(food, badge, measured) {
@@ -218,12 +261,13 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     if (previous) previous.hidden = !!q || !!d.rows.length || d.catalog;
     const again = $('.entry-again');
     if (again) again.hidden = !!q || !!d.rows.length || d.catalog;
-    saveButton.hidden = !q && !d.rows.length;
+    $('.pantry').hidden = !!q || d.catalog;
+    saveButton.hidden = d.catalog && !d.rows.length;
     saveButton.classList.remove('entry-save-quiet');
     saveButton.disabled = !!parsed.invalid || (!q && !d.rows.length);
     const destination = (d.date === today() ? '' : labelDate(d.date)+'の') + mealSlotLabel(slot);
     const count = d.rows.length + (q ? 1 : 0);
-    saveButton.textContent = d.rows.length ? destination+'に'+count+'品を記録' : destination+'に名前だけで記録';
+    saveButton.textContent = d.rows.length ? destination+'に'+count+'品を記録' : q ? destination+'に名前だけで記録' : destination+'を記録';
     const total = $('#entry-total');
     const pending = $('#entry-pending');
     pending.hidden = !(d.rows.length && q && !parsed.invalid);
@@ -271,7 +315,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     const {state,slot} = context(), d = draft();
     if (d.rows.some(row => row.source === key)) d.rows = d.rows.filter(row => row.source !== key);
     else {
-      const option = foodOptions(state,slot).find(item => item.key === key);
+      const option = foodOptions(state,slot,d.date).find(item => item.key === key);
       if (!option) return;
       d.rows.push(...option.items.map(row => ({...row,source:key})));
     }
@@ -345,13 +389,23 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     const panel = $('.entry-composer');
     if (!panel) return;
     for (const el of panel.querySelectorAll('[data-rail]')) installRail(el, pickMeal);
+    for (const el of document.querySelectorAll('.meal-slots [data-id]')) {
+      const item = drafts.get(el.dataset.id);
+      if (hasContents(item)) {
+        const badge = document.createElement('span');
+        badge.className = 'slot-draft';
+        badge.textContent = item.rows.length || '…';
+        badge.setAttribute('aria-label','下書きあり');
+        el.append(badge);
+      }
+    }
     const input = $('#entry-query'), d = draft();
     d.desktopLookup = false;
     input.oninput = () => {
       d.text = input.value;
-      if (!hasContents(d)) {
-        d.date = today();
-        panel.querySelector('.entry-draft-date')?.remove();
+      if (!hasContents(d) && d.carriedOver) {
+        d.date = today(); d.carriedOver = false;
+        refreshPanel(true); return;
       }
       persistDrafts();
       setQuery(d.text);
@@ -366,7 +420,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     panel.onchange = event => {
       if (event.target.closest('.entry-draft-date')) {
         if (event.target.reportValidity()) {
-          d.date = event.target.value; refreshPanel(true);
+          d.date = event.target.value; d.carriedOver = false; refreshPanel();
         }
         return;
       }
@@ -377,6 +431,18 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     panel.onclick = async event => {
       const target = event.target.closest('button');
       if (!target) return;
+      if (target.hasAttribute('data-add-more')) {
+        panel.querySelector('.meal-receipt').remove();
+        panel.querySelector('.entry-builder').hidden = false;
+        panel.querySelector('.entry-top strong').textContent = mealSlotLabel(context().slot)+'に追加';
+        input.scrollIntoView({block:'nearest'});
+        return;
+      }
+      if (target.hasAttribute('data-minus')) {
+        const row = d.rows[Number(target.dataset.minus)];
+        if (row && PORTIONS.includes(row.portions - 1)) row.portions--;
+        refreshPanel(); return;
+      }
       if (target.dataset.adjustMeal) {
         pickMeal(target.dataset.adjustMeal);
         $('#entry-rows [data-detail]')?.focus();
@@ -404,8 +470,8 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
       if (target.hasAttribute('data-detail')) { editRow(Number(target.dataset.detail), target); return }
       if (target.hasAttribute('data-remove')) {
         d.rows.splice(Number(target.dataset.remove),1);
-        if (!d.rows.length && !d.text.trim()) d.date = today();
-        refreshPanel(true); return;
+        if (!hasContents(d) && d.carriedOver) { d.date = today(); d.carriedOver = false; }
+        refreshPanel(); return;
       }
       if (d.rows.length && ['portion-food', 'weighed-food'].includes(target.dataset.action)) {
         const food = context().state.foods.find(item => item.id === target.dataset.id);
@@ -427,23 +493,24 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
         const food = context().state.foods.find(item => item.id === key);
         if (!food) return;
         const row = {base:food, portions:1};
+        let addedIndex;
         if (adding) {
           if (target.dataset.quantity) {
             row.quantity = Number(target.dataset.quantity);
             row.unit = target.dataset.unit;
           }
-          d.rows.push(row);
+          addedIndex = addServing(d.rows,row);
           d.catalog = false;
         }
         else {
           event.stopPropagation();
-          if (!acceptQuickFood(key) || !await save([foodRecord(row)],d.date)) return;
+          if (!acceptQuickFood(key) || !await submitItems([foodRecord(row)],d.date)) return;
           if (!d.rows.length && d.text === originalText) d.date = today();
         }
         const continueSearch = adding && !!d.text.trim();
         if (d.text === originalText) d.text = '';
         d.extra = 0; refreshPanel(continueSearch);
-        if (adding && !continueSearch) $('#entry-rows [data-detail="'+(d.rows.length - 1)+'"]')?.focus({preventScroll:true});
+        if (adding && !continueSearch) $('#entry-rows [data-detail="'+addedIndex+'"]')?.focus({preventScroll:true});
         if (!adding && !hasContents(d)) focusAfterSave(date);
         return;
       }
@@ -453,7 +520,7 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
         const rows = [...submittedRows], extra = typedRow(rows.length > 0);
         if (extra) rows.push(extra);
         const date = d.date;
-        if (rows.length && await save(rows.map(foodRecord),date)) {
+        if (rows.length && await submitItems(rows.map(foodRecord),date)) {
           d.rows = d.rows.filter(row => !submittedRows.includes(row));
           if (d.text === originalText) d.text = '';
           if (!hasContents(d)) { d.extra = 0; d.date = today(); d.catalog = false; }
@@ -483,7 +550,10 @@ export function createMealEntry({context, openModal, closeModal, render, save, s
     draftCount() { return [...drafts.values()].filter(hasContents).length; },
     entryDate() { return draft().date; },
     updateEmptyDates() {
-      for (const item of drafts.values()) if (!hasContents(item)) item.date = today();
+      for (const item of drafts.values()) {
+        if (!hasContents(item)) item.date = today();
+        else if (item.date !== today()) item.carriedOver = true;
+      }
     },
     clearDrafts() { drafts.clear(); persistDrafts(); },
     readLookup() {

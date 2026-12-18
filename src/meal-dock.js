@@ -83,3 +83,44 @@ viewport?.addEventListener('scroll', updateKeyboard);
 window.addEventListener('resize', updateKeyboard);
 document.addEventListener('focusin', updateKeyboard);
 document.addEventListener('focusout', () => requestAnimationFrame(updateKeyboard));
+
+// Only capture a horizontal slide across the three record actions. Taps stay native.
+export function mountRecordSlide() {
+  const nav = document.querySelector('.sidebar .navigation');
+  if (!nav || !compact.matches) return;
+  const actions = Array.from(nav.querySelectorAll('.nav-item')).slice(0, 3);
+  const title = document.querySelector('.photo-welcome strong');
+  const prompt = title?.textContent;
+  let start, choice;
+  function reset() {
+    choice?.classList.remove('sliding');
+    choice = start = null;
+    if (title) title.textContent = prompt;
+  }
+  nav.onpointerdown = e => {
+    if (!e.isPrimary || e.button || !actions.includes(e.target.closest('button'))) return;
+    start = { x:e.clientX, y:e.clientY, id:e.pointerId };
+  };
+  nav.onpointermove = e => {
+    if (start?.id !== e.pointerId || Math.abs(e.clientX - start.x) < 8 && !choice) return;
+    const item = document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
+    if (!actions.includes(item) || Math.abs(e.clientY - start.y) > 52) { reset(); return; }
+    choice?.classList.remove('sliding');
+    choice = item;
+    choice.classList.add('sliding');
+    if (title) title.textContent = choice.querySelector('span').textContent + 'を記録';
+  };
+  nav.onpointercancel = nav.onlostpointercapture = reset;
+  nav.onpointerup = e => {
+    const button = start?.id === e.pointerId && choice;
+    reset();
+    if (!button) return;
+    // The click following pointerup still targets the original button on iOS.
+    const suppress = event => {
+      if (event.isTrusted) { event.preventDefault(); event.stopImmediatePropagation(); }
+    };
+    nav.addEventListener('click', suppress, true);
+    setTimeout(() => nav.removeEventListener('click', suppress, true), 350);
+    button.click();
+  };
+}

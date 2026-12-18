@@ -1,4 +1,4 @@
-import { mountMealDock } from './meal-dock.js';
+import { mountMealDock, mountRecordSlide } from './meal-dock.js';
 import { createMealEntry } from './meal-entry.js';
 import { dailyPraise, dailyPraiseLine, earnedDayBadges } from './day-badges.js';
 import { menuPage as menuView } from './menu-view.js';
@@ -7,10 +7,10 @@ import { dayAwardContent, dayBadgeShelf, dayRecordWords } from './day-badges-vie
 import { routineOverview, routineSession, routineEditor, bindRoutineExerciseSearch, syncScheduleFields, updateRoutineOrder } from './workout-routines-view.js';
 import { calorieSuggestion, effectiveTarget } from './calorie-target.js';
 import { caloriePreview, calorieSetupFields, profileDraft, profileField } from './calorie-view.js';
-import { homeLogo, pageTitle, calendarStrip, journalHeading, macroBreakdown, weightSparkline, journalRule, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, homeMetrics, emptyTodayMessage } from './home-view.js';
+import { homeLogo, homePhotoForDay, pageTitle, calendarStrip, journalHeading, macroBreakdown, journalRule, journalArc, journalTime, sakuraHomeLine, sakuraMessage, recordGlyph, calorieCard, activityReadings, calorieNote } from './home-view.js';
 import { continuedDates, todayChecks, weightTrend } from './diet-summary.js';
 import { latestWeight, parseWeightText, upsertWeight, removeWeight, goalNote } from './weights.js';
-import { createWeightDrafts, startWeightEntry, refreshWeightEntry, refreshWeightStatus, weightChangeNote, renderWeightReview } from './weight-entry-view.js';
+import { mountWeightRuler, createWeightDrafts, startWeightEntry, refreshWeightEntry, refreshWeightStatus, weightChangeNote, renderWeightReview } from './weight-entry-view.js';
 import { weightChartSVG } from './weight-chart.js';
 import { exactExercise, findExercises, recentExerciseIds, recentExerciseDays as sortedExerciseDays } from './exercise-search.js';
 import { notebookPages } from './training-notebook.js';
@@ -505,13 +505,16 @@ function home() {
   const result = feedback;
   const weightInLog = result?.date === day && (result.kind === 'weight' ||
     (result.kind === 'edit' && state.weights.some(row => row.id === result.recordIds[0] && row.date === day)));
-  return `${journalHeading(state, day)}
-    <div class="hero-home diet-home records-home">
-      ${homeToday(weightInLog ? result : null)}
+  const checks = todayChecks(state, day);
+  const previous = latestWeight(state, day);
+  return `<div class="photo-home">
+    ${journalHeading(state, day, { weightKg: checks.weightKg, trend: weightTrend(state.weights, day), previous })}
+    <div class="photo-log">
+      ${homeToday(weightInLog ? result : null, checks, previous)}
       ${result?.current && !weightInLog ? feedbackPanel() : ''}
-      ${installAdvice()}</div>`;
+      ${installAdvice()}</div></div>`;
 }
-function homeToday(weightResult) {
+function homeToday(weightResult, checks, lastWeight) {
   const date = today(), all = allRecords();
   const groups = groupTodayRecords(all.filter(r => r.date === date));
   const more = groups.length > 3 ? `<details class="home-today-more" ${homeTodayExpanded ? 'open' : ''}><summary>ほかの${groups.length - 3}項目</summary>${homeRecordList(groups.slice(3))}</details>` : '';
@@ -522,17 +525,24 @@ function homeToday(weightResult) {
   const { lastDate, days } = currentJourney().journey;
   const weightStatus = state.settings.recordsOnly && weightResult ? `体重 ${weightResult.detail} を` : '体重を';
   const reward = rewardReceipt(weightResult);
-  const lastWeight = latestWeight(state, date);
-  const metrics = homeMetrics(todayChecks(state, date), summary.nutrition.kcal, weightTrend(state.weights, date), currentCalorieTarget(), goalNote(lastWeight?.kg, state.settings.profile.goalKg), lastWeight, weightSparkline(state.weights, date));
+  const first = !state.weights.length && !state.meals.length && !state.workouts.length;
+  const metrics = first ? `<div class="photo-welcome"><strong>何から始めますか？</strong><span>ひとつ記録すると、日付に ${recordMark(true)} がつきます</span></div>`
+    : activityReadings(checks, summary.nutrition.kcal);
+  const goal = goalNote(lastWeight?.kg, state.settings.profile.goalKg);
+  const trend = goal ? `<button type="button" class="photo-history" data-action="home-reading" data-id="weight" aria-haspopup="dialog">
+    <span>体重の推移<small>${esc(goal)}</small></span>${icon('chevron')}</button>` : '';
   const rows = homeRecordList(groups.slice(0, 3)) + more;
   const calories = summary.todayMeals.length ? `<section class="calorie-card"><div class="calorie-heading"><h3>栄養の内訳</h3>${journalRule}${currentCalorieTarget() === null && summary.nutrition.kcal.value !== null ? '' : button('calorie-setup',currentCalorieTarget() === null ? '目安を出す' : '目安を変更',{class:'text-button calorie-edit'})}</div>${macroBreakdown(summary.nutrition)}</section>` : '';
-  const log = metrics ? `${metrics}<details class="home-record-details" ${homeDetailsOpen ? 'open' : ''}>
-    <summary>${summary.todayMeals.length ? '記録と栄養の内訳' : '記録の内訳'}<span>${groups.length}項目 ${icon('chevron')}</span></summary>${rows}${calories}</details>` : rows;
-  return `<section class="home-today" aria-labelledby="today-log-title"><div class="home-log-heading"><h2 id="today-log-title">今日の記録</h2>${previous}<a href="#journey" class="text-button">${icon('calendar')}カレンダー</a></div>
-    <div class="daily-panel">${groups.length ? log : emptyTodayMessage({ returning: !!lastDate && !continuedDates(state, date, shiftDate(date, -2)).length, withSakura: !state.settings.recordsOnly, previous:lastWeight })}
+  const log = groups.length ? `<details class="home-record-details" ${homeDetailsOpen ? 'open' : ''}>
+    <summary>${checks.mealCount ? '記録と栄養の内訳' : '記録の内訳'}${icon('chevron')}</summary>
+    ${rows}${trend}${calories}${checks.mealCount ? calorieNote(summary.nutrition.kcal, currentCalorieTarget()) : ''}
+    ${previous}${history}</details>` : `<div class="photo-past">${previous}${history}</div>`;
+  const card = lastDate === date ? `<button class="photo-reward" type="button" data-action="share-day" data-id="${days}" aria-haspopup="dialog" aria-label="継続報酬　通算${days}日のカードを開く">${icon('share')}継続報酬</button>` : '';
+  return `<section class="home-today" aria-label="今日の記録">
+    <div class="photo-values">${metrics}</div>
+    <div class="photo-tools">${log}${card}</div>
     ${weightResult?.current ? `<div class="weight-confirmation record-confirmation"><span role="status">${esc(weightStatus)}${weightResult.kind === 'edit' ? '更新しました' : '保存しました'}${weightChangeNote(state.weights, weightResult.recordIds?.[0])}${dailyPraiseNote(weightResult.praise)}</span>${undo}</div>` : ''}
-    ${reward}</div>${lastDate === date ? dayRecordWords(days) : ''}
-    ${history ? `<div class="home-history-links">${history}</div>` : ''}</section>`;
+    ${reward}</section>`;
 }
 function homeWorkoutSets(exerciseId, page = 0) {
   const ex = exById(exerciseId);
@@ -654,7 +664,9 @@ function foodPage() {
     ${button('new-food', '包装の表示から登録', { class: 'text-button', icon: 'plus' })}<span id="ingredient-link">${ingredientLink()}</span>
     ${button('ingredient-meal', '複数の食材で料理を記録', { class: 'text-button' })}</div></details>${recordHelpButton()}</div>`;
   const canReuse = state.meals.some(meal => meal.date < lastDate || (meal.date === lastDate && meal.mealSlot !== selectedMealSlot));
-  return `${pageHeading('食事を記録', '食べたものと量から、栄養を自動で集計します。')}
+  const photo = homePhotoForDay(lastDate);
+  const cover = mobile ? `<div class="meal-cover" style="--meal-photo:url('${esc(new URL('./assets/home/'+photo.id+'.jpg', import.meta.url).href)}');--crop:${photo.x}% ${photo.y}%">${pageTitle('今日',lastDate,false)}</div>` : '';
+  return `${cover}${pageHeading('食事を記録', '食べたものと量から、栄養を自動で集計します。')}
     ${mealEntryCard({ meals: todaysMeals, selected: selectedMealSlot, search, compose:mobile ? mealEntry.foodComposer : null, catalog, catalogOpen: foodBrowseOpen, entryTools, previous, previousDateLabel: previous && labelDate(previous.date), canReuse: !mobile && canReuse, button })}
     <section class="food-summary"><div class="food-summary-heading"><h2>今日の記録分${todaysMeals.length ? '' : '<small>未記録</small>'}</h2>${mobile ? recordHelpButton() : ''}</div>${dailyNutrition(summary.nutrition, todaysMeals.length, currentCalorieTarget())}
       ${diary ? `<details class="food-diary" id="today-meals"${diaryOpen ? ' open' : ''}><summary>記録した${todaysMeals.length}品の内訳</summary>${diary}</details>` : ''}</section>
@@ -733,7 +745,7 @@ function openIngredientMeal() {
   const { name, grams } = foodSearchQuantity(foodQuery);
   openModal('複数の食材で料理を記録', '料理全体に使った食材を加え、食べた割合を選びます。', '<div id="ingredient-meal"></div>');
   mountIngredientMeal($('#ingredient-meal'), {
-    foods: state.foods, query:name, grams, mealSlotField:mealSlotField(selectedMealSlot), dateFields:dateFields(today()), formActions,
+    foods: state.foods, query:name, grams, mealSlotField:mealSlotField(selectedMealSlot), dateFields:dateFields(mealEntry.entryDate()), formActions,
     onSave(foods, portions, form) {
       const date = form.elements.date.value;
       if (!withinInputWindow(date)) return formError(form, '記録日は今日から7日前までを選んでください。');
@@ -744,7 +756,7 @@ function openIngredientMeal() {
 }
 function openIngredientPicker() {
   openModal('食材をグラムで記録', '生・ゆで・焼きなどの状態と、食べた部分の重さを選びます。', `
-    <details class="food-details"><summary>記録日</summary>${dateFields(today())}</details>
+    <details class="food-details"><summary>記録日</summary>${dateFields(mealEntry.entryDate())}</details>
     ${mealSlotField(selectedMealSlot)}<label class="checkbox-field"><input type="checkbox" id="keep-ingredient">この重さを定番にも保存</label>
     <div id="weighed-ingredient"></div><p class="form-error" role="alert"></p>`);
   const { name, grams } = foodSearchQuantity(foodQuery);
@@ -786,6 +798,7 @@ function render() {
     }
   }
   mountMealDock();
+  mountRecordSlide();
   mealEntry.mount();
   if (tab === 'workout') {
     if (currentWorkoutView() === 'catalog') filterExercises();
@@ -1336,11 +1349,12 @@ function weightForm(record = null, reviewFirst = false, entryDay = null) {
     form.querySelector('[data-previous-weight]').addEventListener('click', event => {
       clearInputError();
       form.elements.kg.value = event.currentTarget.value;
-      refreshWeightStatus(form);
+      form.elements.kg.dispatchEvent(new Event('input',{bubbles:true}));
       form.elements.kg.focus();
       form.elements.kg.select();
     });
   }
+  mountWeightRuler(form);
   if (reviewFirst && !record) { $('#modal [aria-controls="weight-review"]').click(); return; }
   form.elements.kg.focus();
   form.elements.kg.select();
@@ -1422,7 +1436,7 @@ function recentMealChoices() {
 function openMealPhoto() {
   openModal('写真から記録', '日本の料理は認識できないものが多い試験版です。候補は必ず確かめてください。', '<div id="meal-photo-draft"></div>');
   disposeMealPhoto = mountMealPhoto($('#meal-photo-draft'), {
-    foods: state.foods, dateFields: dateFields(today()), mealSlotField: mealSlotField(selectedMealSlot), formActions,
+    foods: state.foods, dateFields: dateFields(mealEntry.entryDate()), mealSlotField: mealSlotField(selectedMealSlot), formActions,
     onSave(items, date, form) {
       if (!withinInputWindow(date)) return formError(form, '記録日は今日から7日前までを選んでください。');
       const next = clone(state);

@@ -16,9 +16,9 @@ export const homeLogo = brandLink(false);
 const headingDate = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'short' });
 const clock = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-export function pageTitle(title, day = today()) {
+export function pageTitle(title, day = today(), showTitle = true) {
   const date = headingDate.format(new Date(day + 'T00:00:00+09:00'));
-  return `<div class="page-title-row">${brandLink(title !== '今日')}<div class="page-date"><time datetime="${day}">${date}</time></div><h1>${esc(title)}</h1></div>`;
+  return `<div class="page-title-row">${brandLink(title !== '今日')}<div class="page-date"><time datetime="${day}">${date}</time></div>${showTitle ? `<h1>${esc(title)}</h1>` : ''}</div>`;
 }
 
 export function journalArc(recorded) {
@@ -31,20 +31,89 @@ export function calendarStrip(day) {
   return WEEKDAYS.map((weekday, i) => ({ date:shiftDate(start, i), weekday }));
 }
 
-export function journalHeading(state, day) {
+// 日本時間で1日1枚。写真の順序は記録の有無に依存しない。
+export const homePhotos = [
+  { id: '2408739', height: 92, x: 50, y: 100, fade: 50 },
+  { id: '8242995', height: 100, x: 50, y: 61, fade: 50 },
+  { id: '6133456', height: 68, x: 50, y: 54, fade: 38 },
+  { id: '7248653', height: 100, x: 50, y: 62, fade: 50 },
+  { id: '2618792', height: 78, x: 65, y: 50, fade: 42 },
+  { id: '16661738', height: 100, x: 50, y: 70, fade: 50 },
+  { id: '18490341', height: 89, x: 50, y: 51, fade: 50 },
+  { id: '37637862', height: 70, x: 50, y: 50, fade: 40 },
+  { id: '1088607', height: 74, x: 50, y: 50, fade: 40 },
+  { id: '5923340', height: 68, x: 50, y: 50, fade: 40 },
+  { id: '19493113', height: 74, x: 50, y: 51, fade: 40 },
+  { id: '35094519', height: 66, x: 50, y: 53, fade: 40 },
+  { id: '13600149', height: 98, x: 50, y: 90, fade: 40 },
+  { id: '11618177', height: 66, x: 50, y: 54, fade: 40 },
+  { id: '31721500', height: 65, x: 50, y: 50, fade: 40 },
+  { id: '32055280', height: 83, x: 50, y: 82, fade: 40 },
+  { id: '30944087', height: 79, x: 50, y: 60, fade: 40 },
+  { id: '28121264', height: 71, x: 50, y: 50, fade: 40 },
+  { id: '37745273', height: 78, x: 50, y: 60, fade: 40 },
+  { id: '18502968', height: 66, x: 50, y: 50, fade: 40 },
+  { id: '34797460', height: 95, x: 50, y: 97, fade: 40 },
+  { id: '36417032', height: 71, x: 50, y: 61, fade: 40 },
+  { id: '4162931', height: 65, x: 50, y: 56, fade: 40 },
+  { id: '737552', height: 78, x: 50, y: 50, fade: 40 },
+  { id: '35888461', height: 75, x: 50, y: 50, fade: 40 },
+  { id: '10682797', height: 96, x: 50, y: 100, fade: 40 },
+  { id: '12520108', height: 91, x: 50, y: 72, fade: 40 },
+  { id: '4164525', height: 81, x: 50, y: 42, fade: 40 },
+  { id: '5420369', height: 77, x: 50, y: 57, fade: 40 },
+  { id: '6271713', height: 99, x: 50, y: 96, fade: 40 },
+  { id: '25245099', height: 87, x: 50, y: 59, fade: 40 },
+];
+
+export function homePhotoForDay(day) {
+  const offset = dayNumber(day) - dayNumber('2026-12-14');
+  return homePhotos[((offset % homePhotos.length) + homePhotos.length) % homePhotos.length];
+}
+
+function photoWeight(kg, trend, previous, chart) {
+  const measured = kg != null;
+  const last = previous && `前回　${Number(previous.date.slice(5,7))}/${Number(previous.date.slice(8))}　${previous.kg.toFixed(1)} kg`;
+  const average = chart && trend?.average != null;
+  return `<div class="photo-weight">
+    <button type="button" data-action="${measured ? 'home-reading' : 'weight-entry'}" data-id="weight" aria-haspopup="dialog">
+      ${measured ? `<span>今日の体重${icon('chevron')}</span><strong>${kg.toFixed(1)}<small>kg</small></strong>`
+        : `<strong class="photo-start">${icon('plus')}体重を記録</strong>`}
+    </button>
+    ${!measured && last ? `<button type="button" class="photo-last" data-action="home-reading" data-id="weight" aria-haspopup="dialog">${last}${icon('chevron')}</button>` : ''}
+    ${average ? `<button class="photo-average" data-action="home-reading" data-id="weight" aria-haspopup="dialog" type="button">
+      <span>7日平均 <b>${trend.average.toFixed(1)}</b> kg ${icon('chevron')}</span>${chart}</button>` : ''}
+  </div>`;
+}
+
+export function journalHeading(state, day, { weightKg, trend, previous } = {}) {
+  const photo = homePhotoForDay(day);
+  const first = weightKg == null && !state.weights.length && !state.meals.length && !state.workouts.length;
+  const headline = first ? '<p class="photo-motto">積み重ねは、<br>消えない<span>。</span></p>' :
+    photoWeight(weightKg, trend, previous, weightSparkline(state.weights, day));
+  const src = new URL('./assets/home/' + photo.id + '.jpg', import.meta.url).href;
   const days = calendarStrip(day);
   const recorded = recordKindsByDate(state, days[0].date, day);
+  const month = continuedDays(state, day);
+  const counts = recorded.size || month.thisMonth || month.lastMonth
+    ? `<span>今週の記録 <strong>${recorded.size}日</strong></span><span>${month.thisMonth ? `今月 <strong>${month.thisMonth}日</strong>` : `先月 ${month.lastMonth}日`}</span>`
+    : '';
   const strip = days.map(({ date, weekday }) => {
     const today = date === day, future = date > day;
     const label = `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日（${weekday}）${recorded.has(date) ? '、記録あり' : ''}`;
-    const status = recorded.has(date) ? recordMark(true) : today ? '<i class="today-point" aria-hidden="true"></i>' : '';
-    const content = `<span>${weekday}</span><b>${Number(date.slice(8))}</b>${status}`;
+    const content = `${recordMark(recorded.has(date))}<span>${today ? '今日' : weekday}</span><b>${Number(date.slice(8))}</b>`;
     if (future) return `<li><time class="journal-day" datetime="${date}">${content}</time></li>`;
     return `<li><button type="button" class="journal-day${recorded.has(date) ? ' is-recorded' : ''}" data-action="calendar-day" data-id="${date}" aria-label="${label}"${today ? ' aria-current="date"' : ''}>${content}</button></li>`;
   }).join('');
-  return `<header class="journal-heading">${pageTitle('今日', day)}
-    <div class="journal-week-heading"><span>今週</span>${journalRule}${homeReadings(continuedDays(state, day))}${journalArc(recorded.has(day))}</div>
-    <ol class="journal-week" aria-label="今週の記録">${strip}</ol></header>`;
+  return `<header class="journal-heading photo-journal" style="--scene:url('${esc(src)}');--image-height:${photo.height * 1.05}cqw;--crop:${photo.x}% ${photo.y}%;--fade:${photo.fade ?? 40}%">
+    <div class="photo-scene">${pageTitle('今日', day)}${headline}</div>
+    <div class="photo-week">
+      <div class="photo-mist" aria-hidden="true"></div>
+      <svg class="week-curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100 Q50 -100 100 100"/></svg>
+      <ol class="journal-week" aria-label="今週の記録">${strip}</ol>
+      <div class="photo-counts">${counts}</div>
+    </div>
+  </header>`;
 }
 
 export function journalTime(record) {
@@ -94,13 +163,13 @@ export function recordGlyph(kind) {
 }
 
 // 体重は1日の数字より流れで見る。7日平均が2件以上か、先週と比べられるときだけ添える。
-export function weightTrendNote(trend, goal = '') {
+export function weightTrendNote(trend, goal = '', tag = 'p') {
   if (!trend || trend.mode !== 'average') return goal ? `<p class="home-metric-note"><span>${goal}</span></p>` : '';
   const { average, count, diff } = trend;
   const change = diff === null ? '' : diff === 0 ? '先週と同じ' : `先週より ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}kg`;
   const parts = [count > 1 ? `7日平均 ${average.toFixed(1)}kg` : '', change, goal].filter(Boolean);
   if (!parts.length) return '';
-  return `<p class="home-metric-note">${parts.map(part => `<span>${part}</span>`).join('')}</p>`;
+  return `<${tag} class="home-metric-note">${parts.map(part => `<span>${part}</span>`).join('')}</${tag}>`;
 }
 
 // 目安との差は数字の真下に出す。超えた日も事実だけを書き、責める言葉は使わない。
@@ -136,26 +205,40 @@ export function weightSparkline(weights, day) {
   </svg>`;
 }
 
-export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal, trend = null, target = undefined, goal = '', previous = null, chart = '') {
+function metric(kind, label, value, unit, note = '', visual = '', isPrevious = false) {
+  const hint = kind === 'weight' ? '推移と履歴' : kind === 'food' ? '食事の内訳' : 'セットの内訳';
+  return `<div class="reading reading-${kind}${isPrevious ? ' is-previous' : ''}">
+    <button type="button" data-action="home-reading" data-id="${kind}" aria-haspopup="dialog">
+      <span class="reading-label">${recordGlyph(kind)}${label}${icon('chevron')}</span>
+      <span class="reading-value">${value}<small>${unit}</small></span>${visual}
+      <span class="sr-only">${hint}を開く</span>
+    </button>${note}</div>`;
+}
+
+export function activityReadings({ mealCount, workoutSets }, kcal, target, includeEmpty = true) {
   const items = [];
-  function metric(kind, label, value, unit, note = '', visual = '') {
-    const hint = kind === 'weight' ? '推移と履歴' : kind === 'food' ? '食事の内訳' : 'セットの内訳';
-    return `<div class="reading reading-${kind}${kind === 'weight' && weightKg === null ? ' is-previous' : ''}">
-      <button type="button" data-action="home-reading" data-id="${kind}" aria-haspopup="dialog">
-        <span class="reading-label">${recordGlyph(kind)}${label}${icon('chevron')}</span>
-        <span class="reading-value">${value}<small>${unit}</small></span>${visual}
-        <span class="sr-only">${hint}を開く</span>
-      </button>${note}</div>`;
-  }
-  if (weightKg !== null) items.push(metric('weight', '体重', weightKg.toFixed(1), 'kg', weightTrendNote(trend, goal), chart));
-  else if (previous && (mealCount || workoutSets)) {
-    const date = Number(previous.date.slice(5,7)) + '/' + Number(previous.date.slice(8));
-    items.push(metric('weight', '前回の体重 ' + date, previous.kg.toFixed(1), 'kg', weightTrendNote(null, goal), chart));
+  function entry(kind, label) {
+    return `<div class="reading reading-${kind}"><button type="button" data-action="tab" data-id="${kind}">
+      <span class="reading-label">${recordGlyph(kind)}${label}${icon('chevron')}</span>
+      <span class="reading-value add-reading">記録する</span></button></div>`;
   }
   if (mealCount && kcal.value === null) items.push(metric('food', '食事', mealCount, '品'));
   else if (mealCount) items.push(metric('food', kcal.missing ? '摂取カロリー（入力分）' : '摂取カロリー', Math.round(kcal.value).toLocaleString('ja-JP'), 'kcal', calorieNote(kcal, target)));
+  else if (includeEmpty) items.push(entry('food', '食事'));
   if (workoutSets) items.push(metric('workout', '筋トレ', workoutSets, 'セット'));
-  return items.length ? `<div class="home-metrics">${items.join('')}</div>` : '';
+  else if (includeEmpty) items.push(entry('workout', '筋トレ'));
+  return items.join('');
+}
+
+export function homeMetrics({ weightKg, mealCount, workoutSets }, kcal, trend = null, target = undefined, goal = '', previous = null, chart = '') {
+  const items = [];
+  if (weightKg !== null) items.push(metric('weight', '体重', weightKg.toFixed(1), 'kg', weightTrendNote(trend, goal), chart));
+  else if (previous && (mealCount || workoutSets)) {
+    const date = Number(previous.date.slice(5,7)) + '/' + Number(previous.date.slice(8));
+    items.push(metric('weight', '前回の体重 ' + date, previous.kg.toFixed(1), 'kg', weightTrendNote(null, goal), chart, true));
+  }
+  items.push(activityReadings({ mealCount, workoutSets }, kcal, target, false));
+  return items.some(Boolean) ? `<div class="home-metrics">${items.join('')}</div>` : '';
 }
 
 export function macroBreakdown(nutrition) {

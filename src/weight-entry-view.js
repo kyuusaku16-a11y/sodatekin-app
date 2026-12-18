@@ -252,3 +252,62 @@ export function weightReview(weights, date, goalKg = null, range) {
   const past = rows ? `<section class="weight-past"><h3>前の記録${sorted.length > 5 ? ' <small>直近4件</small>' : ''}</h3><ul class="weight-history-list">${rows}</ul></section>` : '';
   return reading + plot + past + `<button type="button" class="text-button weight-history-all" data-action="weight-history">すべての記録を見る <small>（体重 ${sorted.length}件）</small></button>`;
 }
+
+// Use integer ticks so repeated 0.1 kg adjustments stay exact.
+export function steppedWeight(value, ticks) {
+  const current = Math.round(parseWeightText(value) * 10);
+  return (Math.max(200, Math.min(3000, current + ticks)) / 10).toFixed(1);
+}
+
+export function mountWeightRuler(form) {
+  const field = form.elements.kg;
+  const box = form.querySelector('.weight-value');
+  box.insertAdjacentHTML('beforebegin', '<div class="weight-adjust"><button type="button" aria-label="0.1kg減らす">−</button><button type="button" aria-label="0.1kg増やす">＋</button></div><div class="weight-ruler" aria-hidden="true"></div>');
+  const [down, up] = form.querySelectorAll('.weight-adjust button');
+  up.before(box);
+  const ruler = form.querySelector('.weight-ruler');
+  function current() {
+    const raw = field.value || (form.dataset.restoredValue === undefined ? form.dataset.previousKg : '');
+    try { return steppedWeight(raw, 0); } catch { return null; }
+  }
+  function draw() {
+    const value = current();
+    down.disabled = !value || Number(value) <= 20;
+    up.disabled = !value || Number(value) >= 300;
+    ruler.hidden = !value;
+    if (!value) return;
+    const center = Math.round(Number(value) * 10);
+    const ticks = [];
+    for (let tick = center - 18; tick <= center + 18; tick++) {
+      if (tick < 200 || tick > 3000) continue;
+      const major = tick % 10 === 0;
+      ticks.push(`<i style="left:${50 + (tick-center)*3.4}%" class="${major ? 'major' : tick%5 ? '' : 'middle'}">${major ? '<b>'+tick/10+'</b>' : ''}</i>`);
+    }
+    ruler.innerHTML = ticks.join('');
+  }
+  function change(from, delta) {
+    if (!from) return;
+    const next = steppedWeight(from, delta);
+    if (field.value === next) return;
+    field.value = next;
+    field.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+  down.onclick = () => change(current(), -1);
+  up.onclick = () => change(current(), 1);
+  let drag;
+  ruler.onpointerdown = e => {
+    if (e.button || !e.isPrimary || !current()) return;
+    ruler.setPointerCapture(e.pointerId);
+    drag = {id:e.pointerId, x:e.clientX, start:current(), step:ruler.clientWidth * .034};
+  };
+  ruler.onpointermove = e => {
+    if (drag?.id !== e.pointerId) return;
+    const ticks = Math.round((drag.x-e.clientX) / drag.step);
+    if (ticks || drag.moved) { drag.moved = true; change(drag.start, ticks); }
+  };
+  ruler.onlostpointercapture = () => { drag = null; };
+  field.addEventListener('input',draw);
+  form.elements.date.addEventListener('input',draw);
+  form.elements.date.addEventListener('change',draw);
+  draw();
+}
