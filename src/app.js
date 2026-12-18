@@ -211,7 +211,7 @@ function header() {
     return `<button type="button" ${action} data-id="${id}" class="nav-item${tab === id ? ' active' : ''}" ${tab === id ? 'aria-current="page"' : ''}>${symbol}<span>${label}</span>${icon('chevron', 'nav-arrow')}</button>`;
   }).join('');
   return `<aside class="sidebar">${homeLogo}
-    ${state.settings.recordsOnly ? '' : '<p class="sidebar-tagline">続けた日が、<br>弧になる。</p>'}
+    ${state.settings.recordsOnly ? '' : '<p class="sidebar-tagline">積み重ねは、<br>消えない。</p>'}
     <nav class="navigation" aria-label="メインナビゲーション">${navigation}</nav>
     <div class="sidebar-bottom"><div class="local-note"><span class="status-dot"></span>このブラウザに保存中</div><span class="version">${state.settings.recordsOnly ? '' : '続けた日を、ここに。<br>'}個人用プロトタイプ · v${APP_VERSION}</span></div></aside>`;
 }
